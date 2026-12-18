@@ -1,31 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../integrations/supabase/client.server";
 import { encryptPassword } from "../../../../lib/crypto-server";
-
-// Helper to authenticate user via JWT token in Authorization header
-async function getAuthUser(req: NextRequest) {
-  const authHeader = req.headers.get("Authorization");
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
-  if (!token) return null;
-
-  try {
-    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
-    if (error || !user) return null;
-    return user;
-  } catch (err) {
-    console.error("Auth error:", err);
-    return null;
-  }
-}
-
-// Helper to check if a user is a super_admin or admin
-async function checkIsSuperAdmin(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  return data?.some((r: any) => r.role === "super_admin" || r.role === "admin") ?? false;
-}
+import { getAuthUser, checkIsStaff, checkIsAdmin } from "@/lib/api-auth";
 
 // Helper to check folder edit access permission level
 async function checkHasFolderEditAccess(userId: string, clientId: string, isAdmin: boolean): Promise<boolean> {
@@ -56,7 +32,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const [isStaff, isAdmin] = await Promise.all([
+      checkIsStaff(user.id),
+      checkIsAdmin(user.id),
+    ]);
+    if (!isStaff) {
+      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
+    }
 
     // Fetch all credential access list to filter / map sharing info
     const { data: allAccess } = await (supabaseAdmin
@@ -214,7 +196,13 @@ export async function POST(req: NextRequest) {
 
     // Verify permission to add:
     // If client_id is provided, must be Creator OR explicitly shared with edit access OR admin for admin-owned folder
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const [isStaff, isAdmin] = await Promise.all([
+      checkIsStaff(user.id),
+      checkIsAdmin(user.id),
+    ]);
+    if (!isStaff) {
+      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
+    }
     if (client_id) {
       const hasFolderEditAccess = await checkHasFolderEditAccess(user.id, client_id, isAdmin);
       if (!hasFolderEditAccess) {
@@ -297,7 +285,13 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Credential not found" }, { status: 404 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const [isStaff, isAdmin] = await Promise.all([
+      checkIsStaff(user.id),
+      checkIsAdmin(user.id),
+    ]);
+    if (!isStaff) {
+      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
+    }
     const isCreator = existingCred.created_by === user.id;
     let canEdit = isCreator;
 
@@ -358,9 +352,9 @@ export async function PUT(req: NextRequest) {
 
     if (updateErr) throw updateErr;
 
-    // Sync sharing relationships (only allowed for Creator/Owner or Admin)
+    // Sync sharing relationships (only allowed for Creator/Owner or Admin, and only when explicitly provided)
     const isShareManager = isCreator || isAdmin;
-    if (isShareManager) {
+    if (isShareManager && Array.isArray(shared_staff)) {
       // 1. Delete existing ones
       const { error: deleteAccessErr } = await (supabaseAdmin
         .from("credential_access" as any) as any)
@@ -370,7 +364,7 @@ export async function PUT(req: NextRequest) {
       if (deleteAccessErr) throw deleteAccessErr;
 
       // 2. Insert new ones
-      if (shared_staff && Array.isArray(shared_staff) && shared_staff.length > 0) {
+      if (shared_staff.length > 0) {
         const accessRecords = shared_staff.map((s: any) => ({
           credential_id: id,
           staff_id: s.staff_id,
@@ -417,7 +411,13 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Credential not found" }, { status: 404 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const [isStaff, isAdmin] = await Promise.all([
+      checkIsStaff(user.id),
+      checkIsAdmin(user.id),
+    ]);
+    if (!isStaff) {
+      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
+    }
     const isCreator = existingCred.created_by === user.id;
     const canDelete = isCreator || isAdmin;
 

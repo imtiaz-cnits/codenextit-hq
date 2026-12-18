@@ -46,7 +46,10 @@ const ALL_MODULES = (() => {
 })();
 
 export default function SettingsPage() {
-  const { hasRole } = useAuth();
+  const { hasRole, hasAnyRole } = useAuth();
+  const isSuperAdmin = hasRole("super_admin");
+  const isAdmin = hasAnyRole(["super_admin", "admin"]);
+
   return (
     <div className="space-y-6">
       <div>
@@ -54,39 +57,45 @@ export default function SettingsPage() {
         <p className="text-muted-foreground mt-1">Manage your profile, team and access roles.</p>
       </div>
       <Tabs defaultValue="profile" className="space-y-6">
-        <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide">
+        <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
           <TabsList className={cn(
-            "inline-flex w-auto md:grid md:w-full md:max-w-[750px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap",
-            hasRole("super_admin") ? "md:grid-cols-5" : "md:grid-cols-2"
+            "inline-flex w-auto md:grid md:w-full p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap",
+            isSuperAdmin
+              ? "md:max-w-[750px] md:grid-cols-5"
+              : isAdmin
+                ? "md:max-w-[360px] md:grid-cols-2"
+                : "md:max-w-[200px] md:grid-cols-1"
           )}>
-            <TabsTrigger value="profile" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer">
+            <TabsTrigger value="profile" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all">
               <User className="h-4 w-4" /> Profile
             </TabsTrigger>
-            {hasRole("super_admin") && (
-              <TabsTrigger value="access" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer">
+            {isSuperAdmin && (
+              <TabsTrigger value="access" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all">
                 <Shield className="h-4 w-4" /> Access Control
               </TabsTrigger>
             )}
-            {hasRole("super_admin") && (
-              <TabsTrigger value="branding" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer">
+            {isSuperAdmin && (
+              <TabsTrigger value="branding" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all">
                 <Palette className="h-4 w-4" /> Branding
               </TabsTrigger>
             )}
-            {hasRole("super_admin") && (
-              <TabsTrigger value="integrations" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer">
+            {isSuperAdmin && (
+              <TabsTrigger value="integrations" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all">
                 <Webhook className="h-4 w-4" /> Integrations
               </TabsTrigger>
             )}
-            <TabsTrigger value="workspace" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer">
-              <Shield className="h-4 w-4" /> Workspace
-            </TabsTrigger>
+            {isAdmin && (
+              <TabsTrigger value="workspace" className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all">
+                <Globe className="h-4 w-4" /> Workspace
+              </TabsTrigger>
+            )}
           </TabsList>
         </div>
         <TabsContent value="profile" className="mt-4 outline-none"><ProfilePanel /></TabsContent>
-        {hasRole("super_admin") && <TabsContent value="access" className="mt-4 outline-none"><AccessControlPanel /></TabsContent>}
-        {hasRole("super_admin") && <TabsContent value="branding" className="mt-4 outline-none"><BrandingPanel /></TabsContent>}
-        {hasRole("super_admin") && <TabsContent value="integrations" className="mt-4 outline-none"><IntegrationsPanel /></TabsContent>}
-        <TabsContent value="workspace" className="mt-4 outline-none"><WorkspacePanel /></TabsContent>
+        {isSuperAdmin && <TabsContent value="access" className="mt-4 outline-none"><AccessControlPanel /></TabsContent>}
+        {isSuperAdmin && <TabsContent value="branding" className="mt-4 outline-none"><BrandingPanel /></TabsContent>}
+        {isSuperAdmin && <TabsContent value="integrations" className="mt-4 outline-none"><IntegrationsPanel /></TabsContent>}
+        {isAdmin && <TabsContent value="workspace" className="mt-4 outline-none"><WorkspacePanel /></TabsContent>}
       </Tabs>
     </div>
   );
@@ -340,19 +349,42 @@ function UsersPanel() {
 
   const loadPerms = async (user: UserRow) => {
     setPermUser(user);
-    const { data } = await (supabase.from("user_permissions" as any) as any).select("module_name").eq("user_id", user.id).eq("is_enabled", true);
-    setUserPerms((data || []).map((p: any) => p.module_name));
+    const [roleRes, userRes] = await Promise.all([
+      user.roles.length > 0
+        ? (supabase.from("role_permissions" as any) as any)
+            .select("module_name")
+            .in("role", user.roles)
+            .eq("is_enabled", true)
+        : Promise.resolve({ data: [] }),
+      (supabase.from("user_permissions" as any) as any)
+        .select("module_name, is_enabled")
+        .eq("user_id", user.id),
+    ]);
+
+    const effective = new Set<string>((roleRes.data || []).map((p: any) => p.module_name));
+    for (const override of (userRes.data || []) as UserPermission[]) {
+      if (override.is_enabled) {
+        effective.add(override.module_name);
+      } else {
+        effective.delete(override.module_name);
+      }
+    }
+    setUserPerms(Array.from(effective));
   };
 
   const togglePerm = async (module: string, on: boolean) => {
     if (!permUser) return;
-    if (on) {
-      await (supabase.from("user_permissions" as any) as any).upsert({ user_id: permUser.id, module_name: module, is_enabled: true }, { onConflict: "user_id, module_name" });
-      setUserPerms(prev => [...prev, module]);
-    } else {
-      await (supabase.from("user_permissions" as any) as any).update({ is_enabled: false }).eq("user_id", permUser.id).eq("module_name", module);
-      setUserPerms(prev => prev.filter(p => p !== module));
+    const { error } = await (supabase.from("user_permissions" as any) as any).upsert(
+      { user_id: permUser.id, module_name: module, is_enabled: on },
+      { onConflict: "user_id, module_name" }
+    );
+    if (error) {
+      toast.error(error.message || "Failed to update permission");
+      return;
     }
+    setUserPerms((prev) =>
+      on ? Array.from(new Set([...prev, module])) : prev.filter((p) => p !== module)
+    );
   };
 
   if (loading) return <TableSkeleton rows={8} cols={5} />;
@@ -1199,18 +1231,27 @@ function IntegrationsPanel() {
 }
 
 function WorkspacePanel() {
+  const { hasAnyRole } = useAuth();
+  const isAdmin = hasAnyRole(["super_admin", "admin"]);
   const [s, setS] = useState<WorkspaceSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (!isAdmin) {
+      setLoading(false);
+      return;
+    }
     void fetchWorkspaceSettings().then((data) => {
       setS(data);
       setLoading(false);
     });
-  }, []);
+  }, [isAdmin]);
+
+  if (!isAdmin) return null;
 
   const save = async () => {
+    if (!isAdmin) return toast.error("Forbidden. Administrator access required.");
     setSaving(true);
     const { error } = await (supabase
       .from("workspace_settings")

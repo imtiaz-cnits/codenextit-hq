@@ -1,39 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-
-// Helper to authenticate user via JWT token in Authorization header
-async function getAuthUser(req: NextRequest) {
-  const authHeader = req.headers.get("Authorization");
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
-  if (!token) return null;
-
-  try {
-    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
-    if (error || !user) return null;
-    return user;
-  } catch (err) {
-    console.error("Auth error:", err);
-    return null;
-  }
-}
-
-// Helper to check if a user is a staff member (not a client)
-async function checkIsStaff(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  return data?.some((r: any) => r.role !== "client") ?? false;
-}
-
-// Helper to check if a user is an admin or super_admin
-async function checkIsSuperAdmin(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  return data?.some((r: any) => r.role === "super_admin" || r.role === "admin") ?? false;
-}
+import { getAuthUser, checkIsStaff, checkIsAdmin } from "@/lib/api-auth";
 
 // Helper to recursively check if a folder is a descendant of another folder
 async function isDescendantOf(folderIdToCheck: string, possibleAncestorId: string): Promise<boolean> {
@@ -65,7 +32,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const isAdmin = await checkIsAdmin(user.id);
 
     // Fetch all profiles for sharing details mapping
     const { data: profiles } = await supabaseAdmin
@@ -221,7 +188,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Folder not found" }, { status: 404 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const isAdmin = await checkIsAdmin(user.id);
 
     // Fetch user roles to identify Admin vs Staff camps
     const { data: userRoles } = await supabaseAdmin
@@ -284,10 +251,10 @@ export async function PUT(req: NextRequest) {
       if (error) throw error;
     }
 
-    // Synchronize access lists (only allowed for Creator/Owner or Admin)
+    // Synchronize access lists (only allowed for Creator/Owner or Admin, and only when explicitly provided)
     const isCreator = existingFolder.created_by === user.id;
     const isShareManager = isCreator || isAdmin;
-    if (isShareManager) {
+    if (isShareManager && Array.isArray(shared_staff)) {
       const { error: deleteAccessErr } = await (supabaseAdmin
         .from("note_folder_access" as any) as any)
         .delete()
@@ -295,7 +262,7 @@ export async function PUT(req: NextRequest) {
 
       if (deleteAccessErr) throw deleteAccessErr;
 
-      if (shared_staff && Array.isArray(shared_staff) && shared_staff.length > 0) {
+      if (shared_staff.length > 0) {
         const accessRecords = shared_staff.map((s: any) => ({
           folder_id: id,
           staff_id: s.staff_id,
@@ -346,7 +313,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Folder not found" }, { status: 404 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const isAdmin = await checkIsAdmin(user.id);
 
     // Fetch user roles to identify Admin vs Staff camps
     const { data: userRoles } = await supabaseAdmin
@@ -413,7 +380,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Folder not found" }, { status: 404 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const isAdmin = await checkIsAdmin(user.id);
 
     // Verify folder access
     let hasAccess = existingFolder.created_by === user.id || isAdmin;

@@ -18,7 +18,7 @@ export default function Home() {
       } else if (isClient) {
         router.push("/portal");
       } else {
-        router.push("/dashboard");
+        router.push("/login?reason=unauthorized");
       }
     }
   }, [loading, isAuthenticated, isStaff, isClient, router]);

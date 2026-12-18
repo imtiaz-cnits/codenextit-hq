@@ -1,14 +1,27 @@
-import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
+import { NextRequest } from "next/server";
 import { supabaseAdmin } from "../../../../integrations/supabase/client.server";
+
+function safeTokenEqual(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 // Dynamic calendar feed endpoint (.ics feed)
 export async function GET(req: NextRequest) {
   try {
+    const expectedSecret = process.env.REMINDERS_FEED_SECRET?.trim();
+    if (!expectedSecret) {
+      return new Response("Calendar feed is not configured.", { status: 503 });
+    }
+
     const { searchParams } = new URL(req.url);
     const token = searchParams.get("token");
 
-    // Secure token check
-    if (token !== "cnit_reminders_key_2026") {
+    // Constant-time secret token check
+    if (!token || !safeTokenEqual(token, expectedSecret)) {
       return new Response("Unauthorized. Invalid calendar token.", { status: 401 });
     }
 
@@ -127,7 +140,7 @@ export async function GET(req: NextRequest) {
         "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Calendar feed error:", error);
     return new Response("Internal Server Error", { status: 500 });
   }

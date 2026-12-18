@@ -35,6 +35,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../
 
 import { useSpeechToText } from "../../../hooks/use-speech-to-text";
 import { useAudioRecorder } from "../../../hooks/use-audio-recorder";
+import { sanitizeNoteHtml, isSafeUrl, escapeHtml } from "../../../lib/sanitize-html";
 
 interface Profile {
   id: string;
@@ -217,8 +218,8 @@ const sanitizeHtml = (html: string): string => {
 
       if (tagName === "a" && el.hasAttribute("href")) {
         const href = el.getAttribute("href") || "";
-        if (!href.toLowerCase().startsWith("javascript:")) {
-          cleanEl.setAttribute("href", href);
+        if (isSafeUrl(href)) {
+          cleanEl.setAttribute("href", href.trim());
           cleanEl.setAttribute("target", "_blank");
           cleanEl.setAttribute("rel", "noopener noreferrer");
         }
@@ -825,8 +826,8 @@ export default function NotesPage() {
         <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
       </div>
       <div class="min-w-0 flex-1 pr-5">
-        <div class="text-xs font-semibold text-foreground truncate">${title}</div>
-        <div class="text-[10px] text-muted-foreground truncate capitalize">${category.replace("_", " ")}</div>
+        <div class="text-xs font-semibold text-foreground truncate">${escapeHtml(title)}</div>
+        <div class="text-[10px] text-muted-foreground truncate capitalize">${escapeHtml(category.replace("_", " "))}</div>
       </div>
       <button class="vault-card-view-btn text-[10px] text-primary font-semibold hover:underline shrink-0 bg-transparent border-0 cursor-pointer self-end pb-0.5">
         View Key
@@ -1022,12 +1023,14 @@ export default function NotesPage() {
       try {
         const urls = JSON.parse(urlsStr);
         if (!Array.isArray(urls)) return;
+        const safeUrls = urls.filter((u): u is string => typeof u === "string" && isSafeUrl(u));
+        if (safeUrls.length === 0) return;
 
         import("react-dom/client").then(({ createRoot }) => {
           const root = createRoot(el);
           root.render(
             <SliderBlock
-              urls={urls}
+              urls={safeUrls}
               onViewImage={setLightboxUrl}
               onDelete={() => {
                 el.remove();
@@ -1972,8 +1975,9 @@ export default function NotesPage() {
     isSyncingRef.current = true;
     try {
       const savedOffset = getSelectionCharacterOffsetWithin(editorRef.current);
+      const safeHtml = sanitizeNoteHtml(newHtml);
       const parser = new DOMParser();
-      const parsedDoc = parser.parseFromString(newHtml, "text/html");
+      const parsedDoc = parser.parseFromString(safeHtml, "text/html");
       const sourceBody = parsedDoc.body;
 
       patchDOM(editorRef.current, sourceBody);
@@ -2613,7 +2617,7 @@ export default function NotesPage() {
 
     setTimeout(() => {
       if (editorRef.current) {
-        editorRef.current.innerHTML = note.content || "<p><br></p>";
+        editorRef.current.innerHTML = sanitizeNoteHtml(note.content || "<p><br></p>");
         hydrateSliders(editorRef.current);
       }
     }, 50);

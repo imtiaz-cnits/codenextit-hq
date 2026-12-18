@@ -1,34 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../integrations/supabase/client.server";
 import { decryptPassword } from "../../../../../lib/crypto-server";
-
-// Helper to authenticate user via JWT token in Authorization header
-async function getAuthUser(req: NextRequest) {
-  const authHeader = req.headers.get("Authorization");
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
-  if (!token) return null;
-
-  try {
-    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
-    if (error || !user) return null;
-    return user;
-  } catch (err) {
-    console.error("Auth error:", err);
-    return null;
-  }
-}
-
-// Helper to check if a user is a super_admin or admin
-async function checkIsSuperAdmin(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  return data?.some((r: any) => r.role === "super_admin" || r.role === "admin") ?? false;
-}
+import { getAuthUser, checkIsStaff, checkIsAdmin } from "@/lib/api-auth";
 
 // Helper to check if user has access to a folder (recursively checks parents)
 async function checkHasFolderAccess(userId: string, clientId: string, isAdmin: boolean): Promise<boolean> {
+  if (isAdmin) return true;
+
   const { data: folderAccess } = await (supabaseAdmin
     .from("folder_access" as any) as any)
     .select("id")
@@ -59,6 +37,11 @@ export async function POST(req: NextRequest) {
     const user = await getAuthUser(req);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const isStaff = await checkIsStaff(user.id);
+    if (!isStaff) {
+      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
     }
 
     const body = await req.json();
@@ -100,7 +83,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!hasAccess && cred.client_id !== null) {
-      const isAdmin = await checkIsSuperAdmin(user.id);
+      const isAdmin = await checkIsAdmin(user.id);
       hasAccess = await checkHasFolderAccess(user.id, cred.client_id, isAdmin);
     }
 

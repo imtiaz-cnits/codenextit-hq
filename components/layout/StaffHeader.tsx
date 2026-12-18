@@ -24,7 +24,7 @@ export function StaffHeader({ serverUser }: { serverUser: any }) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const router = useRouter();
   const { notifications, markAllNotificationsRead, markNotificationRead } = useMock();
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, canAccess, hasRole } = useAuth();
 
   const unread = notifications.filter((n) => !n.read).length;
 
@@ -44,7 +44,15 @@ export function StaffHeader({ serverUser }: { serverUser: any }) {
     router.push(to);
   };
 
-  const allItems = STAFF_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })));
+  const allItems = STAFF_GROUPS
+    .flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))
+    .filter((item) => !item.module || canAccess(item.module));
+
+  const quickActions = [
+    { to: "/leads", label: "Add new lead", icon: TrendingUp, allowed: canAccess("leads_pipeline") },
+    { to: "/finance/invoices", label: "Create invoice", icon: Receipt, allowed: canAccess("finance_invoices") },
+    { to: "/tickets", label: "Open ticket", icon: LifeBuoy, allowed: hasRole("super_admin") },
+  ].filter((a) => a.allowed);
 
   const [notifOpen, setNotifOpen] = useState(false);
 
@@ -163,10 +171,14 @@ export function StaffHeader({ serverUser }: { serverUser: any }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>{name}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => router.push("/settings")} className="cursor-pointer">
-                <Settings className="mr-2 h-4 w-4" /> Settings
-              </DropdownMenuItem>
+              {canAccess("settings") && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => router.push("/settings")} className="cursor-pointer">
+                    <Settings className="mr-2 h-4 w-4" /> Settings
+                  </DropdownMenuItem>
+                </>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={async () => {
@@ -195,18 +207,18 @@ export function StaffHeader({ serverUser }: { serverUser: any }) {
               </CommandItem>
             ))}
           </CommandGroup>
-          <CommandSeparator />
-          <CommandGroup heading="Quick actions">
-            <CommandItem onSelect={() => go("/leads")} className="cursor-pointer">
-              <TrendingUp className="mr-2 h-4 w-4" /> Add new lead
-            </CommandItem>
-            <CommandItem onSelect={() => go("/finance/invoices")} className="cursor-pointer">
-              <Receipt className="mr-2 h-4 w-4" /> Create invoice
-            </CommandItem>
-            <CommandItem onSelect={() => go("/tickets")} className="cursor-pointer">
-              <LifeBuoy className="mr-2 h-4 w-4" /> Open ticket
-            </CommandItem>
-          </CommandGroup>
+          {quickActions.length > 0 && (
+            <>
+              <CommandSeparator />
+              <CommandGroup heading="Quick actions">
+                {quickActions.map((action) => (
+                  <CommandItem key={action.to} onSelect={() => go(action.to)} className="cursor-pointer">
+                    <action.icon className="mr-2 h-4 w-4" /> {action.label}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </>
+          )}
         </CommandList>
       </CommandDialog>
     </>

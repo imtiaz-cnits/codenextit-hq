@@ -77,13 +77,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfileAndRoles = async (userId: string) => {
     try {
-      const [{ data: profileData }, { data: rolesData }] = await Promise.all([
+      const [{ data: profileData }, { data: rolesData }, { data: userPermissionsData }] = await Promise.all([
         supabase
           .from("profiles")
           .select("id, full_name, email, designation, avatar_url, client_id")
           .eq("id", userId)
           .maybeSingle(),
         supabase.from("user_roles" as any).select("role").eq("user_id", userId) as any,
+        supabase
+          .from("user_permissions" as any)
+          .select("module_name, is_enabled")
+          .eq("user_id", userId) as any,
       ]);
       
       setProfile(profileData ?? null);
@@ -101,17 +105,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         rolePerms = (rolePermissionsData ?? []).map((p: any) => p.module_name);
       }
 
-      // Fetch user-specific overrides from user_permissions
-      const { data: userPermissionsData } = await supabase
-        .from("user_permissions" as any)
-        .select("module_name")
-        .eq("user_id", userId)
-        .eq("is_enabled", true);
-      const userPerms = (userPermissionsData ?? []).map((p: any) => p.module_name);
+      // Apply user-specific overrides: add enabled modules and subtract explicitly revoked modules
+      const effectivePermissions = new Set<string>(rolePerms);
+      for (const override of (userPermissionsData ?? []) as Array<{ module_name: string; is_enabled: boolean }>) {
+        if (override.is_enabled) {
+          effectivePermissions.add(override.module_name);
+        } else {
+          effectivePermissions.delete(override.module_name);
+        }
+      }
 
-      // Combine both lists (union of role-based and user-specific permissions)
-      const combinedPermissions = Array.from(new Set([...rolePerms, ...userPerms]));
-      setPermissions(combinedPermissions);
+      setPermissions(Array.from(effectivePermissions));
     } catch (error) {
       console.error("Error loading profile and roles:", error);
     }

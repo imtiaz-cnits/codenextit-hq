@@ -1,39 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-
-// Helper to authenticate user via JWT token in Authorization header
-async function getAuthUser(req: NextRequest) {
-  const authHeader = req.headers.get("Authorization");
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
-  if (!token) return null;
-
-  try {
-    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
-    if (error || !user) return null;
-    return user;
-  } catch (err) {
-    console.error("Auth error:", err);
-    return null;
-  }
-}
-
-// Helper to check if a user is a staff member (not a client)
-async function checkIsStaff(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  return data?.some((r: any) => r.role !== "client") ?? false;
-}
-
-// Helper to check if a user is an admin or super_admin
-async function checkIsSuperAdmin(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  return data?.some((r: any) => r.role === "super_admin" || r.role === "admin") ?? false;
-}
+import { getAuthUser, checkIsStaff, checkIsAdmin } from "@/lib/api-auth";
+import { sanitizeNoteHtml } from "@/lib/sanitize-html";
 
 export async function GET(req: NextRequest) {
   try {
@@ -46,7 +14,7 @@ export async function GET(req: NextRequest) {
     if (!isStaff) {
       return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
     }
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const isAdmin = await checkIsAdmin(user.id);
 
     // Fetch all profiles for sharing details mapping
     const { data: profiles } = await supabaseAdmin
@@ -258,12 +226,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Title is required" }, { status: 400 });
     }
 
-    // Insert note
+    // Insert note (sanitize rich-text HTML before persisting)
+    const safeContent = sanitizeNoteHtml(typeof content === "string" ? content : "");
     const { data: note, error: noteErr } = await (supabaseAdmin
       .from("notes" as any) as any)
       .insert({
         title,
-        content: content || "",
+        content: safeContent,
         client_id: client_id || null,
         folder_id: folder_id || null,
         audio_url: audio_url || null,
@@ -332,7 +301,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Note not found" }, { status: 404 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const isAdmin = await checkIsAdmin(user.id);
 
     // Fetch user roles to identify Admin vs Staff camps
     const { data: userRoles } = await supabaseAdmin
@@ -388,12 +357,13 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden. You do not have edit permission for this note." }, { status: 403 });
     }
 
-    // Update note details
+    // Update note details (sanitize rich-text HTML before persisting)
+    const safeContent = sanitizeNoteHtml(typeof content === "string" ? content : "");
     const { error: updateErr } = await (supabaseAdmin
       .from("notes" as any) as any)
       .update({
         title,
-        content: content || "",
+        content: safeContent,
         client_id: client_id || null,
         folder_id: folder_id || null,
         audio_url: audio_url || null,
@@ -403,9 +373,9 @@ export async function PUT(req: NextRequest) {
 
     if (updateErr) throw updateErr;
 
-    // Synchronize access lists (only allowed for Creator/Owner or Admin)
+    // Synchronize access lists (only allowed for Creator/Owner or Admin, and only when explicitly provided)
     const isShareManager = isCreator || isAdmin;
-    if (isShareManager) {
+    if (isShareManager && Array.isArray(shared_staff)) {
       const { error: deleteAccessErr } = await (supabaseAdmin
         .from("note_access" as any) as any)
         .delete()
@@ -413,7 +383,7 @@ export async function PUT(req: NextRequest) {
 
       if (deleteAccessErr) throw deleteAccessErr;
 
-      if (shared_staff && Array.isArray(shared_staff) && shared_staff.length > 0) {
+      if (shared_staff.length > 0) {
         const accessRecords = shared_staff.map((s: any) => ({
           note_id: id,
           staff_id: s.staff_id,
@@ -465,7 +435,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Note not found" }, { status: 404 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const isAdmin = await checkIsAdmin(user.id);
 
     // Fetch user roles to identify Admin vs Staff camps
     const { data: userRoles } = await supabaseAdmin
@@ -531,7 +501,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Note not found" }, { status: 404 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const isAdmin = await checkIsAdmin(user.id);
     const isCreator = note.created_by === user.id;
 
     // Check if shared with user

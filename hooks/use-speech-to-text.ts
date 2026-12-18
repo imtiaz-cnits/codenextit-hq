@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
+import { supabase } from "../integrations/supabase/client";
 
 interface UseSpeechToTextReturn {
   isListening: boolean;
@@ -31,8 +32,15 @@ export function useSpeechToText(): UseSpeechToTextReturn {
       const formData = new FormData();
       formData.append("file", blob, "audio.webm");
 
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers = new Headers();
+      if (session?.access_token) {
+        headers.set("Authorization", `Bearer ${session.access_token}`);
+      }
+
       const res = await fetch("/api/transcribe", {
         method: "POST",
+        headers,
         body: formData,
       });
 

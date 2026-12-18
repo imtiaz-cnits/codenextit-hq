@@ -1,9 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAuthUser, checkIsStaff } from "@/lib/api-auth";
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getAuthUser(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const isStaff = await checkIsStaff(user.id);
+    if (!isStaff) {
+      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
+    }
+
     const formData = await req.formData();
-    const file = formData.get("file") as File;
+    const file = formData.get("file") as File | null;
 
     if (!file) {
       return NextResponse.json({ error: "No file uploaded" }, { status: 400 });

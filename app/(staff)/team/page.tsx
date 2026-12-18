@@ -29,7 +29,8 @@ import { CardGridSkeleton } from "../../../components/loading-skeletons";
 
 export default function TeamPage() {
   const { employees, addEmployee, updateEmployee, removeEmployee, setRole, removeUser, loading } = useMock();
-  const { hasRole } = useAuth();
+  const { hasRole, hasAnyRole } = useAuth();
+  const isAdmin = hasAnyRole(["super_admin", "admin"]);
   const [q, setQ] = useState("");
   const [dept, setDept] = useState("All");
 
@@ -65,10 +66,12 @@ export default function TeamPage() {
           <h1 className="text-3xl font-bold tracking-tight">Team Directory</h1>
           <p className="text-muted-foreground mt-1">{employees.length} people across {new Set(employees.map((e) => e.department)).size} departments.</p>
         </div>
-        <EmployeeSheet
-          mode="create"
-          onSubmit={(data) => addEmployee(data)}
-        />
+        {isAdmin && (
+          <EmployeeSheet
+            mode="create"
+            onSubmit={(data) => addEmployee(data)}
+          />
+        )}
       </div>
 
       <div className="flex gap-3 flex-wrap">
@@ -103,15 +106,19 @@ export default function TeamPage() {
                     <DropdownMenuItem onClick={(ev) => { ev.stopPropagation(); setSelectedEmp(e); }}>
                       <Eye className="h-4 w-4 mr-2" /> View Details
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={(ev) => { ev.stopPropagation(); setEditingEmp(e); }}>
-                      <Edit className="h-4 w-4 mr-2" /> Edit Employee
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="text-destructive focus:text-destructive"
-                      onClick={(ev) => { ev.stopPropagation(); removeEmployee(e.id); }}
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" /> Delete
-                    </DropdownMenuItem>
+                    {isAdmin && (
+                      <>
+                        <DropdownMenuItem onClick={(ev) => { ev.stopPropagation(); setEditingEmp(e); }}>
+                          <Edit className="h-4 w-4 mr-2" /> Edit Employee
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={(ev) => { ev.stopPropagation(); removeEmployee(e.id); }}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" /> Delete
+                        </DropdownMenuItem>
+                      </>
+                    )}
                     {hasRole("super_admin") && (
                       <>
                         <DropdownMenuItem
@@ -168,7 +175,11 @@ export default function TeamPage() {
                 <div className="flex items-center gap-2"><Phone className="h-3.5 w-3.5 shrink-0 text-primary/60" />{e.phone}</div>
                 <div className="flex items-center gap-2"><Heart className="h-3.5 w-3.5 shrink-0 text-destructive/60" /> {e.blood_group} · joined {formatDate(e.joined_at)}</div>
                 <div className="text-foreground font-semibold pt-2 border-t mt-2 flex justify-between items-center">
-                  <span>{formatCurrency(e.base_salary, "BDT")}/mo</span>
+                  {isAdmin ? (
+                    <span>{formatCurrency(e.base_salary, "BDT")}/mo</span>
+                  ) : (
+                    <span className="text-muted-foreground font-normal">Team Member</span>
+                  )}
                   <span className="text-[10px] text-muted-foreground font-normal bg-muted px-1.5 py-0.5 rounded">ID: {e.employee_code || e.id.slice(0, 8)}</span>
                 </div>
               </CardContent>
@@ -209,19 +220,21 @@ export default function TeamPage() {
                 <InfoItem icon={Calendar} label="Joining Date" value={formatDate(selectedEmp.joined_at)} />
                 <InfoItem icon={Heart} label="Blood Group" value={selectedEmp.blood_group} />
                 <InfoItem icon={ShieldAlert} label="Emergency Contact" value={selectedEmp.emergency_contact} />
-                <InfoItem icon={Banknote} label="Base Salary" value={formatCurrency(selectedEmp.base_salary, "BDT")} />
+                {isAdmin && <InfoItem icon={Banknote} label="Base Salary" value={formatCurrency(selectedEmp.base_salary, "BDT")} />}
                 <InfoItem icon={Search} label="Employee ID" value={selectedEmp.employee_code || selectedEmp.id.slice(0, 8)} />
               </div>
 
               <DialogFooter className="mt-6">
                 <Button variant="outline" onClick={() => setSelectedEmp(null)}>Close</Button>
-                <Button onClick={() => {
-                  const emp = selectedEmp;
-                  setSelectedEmp(null);
-                  setEditingEmp(emp);
-                }}>
-                  <Edit className="h-4 w-4 mr-2" /> Edit Details
-                </Button>
+                {isAdmin && (
+                  <Button onClick={() => {
+                    const emp = selectedEmp;
+                    setSelectedEmp(null);
+                    setEditingEmp(emp);
+                  }}>
+                    <Edit className="h-4 w-4 mr-2" /> Edit Details
+                  </Button>
+                )}
               </DialogFooter>
             </>
           )}
@@ -279,7 +292,7 @@ export default function TeamPage() {
       </Dialog>
 
       {/* Edit Sheet */}
-      {editingEmp && (
+      {isAdmin && editingEmp && (
         <EmployeeSheet
           key={editingEmp.id}
           mode="edit"

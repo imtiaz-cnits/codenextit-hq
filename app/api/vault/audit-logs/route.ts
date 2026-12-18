@@ -1,30 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../integrations/supabase/client.server";
-
-// Helper to authenticate user via JWT token in Authorization header
-async function getAuthUser(req: NextRequest) {
-  const authHeader = req.headers.get("Authorization");
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
-  if (!token) return null;
-
-  try {
-    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
-    if (error || !user) return null;
-    return user;
-  } catch (err) {
-    console.error("Auth error:", err);
-    return null;
-  }
-}
-
-// Helper to check if a user is a super_admin or admin
-async function checkIsSuperAdmin(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  return data?.some((r: any) => r.role === "super_admin" || r.role === "admin") ?? false;
-}
+import { getAuthUser, checkIsAdmin } from "@/lib/api-auth";
 
 export async function GET(req: NextRequest) {
   try {
@@ -33,7 +9,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const isAdmin = await checkIsSuperAdmin(user.id);
+    const isAdmin = await checkIsAdmin(user.id);
     if (!isAdmin) {
       return NextResponse.json({ error: "Forbidden. Admin access required." }, { status: 403 });
     }

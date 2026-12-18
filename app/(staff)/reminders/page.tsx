@@ -106,15 +106,28 @@ export default function RemindersPage() {
   const [domainsLoading, setDomainsLoading] = useState(false);
   const [notes, setNotes] = useState("");
 
-  const calendarFeedUrl = typeof window !== "undefined" 
-    ? `${window.location.origin}/api/reminders/feed?token=cnit_reminders_key_2026` 
-    : "";
+  const [calendarFeedUrl, setCalendarFeedUrl] = useState("");
+  const [feedConfigured, setFeedConfigured] = useState(true);
 
   useEffect(() => {
     void loadReminders();
     void loadFolders();
     void loadDomainsList();
+    void loadFeedUrl();
   }, []);
+
+  async function loadFeedUrl() {
+    try {
+      const res = await fetchWithAuth("/api/reminders/feed-url");
+      if (res.ok) {
+        const data = await res.json();
+        setFeedConfigured(Boolean(data.configured));
+        setCalendarFeedUrl(data.feedUrl || "");
+      }
+    } catch (err) {
+      console.error("Error loading calendar feed URL:", err);
+    }
+  }
 
   async function fetchWithAuth(urlStr: string, options: RequestInit = {}) {
     const { data: { session } } = await supabase.auth.getSession();
@@ -560,14 +573,15 @@ export default function RemindersPage() {
                 <input 
                   type="text" 
                   readOnly 
-                  value={calendarFeedUrl} 
+                  value={calendarFeedUrl}
+                  placeholder={feedConfigured ? "Loading feed URL..." : "Set REMINDERS_FEED_SECRET in server environment"}
                   className="w-full bg-background border border-border rounded-md px-3 py-1.5 pr-10 text-xs font-mono text-muted-foreground select-all outline-none"
                 />
                 <div className="absolute inset-y-0 right-0 flex items-center pr-2">
                   <Badge variant="outline" className="text-[9px] bg-background/50 border-indigo-200 text-indigo-600 dark:text-indigo-400">ICS Feed</Badge>
                 </div>
               </div>
-              <Button onClick={handleCopyToClipboard} size="sm" className="gradient-primary">
+              <Button onClick={handleCopyToClipboard} size="sm" className="gradient-primary" disabled={!calendarFeedUrl}>
                 {copiedFeed ? <Check className="h-4 w-4 mr-1.5" /> : <Copy className="h-4 w-4 mr-1.5" />}
                 {copiedFeed ? "Copied" : "Copy Link"}
               </Button>

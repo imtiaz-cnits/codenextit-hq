@@ -13,19 +13,33 @@ import { Sparkles, Loader2, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 export default function LoginPage() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, isStaff, isClient, loading, signOut } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [unauthorizedNotice, setUnauthorizedNotice] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("reason") === "unauthorized") {
+        setUnauthorizedNotice(true);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (!loading && isAuthenticated) {
-      router.push("/");
+      if (isStaff || isClient) {
+        router.push("/");
+      } else {
+        setUnauthorizedNotice(true);
+      }
     }
-  }, [loading, isAuthenticated, router]);
+  }, [loading, isAuthenticated, isStaff, isClient, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,6 +101,24 @@ export default function LoginPage() {
             <CardDescription>Enter your credentials to access the workspace.</CardDescription>
           </CardHeader>
           <CardContent>
+            {unauthorizedNotice && (
+              <div className="mb-4 rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm text-foreground space-y-2">
+                <p>Your account is pending administrator approval and does not have an assigned workspace role yet. Please contact an administrator.</p>
+                {isAuthenticated && !isStaff && !isClient && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      await signOut();
+                      setUnauthorizedNotice(false);
+                    }}
+                  >
+                    Sign out
+                  </Button>
+                )}
+              </div>
+            )}
             {errorMsg && (
               <div className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                 {errorMsg}
