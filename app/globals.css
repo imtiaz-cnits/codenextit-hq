@@ -380,3 +380,76 @@ li[data-type="taskItem"][data-checked="true"] > .task-content {
   display: none !important;
 }
 
+/* Login frosted glass autofill overrides (Light & Dark modes) */
+.login-glass-input:-webkit-autofill,
+.login-glass-input:-webkit-autofill:hover,
+.login-glass-input:-webkit-autofill:focus,
+.login-glass-input:-webkit-autofill:active {
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a !important;
+  -webkit-box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.85) inset !important;
+  box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.85) inset !important;
+  border-color: rgba(148, 163, 184, 0.55) !important;
+  transition: background-color 99999s ease-out 0s, color 99999s ease-out 0s !important;
+}
+
+.dark .login-glass-input:-webkit-autofill,
+.dark .login-glass-input:-webkit-autofill:hover,
+.dark .login-glass-input:-webkit-autofill:focus,
+.dark .login-glass-input:-webkit-autofill:active,
+[data-login-theme="dark"] .login-glass-input:-webkit-autofill,
+[data-login-theme="dark"] .login-glass-input:-webkit-autofill:hover,
+[data-login-theme="dark"] .login-glass-input:-webkit-autofill:focus,
+[data-login-theme="dark"] .login-glass-input:-webkit-autofill:active {
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #f8fafc !important;
+  -webkit-box-shadow: 0 0 0 1000px rgba(15, 23, 42, 0.72) inset !important;
+  box-shadow: 0 0 0 1000px rgba(15, 23, 42, 0.72) inset !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  transition: background-color 99999s ease-out 0s, color 99999s ease-out 0s !important;
+}
+
+.login-glass-input:autofill {
+  color: #0f172a !important;
+  background-color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.dark .login-glass-input:autofill,
+[data-login-theme="dark"] .login-glass-input:autofill {
+  color: #f8fafc !important;
+  background-color: rgba(15, 23, 42, 0.72) !important;
+}
+
+/* CodeNext IT HQ Login — Standard CSS Gradients (immune to Tailwind v4 dev-cache drop) */
+.login-emblem-gradient {
+  background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 52%, #6366f1 100%);
+}
+
+.login-hq-text-dark {
+  background: linear-gradient(90deg, #ede9fe 0%, #c084fc 48%, #818cf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.login-hq-text-light {
+  background: linear-gradient(90deg, #6d28d9 0%, #7c3aed 50%, #4f46e5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.login-cta-gradient {
+  background: linear-gradient(90deg, #7c3aed 0%, #8b5cf6 50%, #6366f1 100%);
+}
+
+.login-cta-gradient:hover:not(:disabled) {
+  background: linear-gradient(90deg, #8b5cf6 0%, #9333ea 50%, #6366f1 100%);
+}
+
+.login-shift-progress-gradient {
+  background: linear-gradient(90deg, #7c3aed 0%, #9333ea 50%, #6366f1 100%);
+}
+
