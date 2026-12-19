@@ -19,7 +19,7 @@ export async function buildMergedInvoicesPdf(jobs: BulkInvoiceJob[]): Promise<Bl
     const bytes = doc.output("arraybuffer") as ArrayBuffer;
     const part = await PDFDocument.load(bytes);
     const pages = await merged.copyPages(part, part.getPageIndices());
-    pages.forEach((p: any) => merged.addPage(p));
+    pages.forEach((p) => merged.addPage(p));
   }
 
   const out = await merged.save();

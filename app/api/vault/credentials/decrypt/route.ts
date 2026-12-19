@@ -1,121 +1,78 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "../../../../../integrations/supabase/client.server";
-import { decryptPassword } from "../../../../../lib/crypto-server";
-import { getAuthUser, checkIsStaff, checkIsAdmin } from "@/lib/api-auth";
+import { z } from "zod";
+import { decryptPassword } from "@/lib/crypto-server";
+import { prisma } from "@/lib/prisma";
+import { AuthError, requireModule } from "@/lib/rbac";
+import { canAccessCredential } from "@/lib/vault/access";
 
-// Helper to check if user has access to a folder (recursively checks parents)
-async function checkHasFolderAccess(userId: string, clientId: string, isAdmin: boolean): Promise<boolean> {
-  if (isAdmin) return true;
+const decryptBodySchema = z.object({
+  id: z.string().uuid("Valid credential ID is required"),
+  action: z.enum(["view", "copy", "VIEWED", "COPIED"]).optional().default("view"),
+});
 
-  const { data: folderAccess } = await (supabaseAdmin
-    .from("folder_access" as any) as any)
-    .select("id")
-    .eq("client_id", clientId)
-    .eq("user_id", userId)
-    .maybeSingle();
-
-  if (folderAccess) return true;
-
-  const { data: client } = await supabaseAdmin
-    .from("clients")
-    .select("created_by, parent_id")
-    .eq("id", clientId)
-    .maybeSingle();
-
-  if (client?.created_by === userId) return true;
-
-  // If there is a parent, check parent recursively
-  if (client?.parent_id) {
-    return checkHasFolderAccess(userId, client.parent_id, isAdmin);
-  }
-
-  return false;
+function extractIp(req: NextRequest): string | null {
+  const fwd = req.headers.get("x-forwarded-for");
+  if (fwd) return fwd.split(",")[0]?.trim().slice(0, 64) ?? null;
+  return req.headers.get("x-real-ip")?.trim().slice(0, 64) ?? null;
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireModule("vault", req.headers);
+    const body: unknown = await req.json();
+    const parsed = decryptBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid request" },
+        { status: 400 }
+      );
     }
 
-    const isStaff = await checkIsStaff(user.id);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
+    const { id, action } = parsed.data;
+    const perm = await canAccessCredential(auth.userId, id, auth.access.isAdmin);
+    if (perm === null) {
+      return NextResponse.json(
+        { error: "Forbidden. You do not have access to this credential." },
+        { status: 403 }
+      );
     }
 
-    const body = await req.json();
-    const { id, action } = body; // action is 'view' | 'copy'
-
-    if (!id) {
-      return NextResponse.json({ error: "ID is required" }, { status: 400 });
-    }
-
-    // Check if credential exists
-    const { data: cred, error: fetchErr } = await (supabaseAdmin
-      .from("credentials" as any) as any)
-      .select("id, encrypted_password, created_by, client_id")
-      .eq("id", id)
-      .single();
-
-    if (fetchErr || !cred) {
+    const cred = await prisma.vaultCredential.findUnique({
+      where: { id },
+      select: { id: true, encryptedPassword: true },
+    });
+    if (!cred) {
       return NextResponse.json({ error: "Credential not found" }, { status: 404 });
     }
 
-    // Verify access permission:
-    // User must be the creator OR directly share-granted.
-    // If not personal (client_id is not null), admins get access, or users with folder access.
-    const isCreator = cred.created_by === user.id;
-    let hasAccess = isCreator;
-
-    if (!hasAccess) {
-      // Check direct credential access
-      const { data: accessRecord } = await (supabaseAdmin
-        .from("credential_access" as any) as any)
-        .select("id")
-        .eq("credential_id", id)
-        .eq("staff_id", user.id)
-        .maybeSingle();
-
-      if (accessRecord) {
-        hasAccess = true;
-      }
-    }
-
-    if (!hasAccess && cred.client_id !== null) {
-      const isAdmin = await checkIsAdmin(user.id);
-      hasAccess = await checkHasFolderAccess(user.id, cred.client_id, isAdmin);
-    }
-
-    if (!hasAccess) {
-      return NextResponse.json({ error: "Forbidden. You do not have access to this credential." }, { status: 403 });
-    }
-
-    // Decrypt password
     let decrypted = "";
     try {
-      decrypted = decryptPassword(cred.encrypted_password);
-    } catch (decErr: any) {
-      console.error("Decryption error:", decErr);
-      return NextResponse.json({ error: "Failed to decrypt password. Secure key might be incorrect." }, { status: 500 });
+      decrypted = decryptPassword(cred.encryptedPassword);
+    } catch {
+      return NextResponse.json(
+        { error: "Failed to decrypt password. Verify VAULT_ENCRYPTION_KEY configuration." },
+        { status: 500 }
+      );
     }
 
-    // Write to audit log
-    const { error: logErr } = await (supabaseAdmin
-      .from("credential_audit_logs" as any) as any)
-      .insert({
-        credential_id: id,
-        user_id: user.id,
-        action: action || "view"
-      });
+    const normalizedAction =
+      action.toLowerCase() === "copy" || action === "COPIED" ? "COPIED" : "VIEWED";
 
-    if (logErr) {
-      console.error("Failed to write to audit log:", logErr);
-    }
+    await prisma.vaultAuditLog.create({
+      data: {
+        credentialId: cred.id,
+        userId: auth.userId,
+        action: normalizedAction,
+        ipAddress: extractIp(req),
+      },
+    });
 
     return NextResponse.json({ password: decrypted });
-  } catch (error: any) {
-    console.error("Decrypt handler error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("POST /api/vault/credentials/decrypt error:", err);
+    return NextResponse.json({ error: "Failed to decrypt credential" }, { status: 500 });
   }
 }

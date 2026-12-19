@@ -1,440 +1,381 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "../../../../integrations/supabase/client.server";
-import { encryptPassword } from "../../../../lib/crypto-server";
-import { getAuthUser, checkIsStaff, checkIsAdmin } from "@/lib/api-auth";
+import { Prisma, SharePermissionLevel } from "@prisma/client";
+import { z } from "zod";
+import { encryptPassword } from "@/lib/crypto-server";
+import { prisma } from "@/lib/prisma";
+import { AuthError, requireModule } from "@/lib/rbac";
+import {
+  canAccessCredential,
+  canAccessFolder,
+  getAccessibleVaultFolderContext,
+  mergePermission,
+  normalizeCustomFields,
+  type VaultPermission,
+} from "@/lib/vault/access";
 
-// Helper to check folder edit access permission level
-async function checkHasFolderEditAccess(userId: string, clientId: string, isAdmin: boolean): Promise<boolean> {
-  const { data: folderAccess } = await (supabaseAdmin
-    .from("folder_access" as any) as any)
-    .select("permission_level")
-    .eq("client_id", clientId)
-    .eq("user_id", userId)
-    .maybeSingle();
+function parseShareLevel(raw: unknown): SharePermissionLevel {
+  return String(raw ?? "").toUpperCase() === "EDIT"
+    ? SharePermissionLevel.EDIT
+    : SharePermissionLevel.VIEW;
+}
 
-  if (folderAccess?.permission_level === "edit") return true;
+const legacyCustomFieldSchema = z.object({
+  label: z.string().trim().min(1).max(120),
+  value: z.string().max(4000),
+  isSecret: z.boolean().optional(),
+});
 
-  const { data: client } = await supabaseAdmin
-    .from("clients")
-    .select("created_by, company_name")
-    .eq("id", clientId)
-    .maybeSingle();
+const legacyShareEntrySchema = z.object({
+  staff_id: z.string().uuid().optional(),
+  user_id: z.string().uuid().optional(),
+  userId: z.string().uuid().optional(),
+  permission_level: z.string().optional(),
+  permissionLevel: z.string().optional(),
+});
 
-  if (client?.created_by === userId) return true;
+const postBodySchema = z.object({
+  title: z.string().trim().min(1, "Title is required").max(191),
+  category: z.string().trim().max(80).optional(),
+  folder_id: z.string().uuid().optional().nullable(),
+  folderId: z.string().uuid().optional().nullable(),
+  client_id: z.string().uuid().optional().nullable(),
+  url: z.string().trim().max(512).optional().nullable(),
+  username: z.string().trim().max(191).optional().nullable(),
+  password: z.string().min(1, "Password is required").max(4000),
+  notes: z.string().max(10000).optional().nullable(),
+  custom_fields: z.array(legacyCustomFieldSchema).optional(),
+  customFields: z.array(legacyCustomFieldSchema).optional(),
+  attachment_file_id: z.string().uuid().optional().nullable(),
+  attachmentFileId: z.string().uuid().optional().nullable(),
+  shared_staff: z.array(legacyShareEntrySchema).optional(),
+  sharedStaff: z.array(legacyShareEntrySchema).optional(),
+});
 
-  return false;
+const putBodySchema = z.object({
+  id: z.string().uuid("Valid credential ID is required"),
+  title: z.string().trim().min(1).max(191).optional(),
+  category: z.string().trim().max(80).optional(),
+  folder_id: z.string().uuid().optional().nullable(),
+  folderId: z.string().uuid().optional().nullable(),
+  client_id: z.string().uuid().optional().nullable(),
+  url: z.string().trim().max(512).optional().nullable(),
+  username: z.string().trim().max(191).optional().nullable(),
+  password: z.string().max(4000).optional().nullable(),
+  notes: z.string().max(10000).optional().nullable(),
+  custom_fields: z.array(legacyCustomFieldSchema).optional(),
+  customFields: z.array(legacyCustomFieldSchema).optional(),
+  attachment_file_id: z.string().uuid().optional().nullable(),
+  attachmentFileId: z.string().uuid().optional().nullable(),
+  shared_staff: z.array(legacyShareEntrySchema).optional(),
+  sharedStaff: z.array(legacyShareEntrySchema).optional(),
+});
+
+function extractIp(req: NextRequest): string | null {
+  const fwd = req.headers.get("x-forwarded-for");
+  if (fwd) return fwd.split(",")[0]?.trim().slice(0, 64) ?? null;
+  return req.headers.get("x-real-ip")?.trim().slice(0, 64) ?? null;
 }
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireModule("vault", req.headers);
 
-    const [isStaff, isAdmin] = await Promise.all([
-      checkIsStaff(user.id),
-      checkIsAdmin(user.id),
+    const [folderContext, allCredentials] = await Promise.all([
+      getAccessibleVaultFolderContext(auth.userId, auth.access.isAdmin),
+      prisma.vaultCredential.findMany({
+        include: {
+          attachmentFile: { select: { id: true, originalName: true } },
+          accessList: {
+            include: { user: { select: { id: true, name: true } } },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
     ]);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
 
-    // Fetch all credential access list to filter / map sharing info
-    const { data: allAccess } = await (supabaseAdmin
-      .from("credential_access" as any) as any)
-      .select("credential_id, staff_id, permission_level");
+    const result = [];
+    for (const c of allCredentials) {
+      const isCreator = c.createdById === auth.userId;
+      const direct = c.accessList.find((a) => a.userId === auth.userId);
+      let effective: VaultPermission = isCreator
+        ? "EDIT"
+        : (direct?.permissionLevel ?? null);
 
-    // Fetch profiles for sharing details mapping
-    const { data: profiles } = await supabaseAdmin
-      .from("profiles")
-      .select("id, full_name");
-
-    // Fetch all folders
-    const { data: clients } = await supabaseAdmin
-      .from("clients")
-      .select("id, created_by, company_name, parent_id");
-
-    // Fetch folder_access for user
-    const { data: folderAccess } = await (supabaseAdmin
-      .from("folder_access" as any) as any)
-      .select("client_id, permission_level")
-      .eq("user_id", user.id);
-    const folderAccessMap = new Map((folderAccess || []).map((fa: any) => [fa.client_id, fa.permission_level]));
-
-    // Fetch all user roles to identify admins
-    const { data: userRoles } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id, role");
-    const adminUserIds = new Set(
-      (userRoles || [])
-        .filter((r: any) => r.role === "super_admin" || r.role === "admin")
-        .map((r: any) => r.user_id)
-    );
-
-    const isFolderCreatedByAdmin = (createdById: string | null) => {
-      if (!createdById) return true; // System folders are admin-owned
-      return adminUserIds.has(createdById);
-    };
-
-    // Filter visible folder IDs for this user (explicit access)
-    const explicitFolderIds = new Set<string>();
-    (clients || []).forEach((c: any) => {
-      const isCreator = c.created_by === user.id;
-      const hasExplicit = folderAccessMap.has(c.id);
-
-      if (isCreator || hasExplicit) {
-        explicitFolderIds.add(c.id);
-      }
-    });
-
-    // Set visible folders (downward inheritance disabled for strict credential privacy)
-    const visibleFolderIds = new Set<string>(explicitFolderIds);
-
-    // Fetch credentials
-    const { data: allCredentials, error: credErr } = await (supabaseAdmin
-      .from("credentials" as any) as any)
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (credErr) throw credErr;
-
-    // Filter credentials based on access control rules:
-    const filteredCredentials = (allCredentials || []).filter((c: any) => {
-      const isCreator = c.created_by === user.id;
-      const isSharedDirectly = (allAccess || []).some(
-        (a: any) => a.credential_id === c.id && a.staff_id === user.id
-      );
-
-      if (isCreator || isSharedDirectly) return true;
-
-      // If it belongs to a folder, user must have folder access
-      if (c.client_id !== null && visibleFolderIds.has(c.client_id)) {
-        return true;
+      if (c.folderId !== null) {
+        const folderPerm = folderContext.folderPermissions.get(c.folderId) ?? null;
+        effective = mergePermission(effective, folderPerm);
       }
 
-      return false;
-    });
+      if (effective === null) continue;
 
-    const credsWithAccess = filteredCredentials.map((c: any) => {
-      // Group access rules for this credential
-      const access = (allAccess || [])
-        .filter((a: any) => a.credential_id === c.id)
-        .map((a: any) => {
-          const p = (profiles || []).find((prof: any) => prof.id === a.staff_id);
-          return {
-            staff_id: a.staff_id,
-            full_name: p?.full_name || "Unknown Staff",
-            permission_level: a.permission_level
-          };
-        });
-
-      // User's own permission level determination:
-      const isCreator = c.created_by === user.id;
-      const userAccess = (allAccess || []).find(
-        (a: any) => a.credential_id === c.id && a.staff_id === user.id
-      );
-
-      let hasEditPermission = isCreator;
-      if (!hasEditPermission) {
-        if (c.client_id !== null) {
-          const folder = (clients || []).find((f: any) => f.id === c.client_id);
-          const hasExplicitFolderEdit = folderAccessMap.get(c.client_id) === "edit";
-          const isFolderCreator = folder?.created_by === user.id;
-
-          if (hasExplicitFolderEdit || isFolderCreator) {
-            hasEditPermission = true;
-          }
-        }
-        if (!hasEditPermission && userAccess?.permission_level === "edit") {
-          hasEditPermission = true;
-        }
-      }
-
-      const permission = hasEditPermission ? "edit" : "view";
-
-      return {
+      result.push({
         id: c.id,
         title: c.title,
         category: c.category,
-        client_id: c.client_id,
+        folder_id: c.folderId,
+        client_id: c.folderId, // Backward-compatible alias for unmigrated Notes embeds
         url: c.url,
         username: c.username,
         notes: c.notes,
-        custom_fields: c.custom_fields || [],
-        created_by: c.created_by,
-        created_at: c.created_at,
-        updated_at: c.updated_at,
-        has_password: !!c.encrypted_password,
-        permission_level: permission,
-        shared_with: access,
-        file_url: c.file_url || null,
-        file_name: c.file_name || null
-      };
-    });
+        custom_fields: normalizeCustomFields(c.customFields),
+        created_by: c.createdById,
+        created_at: c.createdAt.toISOString(),
+        updated_at: c.updatedAt.toISOString(),
+        has_password: Boolean(c.encryptedPassword),
+        permission_level: effective.toLowerCase(),
+        shared_with: c.accessList.map((a) => ({
+          staff_id: a.userId,
+          full_name: a.user.name,
+          permission_level: a.permissionLevel.toLowerCase(),
+        })),
+        file_url: c.attachmentFileId ? `/api/files/${c.attachmentFileId}` : null,
+        file_name: c.attachmentFile?.originalName ?? null,
+      });
+    }
 
-    return NextResponse.json(credsWithAccess);
-  } catch (error: any) {
-    console.error("GET credentials error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(result);
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("GET /api/vault/credentials error:", err);
+    return NextResponse.json({ error: "Failed to fetch credentials" }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireModule("vault", req.headers);
+    const body: unknown = await req.json();
+    const parsed = postBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid request body" },
+        { status: 400 }
+      );
     }
 
-    const body = await req.json();
-    const { title, category, client_id, url, username, password, notes, shared_staff, custom_fields, file_url, file_name } = body;
-
-    if (!title || !password) {
-      return NextResponse.json({ error: "Title and password are required" }, { status: 400 });
-    }
-
-    // Verify permission to add:
-    // If client_id is provided, must be Creator OR explicitly shared with edit access OR admin for admin-owned folder
-    const [isStaff, isAdmin] = await Promise.all([
-      checkIsStaff(user.id),
-      checkIsAdmin(user.id),
-    ]);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
-    if (client_id) {
-      const hasFolderEditAccess = await checkHasFolderEditAccess(user.id, client_id, isAdmin);
-      if (!hasFolderEditAccess) {
-        return NextResponse.json({ error: "Forbidden. You do not have edit access to this folder." }, { status: 403 });
+    const v = parsed.data;
+    const folderId = v.folderId ?? v.folder_id ?? v.client_id ?? null;
+    if (folderId) {
+      const folderPerm = await canAccessFolder(auth.userId, folderId, auth.access.isAdmin);
+      if (folderPerm !== "EDIT") {
+        return NextResponse.json(
+          { error: "Forbidden. You do not have edit access to this folder." },
+          { status: 403 }
+        );
       }
     }
 
-    // Insert credential
-    const encrypted = encryptPassword(password);
-    const { data: cred, error: credErr } = await (supabaseAdmin
-      .from("credentials" as any) as any)
-      .insert({
-        title,
-        category: category || "other",
-        client_id: client_id || null,
-        url: url || "",
-        username: username || "",
-        encrypted_password: encrypted,
-        notes: notes || "",
-        custom_fields: custom_fields || [],
-        created_by: user.id,
-        file_url: file_url || null,
-        file_name: file_name || null
-      })
-      .select("id")
-      .single();
+    const encryptedPassword = encryptPassword(v.password);
+    const customFields = v.customFields ?? v.custom_fields ?? [];
+    const attachmentFileId = v.attachmentFileId ?? v.attachment_file_id ?? null;
+    const rawShares = v.sharedStaff ?? v.shared_staff ?? [];
+    const ipAddress = extractIp(req);
 
-    if (credErr || !cred) {
-      throw credErr || new Error("Failed to insert credential record");
-    }
+    const created = await prisma.$transaction(async (tx) => {
+      const cred = await tx.vaultCredential.create({
+        data: {
+          title: v.title,
+          category: (v.category || "other").toLowerCase(),
+          folderId,
+          url: v.url || null,
+          username: v.username || null,
+          encryptedPassword,
+          notes: v.notes || null,
+          customFields: customFields as Prisma.InputJsonValue,
+          attachmentFileId,
+          createdById: auth.userId,
+        },
+        select: { id: true },
+      });
 
-    // Insert sharing relationships
-    if (shared_staff && Array.isArray(shared_staff) && shared_staff.length > 0) {
-      const accessRecords = shared_staff.map((s: any) => ({
-        credential_id: cred.id,
-        staff_id: s.staff_id,
-        permission_level: s.permission_level || "view"
-      }));
-
-      const { error: accessErr } = await (supabaseAdmin
-        .from("credential_access" as any) as any)
-        .insert(accessRecords);
-
-      if (accessErr) {
-        // Rollback credential if sharing fails
-        await (supabaseAdmin.from("credentials" as any) as any).delete().eq("id", cred.id);
-        throw accessErr;
+      const deduped = new Map<string, SharePermissionLevel>();
+      for (const s of rawShares) {
+        const uid = s.userId ?? s.user_id ?? s.staff_id;
+        if (uid && uid !== auth.userId) {
+          deduped.set(uid, parseShareLevel(s.permissionLevel ?? s.permission_level));
+        }
       }
-    }
+      if (deduped.size > 0) {
+        await tx.vaultCredentialAccess.createMany({
+          data: Array.from(deduped.entries()).map(([userId, permissionLevel]) => ({
+            credentialId: cred.id,
+            userId,
+            permissionLevel,
+          })),
+        });
+      }
 
-    return NextResponse.json({ success: true, id: cred.id }, { status: 201 });
-  } catch (error: any) {
-    console.error("POST credential error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+      await tx.vaultAuditLog.create({
+        data: {
+          credentialId: cred.id,
+          userId: auth.userId,
+          action: "CREATED",
+          ipAddress,
+        },
+      });
+
+      return cred;
+    });
+
+    return NextResponse.json({ id: created.id, success: true }, { status: 201 });
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("POST /api/vault/credentials error:", err);
+    return NextResponse.json({ error: "Failed to create credential" }, { status: 500 });
   }
 }
 
 export async function PUT(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireModule("vault", req.headers);
+    const body: unknown = await req.json();
+    const parsed = putBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid request body" },
+        { status: 400 }
+      );
     }
 
-    const body = await req.json();
-    const { id, title, category, client_id, url, username, password, notes, shared_staff, custom_fields, file_url, file_name } = body;
-
-    if (!id || !title) {
-      return NextResponse.json({ error: "ID and Title are required" }, { status: 400 });
+    const v = parsed.data;
+    const perm = await canAccessCredential(auth.userId, v.id, auth.access.isAdmin);
+    if (perm !== "EDIT") {
+      return NextResponse.json(
+        { error: "Forbidden. You do not have edit access to this credential." },
+        { status: 403 }
+      );
     }
 
-    // Get current credential to check ownership
-    const { data: existingCred, error: findErr } = await (supabaseAdmin
-      .from("credentials" as any) as any)
-      .select("client_id, created_by")
-      .eq("id", id)
-      .maybeSingle();
+    const updateData: Prisma.VaultCredentialUncheckedUpdateInput = {};
+    if (v.title !== undefined) updateData.title = v.title;
+    if (v.category !== undefined) updateData.category = v.category.toLowerCase();
+    if (v.url !== undefined) updateData.url = v.url;
+    if (v.username !== undefined) updateData.username = v.username;
+    if (v.notes !== undefined) updateData.notes = v.notes;
 
-    if (findErr || !existingCred) {
-      return NextResponse.json({ error: "Credential not found" }, { status: 404 });
-    }
-
-    const [isStaff, isAdmin] = await Promise.all([
-      checkIsStaff(user.id),
-      checkIsAdmin(user.id),
-    ]);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
-    const isCreator = existingCred.created_by === user.id;
-    let canEdit = isCreator;
-
-    if (!canEdit) {
-      // Check credential_access
-      const { data: credAccess } = await (supabaseAdmin
-        .from("credential_access" as any) as any)
-        .select("permission_level")
-        .eq("credential_id", id)
-        .eq("staff_id", user.id)
-        .maybeSingle();
-      if (credAccess?.permission_level === "edit") {
-        canEdit = true;
-      }
-    }
-
-    if (!canEdit && existingCred.client_id !== null) {
-      // Check folder edit access
-      canEdit = await checkHasFolderEditAccess(user.id, existingCred.client_id, isAdmin);
-    }
-
-    if (!canEdit) {
-      return NextResponse.json({ error: "Forbidden. You do not have permission to modify this credential." }, { status: 403 });
-    }
-
-    // If folder destination is changed, verify edit access to the destination folder too
-    if (client_id !== undefined && client_id !== existingCred.client_id) {
-      if (client_id !== null) {
-        const hasNewFolderEdit = await checkHasFolderEditAccess(user.id, client_id, isAdmin);
-        if (!hasNewFolderEdit) {
-          return NextResponse.json({ error: "Forbidden. You do not have edit access to the destination folder." }, { status: 403 });
+    const nextFolderId =
+      v.folderId !== undefined
+        ? v.folderId
+        : v.folder_id !== undefined
+          ? v.folder_id
+          : v.client_id;
+    if (nextFolderId !== undefined) {
+      if (nextFolderId !== null) {
+        const targetPerm = await canAccessFolder(auth.userId, nextFolderId, auth.access.isAdmin);
+        if (targetPerm !== "EDIT") {
+          return NextResponse.json(
+            { error: "Forbidden. You do not have edit access to the target folder." },
+            { status: 403 }
+          );
         }
       }
+      updateData.folderId = nextFolderId;
     }
 
-    const updateData: any = {
-      title,
-      category: category || "other",
-      client_id: client_id || null,
-      url: url || "",
-      username: username || "",
-      notes: notes || "",
-      custom_fields: custom_fields || [],
-      file_url: file_url !== undefined ? file_url : null,
-      file_name: file_name !== undefined ? file_name : null,
-      updated_at: new Date().toISOString()
-    };
-
-    if (password) {
-      updateData.encrypted_password = encryptPassword(password);
+    const nextCustomFields = v.customFields ?? v.custom_fields;
+    if (nextCustomFields !== undefined) {
+      updateData.customFields = nextCustomFields as Prisma.InputJsonValue;
     }
 
-    // Update credential
-    const { error: updateErr } = await (supabaseAdmin
-      .from("credentials" as any) as any)
-      .update(updateData)
-      .eq("id", id);
+    const nextAttachment =
+      v.attachmentFileId !== undefined ? v.attachmentFileId : v.attachment_file_id;
+    if (nextAttachment !== undefined) {
+      updateData.attachmentFileId = nextAttachment;
+    }
 
-    if (updateErr) throw updateErr;
+    if (v.password && v.password.length > 0) {
+      updateData.encryptedPassword = encryptPassword(v.password);
+    }
 
-    // Sync sharing relationships (only allowed for Creator/Owner or Admin, and only when explicitly provided)
-    const isShareManager = isCreator || isAdmin;
-    if (isShareManager && Array.isArray(shared_staff)) {
-      // 1. Delete existing ones
-      const { error: deleteAccessErr } = await (supabaseAdmin
-        .from("credential_access" as any) as any)
-        .delete()
-        .eq("credential_id", id);
+    const rawShares = v.sharedStaff !== undefined ? v.sharedStaff : v.shared_staff;
+    const ipAddress = extractIp(req);
 
-      if (deleteAccessErr) throw deleteAccessErr;
+    await prisma.$transaction(async (tx) => {
+      await tx.vaultCredential.update({
+        where: { id: v.id },
+        data: updateData,
+      });
 
-      // 2. Insert new ones
-      if (shared_staff.length > 0) {
-        const accessRecords = shared_staff.map((s: any) => ({
-          credential_id: id,
-          staff_id: s.staff_id,
-          permission_level: s.permission_level || "view"
-        }));
-
-        const { error: accessErr } = await (supabaseAdmin
-          .from("credential_access" as any) as any)
-          .insert(accessRecords);
-
-        if (accessErr) throw accessErr;
+      // Partial-update safety: only modify sharing when explicitly passed
+      if (rawShares !== undefined) {
+        await tx.vaultCredentialAccess.deleteMany({ where: { credentialId: v.id } });
+        const deduped = new Map<string, SharePermissionLevel>();
+        for (const s of rawShares) {
+          const uid = s.userId ?? s.user_id ?? s.staff_id;
+          if (uid) {
+            deduped.set(uid, parseShareLevel(s.permissionLevel ?? s.permission_level));
+          }
+        }
+        if (deduped.size > 0) {
+          await tx.vaultCredentialAccess.createMany({
+            data: Array.from(deduped.entries()).map(([userId, permissionLevel]) => ({
+              credentialId: v.id,
+              userId,
+              permissionLevel,
+            })),
+          });
+        }
       }
-    }
 
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error("PUT credential error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+      await tx.vaultAuditLog.create({
+        data: {
+          credentialId: v.id,
+          userId: auth.userId,
+          action: "UPDATED",
+          ipAddress,
+        },
+      });
+    });
+
+    return NextResponse.json({ id: v.id, success: true });
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("PUT /api/vault/credentials error:", err);
+    return NextResponse.json({ error: "Failed to update credential" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-
+    const auth = await requireModule("vault", req.headers);
+    const id = new URL(req.url).searchParams.get("id");
     if (!id) {
-      return NextResponse.json({ error: "ID is required" }, { status: 400 });
+      return NextResponse.json({ error: "Credential ID is required" }, { status: 400 });
     }
 
-    // Get credential to check ownership
-    const { data: existingCred, error: findErr } = await (supabaseAdmin
-      .from("credentials" as any) as any)
-      .select("client_id, created_by")
-      .eq("id", id)
-      .maybeSingle();
-
-    if (findErr || !existingCred) {
-      return NextResponse.json({ error: "Credential not found" }, { status: 404 });
+    const perm = await canAccessCredential(auth.userId, id, auth.access.isAdmin);
+    if (perm !== "EDIT") {
+      return NextResponse.json(
+        { error: "Forbidden. You do not have permission to delete this credential." },
+        { status: 403 }
+      );
     }
 
-    const [isStaff, isAdmin] = await Promise.all([
-      checkIsStaff(user.id),
-      checkIsAdmin(user.id),
-    ]);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
-    const isCreator = existingCred.created_by === user.id;
-    const canDelete = isCreator || isAdmin;
-
-    if (!canDelete) {
-      return NextResponse.json({ error: "Forbidden. Only the credential owner or an admin can delete this credential." }, { status: 403 });
-    }
-
-    const { error } = await (supabaseAdmin
-      .from("credentials" as any) as any)
-      .delete()
-      .eq("id", id);
-
-    if (error) throw error;
+    const ipAddress = extractIp(req);
+    await prisma.$transaction(async (tx) => {
+      await tx.vaultAuditLog.create({
+        data: {
+          credentialId: id,
+          userId: auth.userId,
+          action: "DELETED",
+          ipAddress,
+        },
+      });
+      await tx.vaultCredential.delete({ where: { id } });
+    });
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error("DELETE credential error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("DELETE /api/vault/credentials error:", err);
+    return NextResponse.json({ error: "Failed to delete credential" }, { status: 500 });
   }
 }

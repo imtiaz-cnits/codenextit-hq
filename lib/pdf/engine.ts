@@ -1,8 +1,23 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { formatCurrency, formatDate } from "../format";
+import { formatDate } from "../format";
 import type { WorkspaceSettings } from "../../hooks/use-workspace-settings";
 import type { PdfClient, PdfLineItem } from "./types";
+
+/**
+ * WinAnsi/Helvetica-safe currency formatter for jsPDF documents.
+ * Avoids Unicode Taka glyph (`৳`) corruption in built-in PDF fonts while
+ * preserving crisp ISO code formatting (e.g. "BDT 12,500.00", "USD 150.00").
+ */
+export function formatPdfCurrency(amount: number, currency: string = "BDT"): string {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  const code = (currency || "BDT").trim().toUpperCase();
+  const formatted = safeAmount.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${code} ${formatted}`;
+}
 
 export type RGB = [number, number, number];
 export const SLATE: RGB = [30, 41, 59];
@@ -163,8 +178,8 @@ export function drawItemsTable(
     body: items.map((it) => [
       it.description,
       String(it.quantity),
-      formatCurrency(Number(it.unit_price), currency),
-      formatCurrency(Number(it.amount ?? Number(it.quantity) * Number(it.unit_price)), currency),
+      formatPdfCurrency(Number(it.unit_price), currency),
+      formatPdfCurrency(Number(it.amount ?? Number(it.quantity) * Number(it.unit_price)), currency),
     ]),
     margin: { left: MARGIN, right: MARGIN },
     styles: { font: "helvetica", fontSize: 9.5, cellPadding: 8, textColor: SLATE, lineColor: LINE, lineWidth: 0.5 },
@@ -274,4 +289,4 @@ export function drawWatermark(doc: jsPDF, text: string, color: RGB) {
   doc.setGState(doc.GState({ opacity: 1 }));
 }
 
-export { formatCurrency, formatDate };
+export { formatDate };

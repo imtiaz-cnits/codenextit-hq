@@ -1,16 +1,27 @@
 import jsPDF from "jspdf";
 import {
-  drawClientAndMeta, drawFooter, drawHeader, drawItemsTable, drawNotesBlock,
-  drawTotalsBox, formatCurrency, formatDate, hexToRgb, loadLogoDataUrl,
+  drawClientAndMeta,
+  drawFooter,
+  drawHeader,
+  drawItemsTable,
+  drawNotesBlock,
+  drawTotalsBox,
+  formatDate,
+  formatPdfCurrency,
+  hexToRgb,
+  loadLogoDataUrl,
 } from "./engine";
 import type { PdfClient, PdfLineItem, PdfQuote } from "./types";
-import { fetchWorkspaceSettings, type WorkspaceSettings } from "../../hooks/use-workspace-settings";
+import {
+  fetchWorkspaceSettings,
+  type WorkspaceSettings,
+} from "../../hooks/use-workspace-settings";
 
 export async function generateQuotePdf(
   quote: PdfQuote,
   items: PdfLineItem[],
   client: PdfClient | null,
-  brandingOverride?: WorkspaceSettings,
+  brandingOverride?: WorkspaceSettings
 ): Promise<jsPDF> {
   const branding = brandingOverride ?? (await fetchWorkspaceSettings());
   const logo = await loadLogoDataUrl(branding.logo_url);
@@ -38,12 +49,15 @@ export async function generateQuotePdf(
     doc,
     afterTable + 18,
     [
-      { label: "Subtotal", value: formatCurrency(quote.subtotal, quote.currency) },
-      { label: `Tax (${quote.tax_rate}%)`, value: formatCurrency(quote.tax_amount, quote.currency) },
+      { label: "Subtotal", value: formatPdfCurrency(quote.subtotal, quote.currency) },
+      {
+        label: `Tax (${quote.tax_rate}%)`,
+        value: formatPdfCurrency(quote.tax_amount, quote.currency),
+      },
     ],
     "GRAND TOTAL",
-    formatCurrency(quote.total, quote.currency),
-    primary,
+    formatPdfCurrency(quote.total, quote.currency),
+    primary
   );
 
   let cursor = drawNotesBlock(doc, "NOTES", quote.notes, totalsEnd + 24);
@@ -56,7 +70,7 @@ export async function generateQuotePdf(
 export async function downloadQuotePdf(
   quote: PdfQuote,
   items: PdfLineItem[],
-  client: PdfClient | null,
+  client: PdfClient | null
 ) {
   const doc = await generateQuotePdf(quote, items, client);
   doc.save(`${quote.number}.pdf`);

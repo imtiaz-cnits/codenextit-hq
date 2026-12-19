@@ -1,124 +1,122 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "../../../../../integrations/supabase/client.server";
-import { getAuthUser, checkIsStaff, checkIsAdmin } from "@/lib/api-auth";
+import { SharePermissionLevel } from "@prisma/client";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { AuthError, requireModule } from "@/lib/rbac";
+import { canAccessFolder } from "@/lib/vault/access";
+
+const shareRowSchema = z.object({
+  user_id: z.string().uuid().optional(),
+  userId: z.string().uuid().optional(),
+  permission_level: z.string().optional(),
+  permissionLevel: z.string().optional(),
+});
+
+const postShareSchema = z.object({
+  folderId: z.string().uuid().optional(),
+  folder_id: z.string().uuid().optional(),
+  client_id: z.string().uuid().optional(),
+  shares: z.array(shareRowSchema),
+});
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireModule("vault", req.headers);
+    const params = new URL(req.url).searchParams;
+    const folderId = params.get("folder_id") ?? params.get("client_id");
+
+    if (!folderId) {
+      return NextResponse.json({ error: "folder_id is required" }, { status: 400 });
     }
 
-    const { searchParams } = new URL(req.url);
-    const clientId = searchParams.get("client_id");
-
-    if (!clientId) {
-      return NextResponse.json({ error: "client_id is required" }, { status: 400 });
-    }
-
-    const [isStaff, isAdmin] = await Promise.all([
-      checkIsStaff(user.id),
-      checkIsAdmin(user.id),
-    ]);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
-    const { data: client } = await supabaseAdmin
-      .from("clients")
-      .select("created_by")
-      .eq("id", clientId)
-      .maybeSingle();
-
-    const isCreator = client?.created_by === user.id;
-    let canViewShare = isCreator || (isAdmin && !client?.created_by);
-
-    if (!canViewShare) {
-      const { data: fAccess } = await (supabaseAdmin
-        .from("folder_access" as any) as any)
-        .select("permission_level")
-        .eq("client_id", clientId)
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (fAccess?.permission_level === "edit") {
-        canViewShare = true;
-      }
-    }
-
-    if (!canViewShare) {
+    const perm = await canAccessFolder(auth.userId, folderId, auth.access.isAdmin);
+    if (perm !== "EDIT") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const { data: accessList, error } = await (supabaseAdmin
-      .from("folder_access" as any) as any)
-      .select("user_id, permission_level")
-      .eq("client_id", clientId);
-    if (error) throw error;
+    const accessList = await prisma.vaultFolderAccess.findMany({
+      where: { folderId },
+      select: { userId: true, permissionLevel: true },
+    });
 
-    return NextResponse.json(accessList || []);
-  } catch (error: any) {
-    console.error("GET folder share error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(
+      accessList.map((a) => ({
+        user_id: a.userId,
+        permission_level: a.permissionLevel.toLowerCase(),
+      }))
+    );
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("GET /api/vault/folders/share error:", err);
+    return NextResponse.json({ error: "Failed to load folder sharing" }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireModule("vault", req.headers);
+    const body: unknown = await req.json();
+    const parsed = postShareSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid share payload" },
+        { status: 400 }
+      );
     }
 
-    const { client_id, shares } = await req.json();
-
-    if (!client_id || !Array.isArray(shares)) {
-      return NextResponse.json({ error: "client_id and shares list are required" }, { status: 400 });
+    const folderId = parsed.data.folderId ?? parsed.data.folder_id ?? parsed.data.client_id;
+    if (!folderId) {
+      return NextResponse.json({ error: "folder_id is required" }, { status: 400 });
     }
 
-    const [isStaff, isAdmin] = await Promise.all([
-      checkIsStaff(user.id),
-      checkIsAdmin(user.id),
-    ]);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
-    const { data: client } = await supabaseAdmin
-      .from("clients")
-      .select("created_by")
-      .eq("id", client_id)
-      .maybeSingle();
-
-    const isCreator = client?.created_by === user.id;
-    const canShare = isCreator || isAdmin;
-
-    if (!canShare) {
-      return NextResponse.json({ error: "Forbidden. Only the folder owner or an admin can manage sharing settings." }, { status: 403 });
+    const folder = await prisma.vaultFolder.findUnique({
+      where: { id: folderId },
+      select: { id: true, createdById: true },
+    });
+    if (!folder) {
+      return NextResponse.json({ error: "Folder not found" }, { status: 404 });
     }
 
-    // Sync sharing relationships
-    // 1. Delete existing shares
-    const { error: deleteErr } = await (supabaseAdmin
-      .from("folder_access" as any) as any)
-      .delete()
-      .eq("client_id", client_id);
-    if (deleteErr) throw deleteErr;
-
-    // 2. Insert new shares
-    if (shares.length > 0) {
-      const records = shares.map((s: any) => ({
-        client_id,
-        user_id: s.user_id,
-        permission_level: s.permission_level || "view"
-      }));
-
-      const { error: insertErr } = await (supabaseAdmin
-        .from("folder_access" as any) as any)
-        .insert(records);
-      if (insertErr) throw insertErr;
+    if (!auth.access.isAdmin && folder.createdById !== auth.userId) {
+      return NextResponse.json(
+        { error: "Forbidden. Only the folder owner or an admin can manage sharing." },
+        { status: 403 }
+      );
     }
+
+    const deduped = new Map<string, SharePermissionLevel>();
+    for (const s of parsed.data.shares) {
+      const uid = s.userId ?? s.user_id;
+      if (uid) {
+        const level =
+          String(s.permissionLevel ?? s.permission_level ?? "").toUpperCase() === "EDIT"
+            ? SharePermissionLevel.EDIT
+            : SharePermissionLevel.VIEW;
+        deduped.set(uid, level);
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.vaultFolderAccess.deleteMany({ where: { folderId } });
+      if (deduped.size > 0) {
+        await tx.vaultFolderAccess.createMany({
+          data: Array.from(deduped.entries()).map(([userId, permissionLevel]) => ({
+            folderId,
+            userId,
+            permissionLevel,
+          })),
+        });
+      }
+    });
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error("POST folder share error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("POST /api/vault/folders/share error:", err);
+    return NextResponse.json({ error: "Failed to update folder sharing" }, { status: 500 });
   }
 }

@@ -1,5 +1,40 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-import { supabase } from "../integrations/supabase/client";
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+interface BrowserSpeechRecognitionAlternative {
+  transcript: string;
+}
+
+interface BrowserSpeechRecognitionResult {
+  isFinal: boolean;
+  0: BrowserSpeechRecognitionAlternative;
+}
+
+interface BrowserSpeechRecognitionEvent {
+  resultIndex: number;
+  results: ArrayLike<BrowserSpeechRecognitionResult>;
+}
+
+interface BrowserSpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+interface BrowserSpeechRecognitionConstructor {
+  new (): BrowserSpeechRecognitionInstance;
+}
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: BrowserSpeechRecognitionConstructor;
+  webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor;
+};
 
 interface UseSpeechToTextReturn {
   isListening: boolean;
@@ -11,6 +46,12 @@ interface UseSpeechToTextReturn {
   isTranscribing: boolean;
 }
 
+function getSpeechConstructor(): BrowserSpeechRecognitionConstructor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as SpeechWindow;
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
 export function useSpeechToText(): UseSpeechToTextReturn {
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -19,70 +60,59 @@ export function useSpeechToText(): UseSpeechToTextReturn {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognitionInstance | null>(null);
+  const listeningRef = useRef(false);
+  const silenceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Check SpeechRecognition support in the browser
-  const isSupported = typeof window !== "undefined" && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+  const isSupported = typeof window !== "undefined" && Boolean(getSpeechConstructor());
 
-  const transcribeAudio = async (blob: Blob) => {
-    if (blob.size < 1000) return; // Ignore tiny chunks
+  const transcribeAudio = useCallback(async (blob: Blob) => {
+    if (blob.size < 1000) return;
 
     setIsTranscribing(true);
     try {
       const formData = new FormData();
       formData.append("file", blob, "audio.webm");
 
-      const { data: { session } } = await supabase.auth.getSession();
-      const headers = new Headers();
-      if (session?.access_token) {
-        headers.set("Authorization", `Bearer ${session.access_token}`);
-      }
-
+      // Better Auth HttpOnly session cookie is sent automatically on same-origin requests
       const res = await fetch("/api/transcribe", {
         method: "POST",
-        headers,
         body: formData,
       });
 
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as {
+        text?: string;
+        error?: string;
+      };
       if (!res.ok) {
-        throw new Error(data.error || "Transcription failed");
+        throw new Error(data.error ?? "Transcription failed");
       }
 
       if (data.text) {
-        // Success! Overwrite the transcript with the high-accuracy Gemini result
         setTranscript(data.text);
       }
-    } catch (err) {
-      console.error("Gemini Transcription error, falling back to local speech recognition:", err);
-      const errorMsg = err instanceof Error ? err.message : "";
-      if (errorMsg.includes("API key")) {
-        setTranscript("Error: " + errorMsg);
-      }
+    } catch (err: unknown) {
+      console.error("Gemini transcription fallback to browser speech:", err);
     } finally {
       setIsTranscribing(false);
     }
-  };
-
-  const silenceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  }, []);
 
   const stopListening = useCallback(async () => {
-    // Clear silence timeout
+    listeningRef.current = false;
     if (silenceTimeoutRef.current) {
       clearTimeout(silenceTimeoutRef.current);
       silenceTimeoutRef.current = null;
     }
-
-    // Stop Speech Recognition
     if (recognitionRef.current) {
-      recognitionRef.current.onend = null; // Prevent restart on end
+      recognitionRef.current.onend = null;
       recognitionRef.current.stop();
       recognitionRef.current = null;
     }
-
-    // Stop MediaRecorder
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.stop();
+    } else {
+      setIsListening(false);
     }
   }, []);
 
@@ -91,106 +121,88 @@ export function useSpeechToText(): UseSpeechToTextReturn {
       clearTimeout(silenceTimeoutRef.current);
     }
     silenceTimeoutRef.current = setTimeout(() => {
-      stopListening();
-    }, 5000); // 5 seconds of silence
+      void stopListening();
+    }, 6000);
   }, [stopListening]);
 
   const startListening = useCallback(async () => {
-    try {
-      // 1. Start Audio Stream and MediaRecorder for background high-quality audio recording
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
-      mediaRecorderRef.current = mediaRecorder;
-      chunksRef.current = [];
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    streamRef.current = stream;
 
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          chunksRef.current.push(e.data);
-        }
-      };
+    const mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+    mediaRecorderRef.current = mediaRecorder;
+    chunksRef.current = [];
 
-      mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(chunksRef.current, { type: "audio/webm" });
-        if (streamRef.current) {
-          streamRef.current.getTracks().forEach(track => track.stop());
-          streamRef.current = null;
-        }
-        setIsListening(false);
-        // Send the recorded audio to Gemini for final high-accuracy correction
-        await transcribeAudio(audioBlob);
-      };
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunksRef.current.push(e.data);
+    };
 
-      mediaRecorder.start();
-
-      // 2. Start Web Speech API for real-time immediate feedback
-      if (isSupported) {
-        const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-        const recognition = new SpeechRecognition();
-        recognitionRef.current = recognition;
-
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.lang = navigator.language || "en-US";
-
-        recognition.onresult = (event: any) => {
-          let interimTranscript = "";
-          let finalTranscript = "";
-
-          for (let i = event.resultIndex; i < event.results.length; ++i) {
-            if (event.results[i].isFinal) {
-              finalTranscript += event.results[i][0].transcript;
-            } else {
-              interimTranscript += event.results[i][0].transcript;
-            }
-          }
-
-          const combined = finalTranscript + interimTranscript;
-          if (combined) {
-            setTranscript(combined);
-          }
-          resetSilenceTimeout(); // Reset timer on speech result
-        };
-
-        recognition.onerror = (e: any) => {
-          console.error("Local SpeechRecognition error:", e);
-        };
-
-        recognition.onend = () => {
-          // If recognition ends but we are still listening, restart it
-          if (isListening && recognitionRef.current) {
-            try {
-              recognitionRef.current.start();
-            } catch (err) {
-              console.error("Failed to restart SpeechRecognition:", err);
-            }
-          }
-        };
-
-        recognition.start();
+    mediaRecorder.onstop = () => {
+      const audioBlob = new Blob(chunksRef.current, { type: "audio/webm" });
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
       }
+      listeningRef.current = false;
+      setIsListening(false);
+      void transcribeAudio(audioBlob);
+    };
 
-      setIsListening(true);
-      setTranscript("");
-      resetSilenceTimeout(); // Start timer initially
-    } catch (err) {
-      console.error("Failed to start speech recording:", err);
-      throw err;
+    mediaRecorder.start();
+
+    const SpeechCtor = getSpeechConstructor();
+    if (SpeechCtor) {
+      const recognition = new SpeechCtor();
+      recognitionRef.current = recognition;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = navigator.language || "en-US";
+
+      recognition.onresult = (event) => {
+        let combined = "";
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          combined += event.results[i][0].transcript;
+        }
+        if (combined) setTranscript(combined);
+        resetSilenceTimeout();
+      };
+
+      recognition.onerror = (e) => {
+        console.error("Local SpeechRecognition error:", e.error);
+      };
+
+      recognition.onend = () => {
+        if (listeningRef.current && recognitionRef.current) {
+          try {
+            recognitionRef.current.start();
+          } catch {
+            // Ignore duplicate start race
+          }
+        }
+      };
+
+      recognition.start();
     }
-  }, [isSupported, isListening, resetSilenceTimeout]);
 
-  // Cleanup on unmount
+    listeningRef.current = true;
+    setIsListening(true);
+    setTranscript("");
+    resetSilenceTimeout();
+  }, [resetSilenceTimeout, transcribeAudio]);
+
   useEffect(() => {
     return () => {
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-      }
+      listeningRef.current = false;
+      if (silenceTimeoutRef.current) clearTimeout(silenceTimeoutRef.current);
       if (recognitionRef.current) {
         recognitionRef.current.onend = null;
         recognitionRef.current.stop();
       }
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         mediaRecorderRef.current.stop();
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
       }
     };
   }, []);

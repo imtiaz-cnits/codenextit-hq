@@ -1,12 +1,18 @@
-import { useState, useRef, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+
+interface UploadedAudioResult {
+  id: string;
+  url: string;
+}
 
 interface UseAudioRecorderReturn {
   isRecording: boolean;
   audioBlob: Blob | null;
   startRecording: () => Promise<void>;
   stopRecording: () => void;
-  uploadAudio: (noteId: string, blobOverride?: Blob) => Promise<string | null>;
+  uploadAudio: (noteId: string, blobOverride?: Blob) => Promise<UploadedAudioResult | null>;
   setAudioBlob: (blob: Blob | null) => void;
 }
 
@@ -17,31 +23,24 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
   const chunksRef = useRef<Blob[]>([]);
 
   const startRecording = useCallback(async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
-      
-      mediaRecorderRef.current = mediaRecorder;
-      chunksRef.current = [];
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
 
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          chunksRef.current.push(e.data);
-        }
-      };
+    mediaRecorderRef.current = mediaRecorder;
+    chunksRef.current = [];
 
-      mediaRecorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        setAudioBlob(blob);
-        stream.getTracks().forEach(track => track.stop());
-      };
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunksRef.current.push(e.data);
+    };
 
-      mediaRecorder.start();
-      setIsRecording(true);
-    } catch (err) {
-      console.error("Failed to start recording:", err);
-      throw err;
-    }
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+      setAudioBlob(blob);
+      stream.getTracks().forEach((track) => track.stop());
+    };
+
+    mediaRecorder.start();
+    setIsRecording(true);
   }, []);
 
   const stopRecording = useCallback(() => {
@@ -51,32 +50,38 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
     }
   }, [isRecording]);
 
-  const uploadAudio = useCallback(async (noteId: string, blobOverride?: Blob): Promise<string | null> => {
-    const blobToUpload = blobOverride || audioBlob;
-    if (!blobToUpload) return null;
+  const uploadAudio = useCallback(
+    async (noteId: string, blobOverride?: Blob): Promise<UploadedAudioResult | null> => {
+      const blobToUpload = blobOverride ?? audioBlob;
+      if (!blobToUpload) return null;
 
-    try {
-      const fileName = `${noteId}/${Date.now()}.webm`;
-      const { data, error } = await supabase.storage
-        .from("note_audios")
-        .upload(fileName, blobToUpload, {
-          contentType: "audio/webm",
-          cacheControl: "3600",
-          upsert: false
+      try {
+        const fd = new FormData();
+        fd.append("file", blobToUpload, `voice-note-${Date.now()}.webm`);
+        fd.append("scope", "NOTE_ASSET");
+        fd.append("entityId", noteId);
+
+        const res = await fetch("/api/files/upload", {
+          method: "POST",
+          body: fd,
         });
 
-      if (error) throw error;
+        const data = (await res.json().catch(() => ({}))) as {
+          id?: string;
+          url?: string;
+        };
 
-      const { data: { publicUrl } } = supabase.storage
-        .from("note_audios")
-        .getPublicUrl(data.path);
-
-      return publicUrl;
-    } catch (err) {
-      console.error("Audio upload failed:", err);
-      return null;
-    }
-  }, [audioBlob]);
+        if (!res.ok || !data.id || !data.url) {
+          return null;
+        }
+        return { id: data.id, url: data.url };
+      } catch (err: unknown) {
+        console.error("Voice note upload failed:", err);
+        return null;
+      }
+    },
+    [audioBlob]
+  );
 
   return {
     isRecording,
@@ -84,6 +89,6 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
     startRecording,
     stopRecording,
     uploadAudio,
-    setAudioBlob
+    setAudioBlob,
   };
 }

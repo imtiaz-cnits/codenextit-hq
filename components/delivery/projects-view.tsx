@@ -1,0 +1,828 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { ProjectCategory, ProjectStatus } from "@prisma/client";
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Edit,
+  FolderKanban,
+  Layers,
+  LayoutGrid,
+  ListChecks,
+  ListTodo,
+  PauseCircle,
+  PlayCircle,
+  Plus,
+  Search,
+  Table as TableIcon,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  deleteProject,
+  listProjects,
+  updateProjectStatus,
+  type ProjectDto,
+  type ProjectsPageData,
+} from "@/app/actions/projects";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatCurrency, formatDate, formatRelativeDays } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ProjectFormSheet } from "./project-form-sheet";
+
+interface ProjectsViewProps {
+  initialData: ProjectsPageData;
+}
+
+const CATEGORY_LABEL: Record<ProjectCategory, string> = {
+  MERN: "MERN",
+  LARAVEL_PHP: "Laravel / PHP",
+  WORDPRESS: "WordPress",
+  UI_UX: "UI / UX",
+  TECHNICAL_SEO: "Technical SEO",
+  GEO: "GEO",
+  AEO: "AEO",
+  SCHEMA_AUDIT: "Schema Audit",
+  OTHER: "Other",
+};
+
+function statusClass(status: ProjectStatus): string {
+  switch (status) {
+    case ProjectStatus.ACTIVE:
+      return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
+    case ProjectStatus.COMPLETED:
+      return "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30";
+    case ProjectStatus.ON_HOLD:
+      return "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30";
+    case ProjectStatus.CANCELLED:
+      return "bg-destructive/15 text-destructive border-destructive/30";
+    case ProjectStatus.PLANNING:
+    default:
+      return "bg-muted text-muted-foreground border-border";
+  }
+}
+
+export function ProjectsView({ initialData }: ProjectsViewProps) {
+  const [data, setData] = React.useState<ProjectsPageData>(initialData);
+  const [statusTab, setStatusTab] = React.useState<string>("ALL");
+  const [viewMode, setViewMode] = React.useState<"cards" | "table">("cards");
+  const [search, setSearch] = React.useState("");
+  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState<ProjectDto | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(null);
+  const [deletingTarget, setDeletingTarget] = React.useState<ProjectDto | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
+
+  const refresh = React.useCallback(async () => {
+    const res = await listProjects();
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    setData(res.data);
+  }, []);
+
+  const selectedProject = React.useMemo(
+    () => data.projects.find((p) => p.id === selectedProjectId) ?? null,
+    [data.projects, selectedProjectId]
+  );
+
+  const filtered = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return data.projects.filter((p) => {
+      if (statusTab !== "ALL" && p.status !== statusTab) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.clientName ?? "").toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        (p.description ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [data.projects, statusTab, search]);
+
+  const counts = React.useMemo(() => {
+    const active = data.projects.filter((p) => p.status === ProjectStatus.ACTIVE).length;
+    const planning = data.projects.filter((p) => p.status === ProjectStatus.PLANNING).length;
+    const completed = data.projects.filter((p) => p.status === ProjectStatus.COMPLETED).length;
+    const totalHours = data.projects.reduce((s, p) => s + p.loggedHours, 0);
+    return { active, planning, completed, totalHours };
+  }, [data.projects]);
+
+  const handleQuickStatus = async (project: ProjectDto, nextStatus: ProjectStatus) => {
+    const res = await updateProjectStatus(project.id, nextStatus);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success("Project status updated");
+    await refresh();
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingTarget) return;
+    setDeleting(true);
+    try {
+      const res = await deleteProject(deletingTarget.id);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Project deleted");
+      if (selectedProjectId === deletingTarget.id) {
+        setSelectedProjectId(null);
+      }
+      setDeletingTarget(null);
+      await refresh();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Client deliveries across MERN, Laravel, WordPress, UI/UX, and SEO/GEO.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="hidden md:flex rounded-lg border border-border/60 p-0.5 bg-muted/40">
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === "cards" ? "secondary" : "ghost"}
+              className="h-8 px-2.5 cursor-pointer"
+              onClick={() => setViewMode("cards")}
+            >
+              <LayoutGrid className="h-4 w-4 mr-1.5" />
+              Cards
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === "table" ? "secondary" : "ghost"}
+              className="h-8 px-2.5 cursor-pointer"
+              onClick={() => setViewMode("table")}
+            >
+              <TableIcon className="h-4 w-4 mr-1.5" />
+              Table
+            </Button>
+          </div>
+          <Button
+            type="button"
+            className="shadow-elegant gradient-primary cursor-pointer"
+            onClick={() => {
+              setEditing(null);
+              setSheetOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            New Project
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="bg-card/45 border-border/50 shadow-sm">
+          <CardContent className="p-5 flex items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Total Projects
+              </p>
+              <div className="text-3xl font-bold font-mono">{data.projects.length}</div>
+              <p className="text-xs text-muted-foreground">{counts.planning} in planning</p>
+            </div>
+            <div className="h-10 w-10 rounded-xl border border-primary/25 bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <FolderKanban className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-card/45 border-border/50 shadow-sm">
+          <CardContent className="p-5 flex items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Active Delivery
+              </p>
+              <div className="text-3xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                {counts.active}
+              </div>
+              <p className="text-xs text-muted-foreground">Currently in flight</p>
+            </div>
+            <div className="h-10 w-10 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <PlayCircle className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-card/45 border-border/50 shadow-sm">
+          <CardContent className="p-5 flex items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Completed
+              </p>
+              <div className="text-3xl font-bold font-mono text-sky-600 dark:text-sky-400">
+                {counts.completed}
+              </div>
+              <p className="text-xs text-muted-foreground">Delivered engagements</p>
+            </div>
+            <div className="h-10 w-10 rounded-xl border border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-card/45 border-border/50 shadow-sm">
+          <CardContent className="p-5 flex items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Tracked Time
+              </p>
+              <div className="text-3xl font-bold font-mono text-amber-600 dark:text-amber-400">
+                {counts.totalHours.toFixed(1)}h
+              </div>
+              <p className="text-xs text-muted-foreground">Across all project tasks</p>
+            </div>
+            <div className="h-10 w-10 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <Clock className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filter Tabs & Glassmorphic Search Bar */}
+      <div className="bg-card/45 backdrop-blur-sm border border-border/40 p-3.5 rounded-2xl flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <Tabs value={statusTab} onValueChange={setStatusTab}>
+          <div className="overflow-x-auto pb-1 -mx-2 px-2 md:mx-0 md:px-0 md:pb-0 scrollbar-hide bg-transparent border-none">
+            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[640px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap md:grid-cols-4">
+              <TabsTrigger
+                value="ALL"
+                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              >
+                <Layers className="h-4 w-4" />
+                All ({data.projects.length})
+              </TabsTrigger>
+              <TabsTrigger
+                value={ProjectStatus.ACTIVE}
+                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              >
+                <PlayCircle className="h-4 w-4" />
+                Active ({counts.active})
+              </TabsTrigger>
+              <TabsTrigger
+                value={ProjectStatus.ON_HOLD}
+                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              >
+                <PauseCircle className="h-4 w-4" />
+                On Hold
+              </TabsTrigger>
+              <TabsTrigger
+                value={ProjectStatus.COMPLETED}
+                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Completed ({counts.completed})
+              </TabsTrigger>
+            </TabsList>
+          </div>
+        </Tabs>
+
+        <div className="relative w-full md:w-72">
+          <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search project, client, stack..."
+            className="pl-9 h-9 bg-background/60"
+          />
+        </div>
+      </div>
+
+      {/* Main Content */}
+      {filtered.length === 0 ? (
+        <Card className="bg-card/45 border-border/50 shadow-sm">
+          <CardContent className="py-14 text-center text-sm text-muted-foreground">
+            No projects match the current filter.
+          </CardContent>
+        </Card>
+      ) : viewMode === "cards" ? (
+        /* Signature v1 3-Column Interactive Project Card Grid */
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filtered.map((p) => (
+            <Card
+              key={p.id}
+              onClick={() => setSelectedProjectId(p.id)}
+              className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50 cursor-pointer flex flex-col"
+            >
+              <CardHeader className="pb-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <CardTitle className="text-base group-hover:text-primary transition-colors truncate">
+                      {p.name}
+                    </CardTitle>
+                    <CardDescription className="text-xs mt-0.5 truncate">
+                      {p.clientName ?? "Internal Engagement"}
+                    </CardDescription>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={cn("capitalize text-[10px] shrink-0", statusClass(p.status))}
+                  >
+                    {p.status.replace(/_/g, " ").toLowerCase()}
+                  </Badge>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-3.5 flex-1 flex flex-col justify-between">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <Badge variant="secondary" className="text-[11px] font-medium">
+                      {CATEGORY_LABEL[p.category]}
+                    </Badge>
+                    <span className="inline-flex items-center gap-1 shrink-0">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {p.deadline ? formatDate(p.deadline) : "No deadline"}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">
+                        Progress · {p.taskDone}/{p.taskTotal} tasks
+                      </span>
+                      <span className="font-mono font-semibold text-foreground">
+                        {p.progress}%
+                      </span>
+                    </div>
+                    <Progress value={p.progress} className="h-1.5" />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-border/40 pt-3 gap-2">
+                  <div>
+                    <div className="text-sm font-bold font-mono text-foreground">
+                      {formatCurrency(p.budget, p.currency)}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {p.loggedHours.toFixed(1)}h logged
+                    </div>
+                  </div>
+                  <div
+                    className="flex items-center gap-1"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      asChild
+                    >
+                      <Link href={`/tasks?project=${p.id}`}>
+                        <ListChecks className="h-3.5 w-3.5 mr-1" />
+                        Tasks
+                      </Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={() => {
+                        setEditing(p);
+                        setSheetOpen(true);
+                      }}
+                      title="Edit project"
+                    >
+                      <Edit className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-destructive hover:text-destructive"
+                      onClick={() => setDeletingTarget(p)}
+                      title="Delete project"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        /* Optional Desktop Table View */
+        <>
+          <div className="hidden md:block">
+            <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+              <CardHeader className="py-3.5 px-5 border-b border-border/40 flex flex-row items-center justify-between">
+                <CardTitle className="text-sm font-semibold">
+                  All Projects ({filtered.length})
+                </CardTitle>
+                <span className="text-xs text-muted-foreground">
+                  Click any row for project details
+                </span>
+              </CardHeader>
+              <Table>
+                <TableHeader className="bg-muted/30">
+                  <TableRow>
+                    <TableHead className="text-[10px] uppercase tracking-wider font-semibold">
+                      Project & Client
+                    </TableHead>
+                    <TableHead className="text-[10px] uppercase tracking-wider font-semibold">
+                      Category
+                    </TableHead>
+                    <TableHead className="text-[10px] uppercase tracking-wider font-semibold">
+                      Status
+                    </TableHead>
+                    <TableHead className="text-[10px] uppercase tracking-wider font-semibold">
+                      Progress & Tasks
+                    </TableHead>
+                    <TableHead className="text-[10px] uppercase tracking-wider font-semibold">
+                      Budget
+                    </TableHead>
+                    <TableHead className="text-[10px] uppercase tracking-wider font-semibold">
+                      Deadline
+                    </TableHead>
+                    <TableHead className="text-right text-[10px] uppercase tracking-wider font-semibold">
+                      Actions
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((p) => (
+                    <TableRow
+                      key={p.id}
+                      onClick={() => setSelectedProjectId(p.id)}
+                      className="cursor-pointer hover:bg-muted/40 transition-colors"
+                    >
+                      <TableCell>
+                        <div className="font-semibold text-sm">{p.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {p.clientName ?? "Internal"}
+                          {p.loggedHours > 0 ? ` • ${p.loggedHours.toFixed(1)}h logged` : ""}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="text-xs">
+                          {CATEGORY_LABEL[p.category]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <Select
+                          value={p.status}
+                          onValueChange={(v) => void handleQuickStatus(p, v as ProjectStatus)}
+                        >
+                          <SelectTrigger
+                            className={cn(
+                              "h-7 w-[124px] text-xs font-medium",
+                              statusClass(p.status)
+                            )}
+                          >
+                            <SelectValue placeholder="Status" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={ProjectStatus.PLANNING}>Planning</SelectItem>
+                            <SelectItem value={ProjectStatus.ACTIVE}>Active</SelectItem>
+                            <SelectItem value={ProjectStatus.ON_HOLD}>On Hold</SelectItem>
+                            <SelectItem value={ProjectStatus.COMPLETED}>Completed</SelectItem>
+                            <SelectItem value={ProjectStatus.CANCELLED}>Cancelled</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell className="min-w-[160px]">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-mono font-semibold">{p.progress}%</span>
+                            <span className="text-muted-foreground">
+                              {p.taskDone}/{p.taskTotal} tasks
+                            </span>
+                          </div>
+                          <Progress value={p.progress} className="h-1.5" />
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-mono font-semibold whitespace-nowrap">
+                        {formatCurrency(p.budget, p.currency)}
+                      </TableCell>
+                      <TableCell className="text-xs whitespace-nowrap">
+                        {p.deadline ? formatDate(p.deadline) : "—"}
+                      </TableCell>
+                      <TableCell
+                        className="text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          asChild
+                          title="View project tasks"
+                        >
+                          <Link href={`/tasks?project=${p.id}`}>
+                            <ListTodo className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => {
+                            setEditing(p);
+                            setSheetOpen(true);
+                          }}
+                          title="Edit project"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:text-destructive"
+                          onClick={() => setDeletingTarget(p)}
+                          title="Delete project"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+          </div>
+
+          <div className="md:hidden grid grid-cols-1 gap-3">
+            {filtered.map((p) => (
+              <Card
+                key={p.id}
+                onClick={() => setSelectedProjectId(p.id)}
+                className="group overflow-hidden transition-all duration-300 bg-card/65 border border-border/50 cursor-pointer"
+              >
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm truncate">{p.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {p.clientName ?? "Internal"} • {CATEGORY_LABEL[p.category]}
+                      </div>
+                    </div>
+                    <Badge variant="outline" className={cn("text-[10px]", statusClass(p.status))}>
+                      {p.status.replace(/_/g, " ")}
+                    </Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-mono font-semibold">{p.progress}%</span>
+                      <span className="text-muted-foreground">
+                        {p.taskDone}/{p.taskTotal} tasks • {p.loggedHours.toFixed(1)}h
+                      </span>
+                    </div>
+                    <Progress value={p.progress} className="h-1.5" />
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* v1 Quick Project Details Dialog */}
+      <Dialog
+        open={selectedProject !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedProjectId(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-xl p-5 rounded-2xl max-h-[90vh] overflow-y-auto">
+          {selectedProject && (
+            <>
+              <DialogHeader>
+                <div className="flex items-start justify-between gap-3 pr-6">
+                  <div>
+                    <DialogTitle className="text-xl">{selectedProject.name}</DialogTitle>
+                    <DialogDescription className="mt-1">
+                      {selectedProject.clientName ?? "Internal Engagement"} ·{" "}
+                      {CATEGORY_LABEL[selectedProject.category]}
+                    </DialogDescription>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => {
+                        setSelectedProjectId(null);
+                        setEditing(selectedProject);
+                        setSheetOpen(true);
+                      }}
+                      title="Edit project"
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive hover:text-destructive"
+                      onClick={() => setDeletingTarget(selectedProject)}
+                      title="Delete project"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </DialogHeader>
+
+              <div className="space-y-3 pt-1">
+                <div className="grid grid-cols-2 gap-3 rounded-xl border border-border/50 bg-muted/20 p-4">
+                  <div className="space-y-1">
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">
+                      Status
+                    </p>
+                    <Badge
+                      variant="outline"
+                      className={cn("capitalize text-xs", statusClass(selectedProject.status))}
+                    >
+                      {selectedProject.status.replace(/_/g, " ").toLowerCase()}
+                    </Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">
+                      Deadline
+                    </p>
+                    <div className="flex items-center gap-1.5 text-sm font-medium">
+                      <Calendar className="h-3.5 w-3.5 text-primary" />
+                      {selectedProject.deadline ? (
+                        <span>
+                          {formatDate(selectedProject.deadline)}{" "}
+                          <span className="text-xs text-muted-foreground font-normal">
+                            ({formatRelativeDays(selectedProject.deadline)})
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">Not set</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">
+                      Budget
+                    </p>
+                    <p className="text-lg font-bold font-mono text-primary">
+                      {formatCurrency(selectedProject.budget, selectedProject.currency)}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">
+                      Logged Effort
+                    </p>
+                    <p className="text-sm font-semibold font-mono">
+                      {selectedProject.loggedHours.toFixed(1)}h · {selectedProject.taskDone}/
+                      {selectedProject.taskTotal} tasks
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold">Project Progress</span>
+                    <span className="font-mono font-bold text-primary">
+                      {selectedProject.progress}%
+                    </span>
+                  </div>
+                  <Progress value={selectedProject.progress} className="h-2" />
+                </div>
+
+                {selectedProject.teamMembers.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground flex items-center gap-1">
+                      <Users className="h-3 w-3" /> Assigned Team
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedProject.teamMembers.map((member) => (
+                        <Badge key={member} variant="secondary" className="text-xs">
+                          {member}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {selectedProject.description && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">
+                      Scope & Description
+                    </p>
+                    <div className="rounded-xl bg-muted/30 border border-border/50 p-3.5 text-sm leading-relaxed whitespace-pre-wrap">
+                      {selectedProject.description}
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-2">
+                  <Button asChild className="w-full shadow-elegant gradient-primary">
+                    <Link href={`/tasks?project=${selectedProject.id}`}>
+                      <ListChecks className="h-4 w-4 mr-2" />
+                      Open Project Tasks Board
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <ProjectFormSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        editing={editing}
+        clients={data.clients}
+        staffOptions={data.staffOptions}
+        onSaved={() => void refresh()}
+      />
+
+      <AlertDialog
+        open={deletingTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingTarget(null);
+        }}
+      >
+        <AlertDialogContent className="p-5 rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Project?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove “{deletingTarget?.name}” and all tasks/time logs inside
+              it. Linked invoices and tickets will be preserved.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Deleting..." : "Delete Project"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

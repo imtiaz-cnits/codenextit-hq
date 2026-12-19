@@ -1,35 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthUser, checkIsStaff, checkModuleAccess } from "@/lib/api-auth";
+import { AuthError, requireModule } from "@/lib/rbac";
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const [isStaff, hasAccess] = await Promise.all([
-      checkIsStaff(user.id),
-      checkModuleAccess(user.id, "reminders_renewals"),
-    ]);
-
-    if (!isStaff || !hasAccess) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
+    await requireModule("reminders_renewals", req.headers);
 
     const secret = process.env.REMINDERS_FEED_SECRET?.trim();
     if (!secret) {
-      return NextResponse.json({ configured: false, feedUrl: null });
+      return NextResponse.json(
+        { configured: false, url: null, feedUrl: null },
+        { headers: { "Cache-Control": "no-store" } }
+      );
     }
 
-    const feedUrl = `${req.nextUrl.origin}/api/reminders/feed?token=${encodeURIComponent(secret)}`;
+    const url = `${req.nextUrl.origin}/api/reminders/feed?key=${encodeURIComponent(secret)}`;
     return NextResponse.json(
-      { configured: true, feedUrl },
+      { configured: true, url, feedUrl: url },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    console.error("GET reminders feed-url error:", err);
-    return NextResponse.json({ error: message }, { status: 500 });
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("GET /api/reminders/feed-url error:", err);
+    return NextResponse.json({ error: "Failed to resolve calendar feed URL" }, { status: 500 });
   }
 }

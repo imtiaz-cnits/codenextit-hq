@@ -1,57 +1,78 @@
-import { cookies } from "next/headers";
-import { supabaseAdmin } from "../../integrations/supabase/client.server";
+import { redirect } from "next/navigation";
+import type { AuthMeResponse } from "../../lib/auth-types";
+import { prisma } from "../../lib/prisma";
+import { getEffectivePermissions, getServerSession } from "../../lib/rbac";
 import { SidebarProvider } from "../../components/ui/sidebar";
 import { StaffSidebar } from "../../components/layout/StaffSidebar";
 import { StaffHeader } from "../../components/layout/StaffHeader";
 import { StaffGuard } from "../../components/layout/StaffGuard";
 
-// Server-side auth checker to fetch active user session/profile
-async function getServerUser() {
-  try {
-    const cookieStore = await cookies();
-    // Locate the Supabase auth token cookie if present
-    const authCookie = cookieStore.getAll().find((c) => c.name.includes("auth-token"));
-    if (!authCookie) return null;
+export const dynamic = "force-dynamic";
 
-    const sessionData = JSON.parse(authCookie.value);
-    const accessToken = sessionData?.access_token;
-    if (!accessToken) return null;
-
-    const { data: { user }, error } = await supabaseAdmin.auth.getUser(accessToken);
-    if (error || !user) return null;
-
-    const [{ data: profile }, { data: rolesData }] = await Promise.all([
-      supabaseAdmin.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-      supabaseAdmin.from("user_roles" as any).select("role").eq("user_id", user.id) as any,
-    ]);
-
-    const roles: string[] = (rolesData || []).map((r: any) => r.role as string);
-
-    return {
-      id: user.id,
-      email: user.email,
-      full_name: profile?.full_name || user.email?.split("@")[0] || "User",
-      avatar_url: profile?.avatar_url || null,
-      designation: profile?.designation || null,
-      role: roles[0] || "staff",
-      isStaff: roles.some((r: string) => r !== "client"),
-    };
-  } catch (e) {
-    console.error("Server-side auth failed:", e);
-    return null;
+async function resolveStaffLayoutAuth(): Promise<AuthMeResponse> {
+  const session = await getServerSession();
+  if (!session) {
+    redirect("/login");
   }
+
+  const [access, dbUser] = await Promise.all([
+    getEffectivePermissions(session.user.id),
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        image: true,
+        designation: true,
+        isActive: true,
+        clientId: true,
+      },
+    }),
+  ]);
+
+  if (!dbUser || !dbUser.isActive) {
+    redirect("/login?reason=unauthorized");
+  }
+
+  if (access.isClient && !access.isStaff) {
+    redirect("/portal");
+  }
+
+  if (!access.isStaff) {
+    redirect("/login?reason=unauthorized");
+  }
+
+  return {
+    user: {
+      id: dbUser.id,
+      name: dbUser.name,
+      email: dbUser.email,
+      image: dbUser.image,
+      designation: dbUser.designation,
+      isActive: dbUser.isActive,
+      clientId: dbUser.clientId,
+    },
+    roles: access.roles,
+    permissions: access.permissions,
+    isStaff: access.isStaff,
+    isAdmin: access.isAdmin,
+    isSuperAdmin: access.isSuperAdmin,
+    isClient: access.isClient,
+    clientId: dbUser.clientId,
+  };
 }
 
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
-  const user = await getServerUser();
+  const initialAuth = await resolveStaffLayoutAuth();
 
   return (
-    <StaffGuard>
+    <StaffGuard initialAuth={initialAuth}>
       <SidebarProvider>
         <div className="flex min-h-screen w-full bg-background">
-          <StaffSidebar serverUser={user} />
+          <StaffSidebar initialAuth={initialAuth} />
           <div className="flex flex-1 flex-col min-w-0">
-            <StaffHeader serverUser={user} />
+            <StaffHeader initialAuth={initialAuth} />
             <main className="flex-1 overflow-x-hidden">
               <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6 lg:p-8">
                 {children}

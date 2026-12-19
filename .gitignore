@@ -20,6 +20,9 @@
 # production
 /build
 
+# local private file storage (v2 pluggable storage adapter)
+/storage
+
 # misc
 .DS_Store
 *.pem
@@ -32,6 +35,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+.env.migration
+!.env.v2.example
+!.env.migration.example
 
 # vercel
 .vercel

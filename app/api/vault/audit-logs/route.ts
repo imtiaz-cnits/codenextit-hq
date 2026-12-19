@@ -1,59 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "../../../../integrations/supabase/client.server";
-import { getAuthUser, checkIsAdmin } from "@/lib/api-auth";
+import { prisma } from "@/lib/prisma";
+import { AuthError, requireAdmin } from "@/lib/rbac";
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    await requireAdmin(req.headers);
 
-    const isAdmin = await checkIsAdmin(user.id);
-    if (!isAdmin) {
-      return NextResponse.json({ error: "Forbidden. Admin access required." }, { status: 403 });
-    }
-
-    const { data: logs, error: logsErr } = await (supabaseAdmin
-      .from("credential_audit_logs" as any) as any)
-      .select(`
-        id,
-        action,
-        created_at,
-        profiles (
-          full_name
-        ),
-        credentials (
-          title,
-          client_id,
-          clients (
-            company_name
-          )
-        )
-      `)
-      .order("created_at", { ascending: false })
-      .limit(100);
-
-    if (logsErr) throw logsErr;
-
-    const mappedLogs = (logs || []).map((l: any) => {
-      const profile = l.profiles;
-      const credential = l.credentials;
-      const folder = credential?.clients;
-
-      return {
-        id: l.id,
-        staff_name: profile?.full_name || "Unknown Staff",
-        credential_title: credential?.title || "Deleted Credential",
-        folder_name: folder?.company_name || (credential?.client_id ? "Unknown Folder" : "Personal / Internal"),
-        action: l.action,
-        created_at: l.created_at
-      };
+    const logs = await prisma.vaultAuditLog.findMany({
+      include: {
+        user: { select: { name: true } },
+        credential: {
+          select: {
+            title: true,
+            folderId: true,
+            folder: { select: { name: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 150,
     });
 
-    return NextResponse.json(mappedLogs);
-  } catch (error: any) {
-    console.error("GET audit logs error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(
+      logs.map((l) => ({
+        id: l.id,
+        staff_name: l.user?.name ?? "Unknown Staff",
+        credential_title: l.credential?.title ?? "Deleted Credential",
+        folder_name: l.credential?.folder?.name ?? "Personal / Unfiled",
+        action: l.action,
+        ip_address: l.ipAddress,
+        created_at: l.createdAt.toISOString(),
+      }))
+    );
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("GET /api/vault/audit-logs error:", err);
+    return NextResponse.json({ error: "Failed to load audit logs" }, { status: 500 });
   }
 }

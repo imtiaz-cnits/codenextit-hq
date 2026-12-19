@@ -1,0 +1,297 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  createSoftwareInstance,
+  updateLicenseSettings,
+  type SerializedSoftwareInstance,
+} from "@/app/actions/licenses";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import type { RevealedLicenseKey } from "./license-key-reveal-dialog";
+
+export interface UnlinkedServiceOption {
+  id: string;
+  name: string;
+  clientName: string;
+}
+
+interface LicenseFormSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  unlinkedServices: UnlinkedServiceOption[];
+  editingInstance: SerializedSoftwareInstance | null;
+  onSaved: (revealed?: RevealedLicenseKey) => void;
+}
+
+export function LicenseFormSheet({
+  open,
+  onOpenChange,
+  unlinkedServices,
+  editingInstance,
+  onSaved,
+}: LicenseFormSheetProps) {
+  const [serviceId, setServiceId] = useState("");
+  const [appName, setAppName] = useState("");
+  const [appDomain, setAppDomain] = useState("");
+  const [webhookUnlockUrl, setWebhookUnlockUrl] = useState("");
+  const [webhookSecret, setWebhookSecret] = useState("");
+  const [customLockMessage, setCustomLockMessage] = useState("");
+  const [autoSuspendEnabled, setAutoSuspendEnabled] = useState(true);
+  const [graceDays, setGraceDays] = useState("5");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (editingInstance) {
+      setServiceId(editingInstance.serviceId);
+      setAppName(editingInstance.appName);
+      setAppDomain(editingInstance.appDomain);
+      setWebhookUnlockUrl(editingInstance.webhookUnlockUrl ?? "");
+      setWebhookSecret("");
+      setCustomLockMessage(editingInstance.customLockMessage ?? "");
+      setAutoSuspendEnabled(editingInstance.autoSuspendEnabled);
+      setGraceDays(String(editingInstance.graceDays));
+    } else {
+      setServiceId(unlinkedServices[0]?.id ?? "");
+      setAppName("");
+      setAppDomain("");
+      setWebhookUnlockUrl("");
+      setWebhookSecret("");
+      setCustomLockMessage("");
+      setAutoSuspendEnabled(true);
+      setGraceDays("5");
+    }
+  }, [open, editingInstance, unlinkedServices]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingInstance && !serviceId) {
+      toast.error("Please select an unlinked client service.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (editingInstance) {
+        const res = await updateLicenseSettings({
+          instanceId: editingInstance.id,
+          appName,
+          appDomain,
+          autoSuspendEnabled,
+          graceDays: Number(graceDays) || 0,
+          customLockMessage: customLockMessage.trim() || null,
+          webhookUnlockUrl: webhookUnlockUrl.trim() || null,
+          ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
+        });
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        toast.success("License settings updated.");
+        onOpenChange(false);
+        onSaved();
+      } else {
+        const res = await createSoftwareInstance({
+          serviceId,
+          appName,
+          appDomain,
+          webhookUnlockUrl: webhookUnlockUrl.trim() || null,
+          webhookSecret: webhookSecret.trim() || null,
+          customLockMessage: customLockMessage.trim() || null,
+        });
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        toast.success("Software license provisioned.");
+        onOpenChange(false);
+        onSaved({
+          appName: res.data.appName,
+          rawKey: res.data.rawKey,
+          mode: "created",
+        });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-lg">
+        <div className="py-3 px-6 border-b border-border/40 shrink-0">
+          <SheetHeader>
+            <SheetTitle>
+              {editingInstance ? "Configure Software License" : "Provision Software License"}
+            </SheetTitle>
+            <SheetDescription>
+              {editingInstance
+                ? "Update kill-switch rules, unlock webhook, and lock screen message."
+                : "Bind a deployed client application to a billing service with a SHA-256 license key."}
+            </SheetDescription>
+          </SheetHeader>
+        </div>
+
+        <form className="flex flex-col flex-1 min-h-0" onSubmit={handleSubmit}>
+          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
+            {!editingInstance && (
+              <div className="space-y-1.5">
+                <Label htmlFor="lic-service">Client Service *</Label>
+                <Select value={serviceId} onValueChange={setServiceId}>
+                  <SelectTrigger id="lic-service">
+                    <SelectValue placeholder="Select an unlinked client service" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {unlinkedServices.length === 0 ? (
+                      <SelectItem value="__none" disabled>
+                        No unlinked services available
+                      </SelectItem>
+                    ) : (
+                      unlinkedServices.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.clientName} — {s.name}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="lic-app-name">Application Name *</Label>
+                <Input
+                  id="lic-app-name"
+                  required
+                  value={appName}
+                  onChange={(e) => setAppName(e.target.value)}
+                  placeholder="e.g. MACS School ERP"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lic-app-domain">Production Domain *</Label>
+                <Input
+                  id="lic-app-domain"
+                  required
+                  value={appDomain}
+                  onChange={(e) => setAppDomain(e.target.value)}
+                  placeholder="e.g. erp.macsschool.edu.bd"
+                />
+              </div>
+            </div>
+
+            {editingInstance && (
+              <>
+                <div className="flex items-center justify-between rounded-xl border border-border/50 bg-card/45 p-3">
+                  <div className="space-y-0.5 pr-3">
+                    <Label htmlFor="lic-auto-suspend" className="text-sm font-medium">
+                      Auto-Suspend Enforcement
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Automatically transition to SUSPENDED after overdue grace days.
+                    </p>
+                  </div>
+                  <Switch
+                    id="lic-auto-suspend"
+                    checked={autoSuspendEnabled}
+                    onCheckedChange={setAutoSuspendEnabled}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="lic-grace-days">Service Grace Days</Label>
+                  <Input
+                    id="lic-grace-days"
+                    type="number"
+                    min="0"
+                    max="90"
+                    value={graceDays}
+                    onChange={(e) => setGraceDays(e.target.value)}
+                    placeholder="e.g. 5"
+                  />
+                </div>
+              </>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="lic-webhook-url">Instant Unlock Webhook URL (Optional)</Label>
+              <Input
+                id="lic-webhook-url"
+                type="url"
+                value={webhookUnlockUrl}
+                onChange={(e) => setWebhookUnlockUrl(e.target.value)}
+                placeholder="e.g. https://erp.clientdomain.com/api/cnit/unlock"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="lic-webhook-secret">
+                Webhook Signing Secret {editingInstance ? "(Leave blank to keep existing)" : "(Optional)"}
+              </Label>
+              <Input
+                id="lic-webhook-secret"
+                value={webhookSecret}
+                onChange={(e) => setWebhookSecret(e.target.value)}
+                placeholder="e.g. shared_hmac_secret_2026"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="lic-lock-msg">Custom Lock Screen Message (Optional)</Label>
+              <Textarea
+                id="lic-lock-msg"
+                rows={3}
+                value={customLockMessage}
+                onChange={(e) => setCustomLockMessage(e.target.value)}
+                placeholder="e.g. Subscription invoice overdue. Please contact CodeNext IT billing (+880 17XX-XXXXXX) or pay via portal to restore access."
+              />
+            </div>
+          </div>
+
+          <div className="py-3 px-6 border-t border-border shrink-0 bg-card/50">
+            <SheetFooter>
+              <Button
+                type="submit"
+                className="w-full cursor-pointer"
+                disabled={submitting || (!editingInstance && unlinkedServices.length === 0)}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : editingInstance ? (
+                  "Save License Settings"
+                ) : (
+                  "Generate License Key"
+                )}
+              </Button>
+            </SheetFooter>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}

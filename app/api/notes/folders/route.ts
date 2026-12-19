@@ -1,422 +1,252 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getAuthUser, checkIsStaff, checkIsAdmin } from "@/lib/api-auth";
+import { SharePermissionLevel } from "@prisma/client";
+import { z } from "zod";
+import {
+  canAccessNoteFolder,
+  getAccessibleNoteFolderContext,
+  wouldCreateNoteFolderCycle,
+} from "@/lib/notes/access";
+import { prisma } from "@/lib/prisma";
+import { AuthError, requireModule } from "@/lib/rbac";
 
-// Helper to recursively check if a folder is a descendant of another folder
-async function isDescendantOf(folderIdToCheck: string, possibleAncestorId: string): Promise<boolean> {
-  let currentId: string | null = folderIdToCheck;
-  while (currentId) {
-    const res = await (supabaseAdmin
-      .from("note_folders" as any) as any)
-      .select("parent_id")
-      .eq("id", currentId)
-      .maybeSingle();
+const shareEntrySchema = z.object({
+  staff_id: z.string().uuid().optional(),
+  user_id: z.string().uuid().optional(),
+  userId: z.string().uuid().optional(),
+  permission_level: z.string().optional(),
+  permissionLevel: z.string().optional(),
+});
 
-    const data = res.data as { parent_id: string | null } | null;
-    if (!data) return false;
-    if (data.parent_id === possibleAncestorId) return true;
-    currentId = data.parent_id;
-  }
-  return false;
-}
+const postFolderSchema = z.object({
+  name: z.string().trim().min(1, "Folder name is required").max(191),
+  parent_id: z.string().uuid().optional().nullable(),
+  parentId: z.string().uuid().optional().nullable(),
+  client_id: z.string().uuid().optional().nullable(),
+  clientId: z.string().uuid().optional().nullable(),
+});
+
+const putFolderSchema = z.object({
+  id: z.string().uuid("Valid folder ID is required"),
+  name: z.string().trim().min(1).max(191).optional(),
+  parent_id: z.string().uuid().optional().nullable(),
+  parentId: z.string().uuid().optional().nullable(),
+  client_id: z.string().uuid().optional().nullable(),
+  clientId: z.string().uuid().optional().nullable(),
+  shared_staff: z.array(shareEntrySchema).optional(),
+  sharedStaff: z.array(shareEntrySchema).optional(),
+});
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireModule("notes", req.headers);
+
+    const [folderContext, allFolders] = await Promise.all([
+      getAccessibleNoteFolderContext(auth.userId, auth.access.isAdmin),
+      prisma.noteFolder.findMany({
+        include: {
+          accessList: {
+            include: { user: { select: { id: true, name: true } } },
+          },
+        },
+        orderBy: { name: "asc" },
+      }),
+    ]);
+
+    const visible = allFolders
+      .filter((f) => folderContext.navigationFolderIds.has(f.id))
+      .map((f) => ({
+        id: f.id,
+        name: f.name,
+        parent_id: f.parentId,
+        client_id: f.clientId,
+        created_by: f.createdById,
+        is_pinned: f.isPinned,
+        is_favorite: f.isFavorite,
+        created_at: f.createdAt.toISOString(),
+        updated_at: f.updatedAt.toISOString(),
+        shared_with: f.accessList.map((a) => ({
+          staff_id: a.userId,
+          full_name: a.user.name,
+          permission_level: a.permissionLevel.toLowerCase(),
+        })),
+      }));
+
+    return NextResponse.json(visible);
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
     }
-
-    const isStaff = await checkIsStaff(user.id);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
-
-    const isAdmin = await checkIsAdmin(user.id);
-
-    // Fetch all profiles for sharing details mapping
-    const { data: profiles } = await supabaseAdmin
-      .from("profiles")
-      .select("id, full_name");
-
-    // Fetch all user roles to distinguish Admin vs Staff camps
-    const { data: userRoles } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id, role");
-    
-    const adminUserIds = new Set(
-      (userRoles || [])
-        .filter((r: any) => r.role === "super_admin" || r.role === "admin")
-        .map((r: any) => r.user_id)
-    );
-
-    // Fetch folder_access for user (clients they can access)
-    const { data: folderAccess } = await (supabaseAdmin
-      .from("folder_access" as any) as any)
-      .select("client_id")
-      .eq("user_id", user.id);
-    const userClientIds = new Set((folderAccess || []).map((fa: any) => fa.client_id));
-
-    // Fetch note_folder_access (sharing records for custom folders)
-    const { data: allFolderAccess } = await (supabaseAdmin
-      .from("note_folder_access" as any) as any)
-      .select("folder_id, staff_id, permission_level");
-
-    // Fetch note_folders
-    const { data: folders, error: foldersErr } = await (supabaseAdmin
-      .from("note_folders" as any) as any)
-      .select("*")
-      .order("name", { ascending: true });
-
-    if (foldersErr) throw foldersErr;
-
-    // Filter folders visible to this user
-    const filteredFolders = (folders || []).filter((f: any) => {
-      const creatorId = f.created_by;
-      const isCreatorAdmin = !creatorId || adminUserIds.has(creatorId);
-
-      const isSharedWithUser = (allFolderAccess || []).some(
-        (fa: any) => fa.folder_id === f.id && fa.staff_id === user.id
-      );
-
-      if (isAdmin) {
-        // Admin viewer: sees other admin folders, or staff folders shared with them
-        if (isCreatorAdmin) return true;
-        return isSharedWithUser;
-      } else {
-        // Staff viewer: sees admin folders shared with them, or staff folders (created, shared, or client-linked)
-        if (isCreatorAdmin) return isSharedWithUser;
-
-        const isCreator = f.created_by === user.id;
-        const hasClientAccess = f.client_id && userClientIds.has(f.client_id);
-        return isCreator || isSharedWithUser || hasClientAccess;
-      }
-    });
-
-    // Map sharing users (shared_with details) to each folder
-    const foldersWithAccess = filteredFolders.map((f: any) => {
-      const sharedWith = (allFolderAccess || [])
-        .filter((fa: any) => fa.folder_id === f.id)
-        .map((fa: any) => {
-          const p = (profiles || []).find((prof: any) => prof.id === fa.staff_id);
-          return {
-            staff_id: fa.staff_id,
-            full_name: p?.full_name || "Unknown Staff",
-            permission_level: fa.permission_level
-          };
-        });
-
-      return {
-        ...f,
-        shared_with: sharedWith
-      };
-    });
-
-    return NextResponse.json(foldersWithAccess);
-  } catch (error: any) {
-    console.error("GET note folders error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("GET /api/notes/folders error:", err);
+    return NextResponse.json({ error: "Failed to load note folders" }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireModule("notes", req.headers);
+    const body: unknown = await req.json();
+    const parsed = postFolderSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid payload" },
+        { status: 400 }
+      );
     }
 
-    const isStaff = await checkIsStaff(user.id);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
+    const v = parsed.data;
+    const parentId = v.parentId ?? v.parent_id ?? null;
+    if (parentId) {
+      const parentPerm = await canAccessNoteFolder(
+        auth.userId,
+        parentId,
+        auth.access.isAdmin
+      );
+      if (parentPerm !== "EDIT") {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
     }
 
-    const body = await req.json();
-    const { name, client_id, parent_id } = body;
+    const created = await prisma.noteFolder.create({
+      data: {
+        name: v.name,
+        parentId,
+        clientId: v.clientId ?? v.client_id ?? null,
+        createdById: auth.userId,
+      },
+    });
 
-    if (!name) {
-      return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    return NextResponse.json(
+      {
+        id: created.id,
+        name: created.name,
+        parent_id: created.parentId,
+        client_id: created.clientId,
+      },
+      { status: 201 }
+    );
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
     }
-
-    const { data, error } = await (supabaseAdmin
-      .from("note_folders" as any) as any)
-      .insert({
-        name,
-        client_id: client_id || null,
-        parent_id: parent_id || null,
-        created_by: user.id
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    return NextResponse.json(data, { status: 201 });
-  } catch (error: any) {
-    console.error("POST note folder error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("POST /api/notes/folders error:", err);
+    return NextResponse.json({ error: "Failed to create note folder" }, { status: 500 });
   }
 }
 
 export async function PUT(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireModule("notes", req.headers);
+    const body: unknown = await req.json();
+    const parsed = putFolderSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid payload" },
+        { status: 400 }
+      );
     }
 
-    const isStaff = await checkIsStaff(user.id);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
+    const v = parsed.data;
+    const nextParent =
+      v.parentId !== undefined ? v.parentId : v.parent_id !== undefined ? v.parent_id : undefined;
+
+    const [perm, isCycle] = await Promise.all([
+      canAccessNoteFolder(auth.userId, v.id, auth.access.isAdmin),
+      nextParent !== undefined
+        ? wouldCreateNoteFolderCycle(v.id, nextParent)
+        : Promise.resolve(false),
+    ]);
+
+    if (perm !== "EDIT") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (isCycle) {
+      return NextResponse.json(
+        { error: "Cannot nest a folder inside itself or its subfolders" },
+        { status: 400 }
+      );
     }
 
-    const body = await req.json();
-    const { id, name, parent_id, shared_staff } = body;
+    const nextClient = v.clientId !== undefined ? v.clientId : v.client_id;
+    const rawShares = v.sharedStaff !== undefined ? v.sharedStaff : v.shared_staff;
 
-    if (!id) {
-      return NextResponse.json({ error: "ID is required" }, { status: 400 });
-    }
-
-    // Get current folder
-    const { data: existingFolder } = await (supabaseAdmin
-      .from("note_folders" as any) as any)
-      .select("created_by")
-      .eq("id", id)
-      .maybeSingle();
-
-    if (!existingFolder) {
-      return NextResponse.json({ error: "Folder not found" }, { status: 404 });
-    }
-
-    const isAdmin = await checkIsAdmin(user.id);
-
-    // Fetch user roles to identify Admin vs Staff camps
-    const { data: userRoles } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id, role");
-    
-    const adminUserIds = new Set(
-      (userRoles || [])
-        .filter((r: any) => r.role === "super_admin" || r.role === "admin")
-        .map((r: any) => r.user_id)
-    );
-
-    const creatorId = existingFolder.created_by;
-    const isCreatorAdmin = !creatorId || adminUserIds.has(creatorId);
-
-    // Check if user has edit permission for this folder
-    let canEdit = existingFolder.created_by === user.id || (isAdmin && isCreatorAdmin);
-    
-    if (!canEdit) {
-      const { data: folderAccess } = await (supabaseAdmin
-        .from("note_folder_access" as any) as any)
-        .select("permission_level")
-        .eq("folder_id", id)
-        .eq("staff_id", user.id)
-        .maybeSingle();
-
-      if (folderAccess?.permission_level === "edit") {
-        canEdit = true;
+    await prisma.$transaction(async (tx) => {
+      if (v.name !== undefined || nextParent !== undefined || nextClient !== undefined) {
+        await tx.noteFolder.update({
+          where: { id: v.id },
+          data: {
+            ...(v.name !== undefined ? { name: v.name } : {}),
+            ...(nextParent !== undefined ? { parentId: nextParent } : {}),
+            ...(nextClient !== undefined ? { clientId: nextClient } : {}),
+          },
+        });
       }
-    }
 
-    if (!canEdit) {
-      return NextResponse.json({ error: "Forbidden. You do not have permission to edit this folder." }, { status: 403 });
-    }
-
-    // Update folder details if name or parent_id is provided
-    if (name !== undefined || parent_id !== undefined) {
-      const updateData: any = {
-        updated_at: new Date().toISOString()
-      };
-      if (name !== undefined) updateData.name = name;
-      if (parent_id !== undefined) {
-        if (parent_id === id) {
-          return NextResponse.json({ error: "A folder cannot be its own parent." }, { status: 400 });
-        }
-        if (parent_id) {
-          const isCircular = await isDescendantOf(parent_id, id);
-          if (isCircular) {
-            return NextResponse.json({ error: "Circular dependency detected. A folder cannot be nested under its own subfolders." }, { status: 400 });
+      if (rawShares !== undefined) {
+        await tx.noteFolderAccess.deleteMany({ where: { folderId: v.id } });
+        const deduped = new Map<string, SharePermissionLevel>();
+        for (const s of rawShares) {
+          const uid = s.userId ?? s.user_id ?? s.staff_id;
+          if (uid) {
+            const level =
+              String(s.permissionLevel ?? s.permission_level ?? "").toUpperCase() === "EDIT"
+                ? SharePermissionLevel.EDIT
+                : SharePermissionLevel.VIEW;
+            deduped.set(uid, level);
           }
         }
-        updateData.parent_id = parent_id || null;
+        if (deduped.size > 0) {
+          await tx.noteFolderAccess.createMany({
+            data: Array.from(deduped.entries()).map(([userId, permissionLevel]) => ({
+              folderId: v.id,
+              userId,
+              permissionLevel,
+            })),
+          });
+        }
       }
+    });
 
-      const { error } = await (supabaseAdmin
-        .from("note_folders" as any) as any)
-        .update(updateData)
-        .eq("id", id);
-
-      if (error) throw error;
+    return NextResponse.json({ id: v.id, success: true });
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
     }
-
-    // Synchronize access lists (only allowed for Creator/Owner or Admin, and only when explicitly provided)
-    const isCreator = existingFolder.created_by === user.id;
-    const isShareManager = isCreator || isAdmin;
-    if (isShareManager && Array.isArray(shared_staff)) {
-      const { error: deleteAccessErr } = await (supabaseAdmin
-        .from("note_folder_access" as any) as any)
-        .delete()
-        .eq("folder_id", id);
-
-      if (deleteAccessErr) throw deleteAccessErr;
-
-      if (shared_staff.length > 0) {
-        const accessRecords = shared_staff.map((s: any) => ({
-          folder_id: id,
-          staff_id: s.staff_id,
-          permission_level: s.permission_level || "view"
-        }));
-
-        const { error: accessErr } = await (supabaseAdmin
-          .from("note_folder_access" as any) as any)
-          .insert(accessRecords);
-
-        if (accessErr) throw accessErr;
-      }
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error("PUT note folder error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("PUT /api/notes/folders error:", err);
+    return NextResponse.json({ error: "Failed to update folder" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const isStaff = await checkIsStaff(user.id);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
-
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-
+    const auth = await requireModule("notes", req.headers);
+    const id = new URL(req.url).searchParams.get("id");
     if (!id) {
-      return NextResponse.json({ error: "ID is required" }, { status: 400 });
+      return NextResponse.json({ error: "Folder ID is required" }, { status: 400 });
     }
 
-    const { data: existingFolder } = await (supabaseAdmin
-      .from("note_folders" as any) as any)
-      .select("created_by")
-      .eq("id", id)
-      .maybeSingle();
+    const [perm, childCount, noteCount] = await Promise.all([
+      canAccessNoteFolder(auth.userId, id, auth.access.isAdmin),
+      prisma.noteFolder.count({ where: { parentId: id } }),
+      prisma.note.count({ where: { folderId: id } }),
+    ]);
 
-    if (!existingFolder) {
-      return NextResponse.json({ error: "Folder not found" }, { status: 404 });
+    if (perm !== "EDIT") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (childCount > 0 || noteCount > 0) {
+      return NextResponse.json(
+        { error: "Folder is not empty. Move or delete its contents first." },
+        { status: 400 }
+      );
     }
 
-    const isAdmin = await checkIsAdmin(user.id);
-
-    // Fetch user roles to identify Admin vs Staff camps
-    const { data: userRoles } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id, role");
-    
-    const adminUserIds = new Set(
-      (userRoles || [])
-        .filter((r: any) => r.role === "super_admin" || r.role === "admin")
-        .map((r: any) => r.user_id)
-    );
-
-    const creatorId = existingFolder.created_by;
-    const isCreatorAdmin = !creatorId || adminUserIds.has(creatorId);
-
-    // Only creator or admin (for admin folders) can delete custom folders
-    const canDelete = existingFolder.created_by === user.id || (isAdmin && isCreatorAdmin);
-
-    if (!canDelete) {
-      return NextResponse.json({ error: "Forbidden. You do not have permission to delete this folder." }, { status: 403 });
-    }
-
-    const { error } = await (supabaseAdmin
-      .from("note_folders" as any) as any)
-      .delete()
-      .eq("id", id);
-
-    if (error) throw error;
-
+    await prisma.noteFolder.delete({ where: { id } });
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error("DELETE note folder error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error("DELETE /api/notes/folders error:", err);
+    return NextResponse.json({ error: "Failed to delete folder" }, { status: 500 });
   }
 }
-
-export async function PATCH(req: NextRequest) {
-  try {
-    const user = await getAuthUser(req);
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const isStaff = await checkIsStaff(user.id);
-    if (!isStaff) {
-      return NextResponse.json({ error: "Forbidden. Staff access required." }, { status: 403 });
-    }
-
-    const body = await req.json();
-    const { id, is_pinned, is_favorite } = body;
-
-    if (!id) {
-      return NextResponse.json({ error: "ID is required" }, { status: 400 });
-    }
-
-    // Get current folder
-    const { data: existingFolder } = await (supabaseAdmin
-      .from("note_folders" as any) as any)
-      .select("created_by")
-      .eq("id", id)
-      .maybeSingle();
-
-    if (!existingFolder) {
-      return NextResponse.json({ error: "Folder not found" }, { status: 404 });
-    }
-
-    const isAdmin = await checkIsAdmin(user.id);
-
-    // Verify folder access
-    let hasAccess = existingFolder.created_by === user.id || isAdmin;
-    if (!hasAccess) {
-      const { data: folderAccess } = await (supabaseAdmin
-        .from("note_folder_access" as any) as any)
-        .select("permission_level")
-        .eq("folder_id", id)
-        .eq("staff_id", user.id)
-        .maybeSingle();
-
-      if (folderAccess) {
-        hasAccess = true;
-      }
-    }
-
-    if (!hasAccess) {
-      return NextResponse.json({ error: "Forbidden. You do not have access to this folder." }, { status: 403 });
-    }
-
-    const updateData: any = {};
-    if (is_pinned !== undefined) updateData.is_pinned = is_pinned;
-    if (is_favorite !== undefined) updateData.is_favorite = is_favorite;
-
-    const { error: updateErr } = await (supabaseAdmin
-      .from("note_folders" as any) as any)
-      .update(updateData)
-      .eq("id", id);
-
-    if (updateErr) throw updateErr;
-
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error("PATCH folder error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-}
-
-// Trigger Next.js compilation re-evaluation: rebuild event

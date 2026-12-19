@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { supabase } from "../integrations/supabase/client";
 
 export interface WorkspaceSettings {
   company_name: string;
@@ -45,23 +44,42 @@ let inflight: Promise<WorkspaceSettings> | null = null;
 export async function fetchWorkspaceSettings(): Promise<WorkspaceSettings> {
   if (cached) return cached;
   if (inflight) return inflight;
+
   inflight = (async () => {
-    const { data } = await supabase
-      .from("workspace_settings")
-      .select("*")
-      .eq("id", true)
-      .maybeSingle();
-    const next: WorkspaceSettings = data
-      ? { ...DEFAULT_SETTINGS, ...(data as Partial<WorkspaceSettings>) }
-      : DEFAULT_SETTINGS;
-    cached = next;
-    inflight = null;
-    return next;
+    try {
+      const res = await fetch("/api/workspace/settings", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        return DEFAULT_SETTINGS;
+      }
+
+      const data = (await res.json()) as Partial<WorkspaceSettings>;
+      const next: WorkspaceSettings = {
+        ...DEFAULT_SETTINGS,
+        ...data,
+        vat_rate:
+          typeof data.vat_rate === "number" && Number.isFinite(data.vat_rate)
+            ? data.vat_rate
+            : DEFAULT_SETTINGS.vat_rate,
+      };
+      cached = next;
+      return next;
+    } catch (err: unknown) {
+      console.error("Failed to fetch workspace settings:", err);
+      return DEFAULT_SETTINGS;
+    } finally {
+      inflight = null;
+    }
   })();
+
   return inflight;
 }
 
-export function invalidateWorkspaceSettings() {
+export function invalidateWorkspaceSettings(): void {
   cached = null;
 }
 
@@ -87,5 +105,12 @@ export function useWorkspaceSettings() {
     };
   }, []);
 
-  return { settings, loading, refresh: () => { invalidateWorkspaceSettings(); return fetchWorkspaceSettings().then(setSettings); } };
+  return {
+    settings,
+    loading,
+    refresh: () => {
+      invalidateWorkspaceSettings();
+      return fetchWorkspaceSettings().then(setSettings);
+    },
+  };
 }
