@@ -114,11 +114,13 @@ export function PendingPaymentsPanel({
 
   if (payments.length === 0) {
     return (
-      <Card className="bg-card/45 border-border/50 shadow-sm">
-        <CardContent className="py-12 text-center space-y-2">
-          <CheckCircle2 className="h-8 w-8 mx-auto text-emerald-500" />
-          <p className="text-sm font-medium">No pending payment proofs</p>
-          <p className="text-xs text-muted-foreground">
+      <Card className="rounded-2xl bg-card/60 border-border/60 shadow-sm">
+        <CardContent className="py-14 text-center space-y-2.5">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="h-6 w-6" />
+          </div>
+          <p className="text-sm font-semibold">No pending payment proofs</p>
+          <p className="text-xs text-muted-foreground max-w-sm mx-auto">
             All client-submitted bKash, Nagad, and bank slips have been reviewed.
           </p>
         </CardContent>
@@ -135,7 +137,7 @@ export function PendingPaymentsPanel({
         {payments.map((p) => (
           <Card
             key={p.id}
-            className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-amber-500/30"
+            className="group overflow-hidden rounded-2xl transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-amber-500/30"
           >
             <CardContent className="p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -190,8 +192,8 @@ export function PendingPaymentsPanel({
       </div>
 
       {/* Desktop Table */}
-      <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
-        <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-amber-500/[0.04]">
+      <Card className="hidden md:block rounded-2xl bg-card/60 border-border/60 shadow-sm overflow-hidden">
+        <CardHeader className="py-3.5 px-5 border-b border-border/50 bg-amber-500/[0.04]">
           <CardTitle className="text-base">
             Pending Payment Proofs ({payments.length})
           </CardTitle>

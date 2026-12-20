@@ -1,6 +1,7 @@
 "use client";
 
-import { Banknote, Download, Eye, Receipt } from "lucide-react";
+import Link from "next/link";
+import { Banknote, Download, Eye, Pencil, Printer, Receipt } from "lucide-react";
 import type { SerializedInvoiceListItem } from "@/app/actions/invoices";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { RecordPaymentTarget } from "./record-payment-dialog";
 
@@ -34,10 +35,27 @@ export function invoiceStatusBadgeClass(status: string): string {
   }
 }
 
+function invoiceStatusDotClass(status: string): string {
+  switch (status) {
+    case "PAID":
+      return "bg-emerald-500";
+    case "OVERDUE":
+      return "bg-rose-500";
+    case "PARTIAL":
+      return "bg-amber-500";
+    case "SENT":
+      return "bg-blue-500";
+    default:
+      return "bg-muted-foreground/60";
+  }
+}
+
 interface InvoicesListProps {
   invoices: SerializedInvoiceListItem[];
+  heading?: string;
   downloadingId: string | null;
   onView: (invoiceId: string) => void;
+  onEdit: (invoiceId: string) => void;
   onRecordPayment: (target: RecordPaymentTarget) => void;
   onDownloadInvoicePdf: (invoiceId: string) => void;
   onDownloadReceiptPdf: (invoiceId: string) => void;
@@ -45,8 +63,10 @@ interface InvoicesListProps {
 
 export function InvoicesList({
   invoices,
+  heading = "All invoices",
   downloadingId,
   onView,
+  onEdit,
   onRecordPayment,
   onDownloadInvoicePdf,
   onDownloadReceiptPdf,
@@ -55,252 +75,409 @@ export function InvoicesList({
     <>
       {/* Mobile Stacked Cards */}
       <div className="md:hidden space-y-3">
-        {invoices.map((inv) => (
-          <Card
-            key={inv.id}
-            className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50"
-          >
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold">{inv.invoiceNumber}</span>
-                    {inv.pendingPaymentsCount > 0 && (
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] bg-amber-500/15 text-amber-600 border-amber-500/30"
-                      >
-                        {inv.pendingPaymentsCount} Proof
-                      </Badge>
-                    )}
+        {invoices.map((inv) => {
+          const paidPct =
+            inv.totalAmount > 0
+              ? Math.min(100, Math.round((inv.paidAmount / inv.totalAmount) * 100))
+              : 0;
+          return (
+            <Card
+              key={inv.id}
+              className="group overflow-hidden rounded-2xl transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/60"
+            >
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary text-xs font-bold">
+                      {initials(inv.clientName)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-xs font-bold">{inv.invoiceNumber}</span>
+                        {inv.pendingPaymentsCount > 0 && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] px-1.5 py-0 bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                          >
+                            {inv.pendingPaymentsCount} Proof
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm font-semibold truncate">{inv.clientName}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {inv.serviceName || inv.title}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-sm font-semibold truncate">{inv.clientName}</p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {inv.serviceName || inv.title}
-                  </p>
-                </div>
-                <Badge
-                  variant="outline"
-                  className={cn("text-[10px] shrink-0", invoiceStatusBadgeClass(inv.status))}
-                >
-                  {inv.status}
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50 text-xs">
-                <div>
-                  <p className="text-[10px] text-muted-foreground">Total</p>
-                  <p className="font-mono font-semibold">
-                    {formatCurrency(inv.totalAmount, inv.currency)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-muted-foreground">Paid</p>
-                  <p className="font-mono text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(inv.paidAmount, inv.currency)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[10px] text-muted-foreground">Due</p>
-                  <p
+                  <Badge
+                    variant="outline"
                     className={cn(
-                      "font-mono font-semibold",
+                      "inline-flex items-center gap-1.5 text-[10px] shrink-0 rounded-full px-2.5 py-0.5",
+                      invoiceStatusBadgeClass(inv.status)
+                    )}
+                  >
+                    <span
+                      className={cn("h-1.5 w-1.5 rounded-full", invoiceStatusDotClass(inv.status))}
+                    />
+                    {inv.status}
+                  </Badge>
+                </div>
+
+                <div className="rounded-xl bg-muted/35 p-3 space-y-2.5">
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        Total
+                      </p>
+                      <p className="font-mono tabular-nums font-semibold mt-0.5">
+                        {formatCurrency(inv.totalAmount, inv.currency)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        Paid
+                      </p>
+                      <p className="font-mono tabular-nums font-medium text-emerald-600 dark:text-emerald-400 mt-0.5">
+                        {formatCurrency(inv.paidAmount, inv.currency)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        Due
+                      </p>
+                      <p
+                        className={cn(
+                          "font-mono tabular-nums font-semibold mt-0.5",
+                          inv.dueAmount > 0 ? "text-rose-600 dark:text-rose-400" : ""
+                        )}
+                      >
+                        {formatCurrency(inv.dueAmount, inv.currency)}
+                      </p>
+                    </div>
+                  </div>
+                  {inv.totalAmount > 0 && inv.status !== "VOID" && (
+                    <div className="h-1.5 w-full rounded-full bg-background/80 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                        style={{ width: `${paidPct}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Issued {formatDate(inv.issueDate)}</span>
+                  <span>Due {formatDate(inv.dueDate)}</span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-border/50">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-2.5 rounded-lg text-xs cursor-pointer"
+                    onClick={() => onView(inv.id)}
+                  >
+                    <Eye className="h-3.5 w-3.5 mr-1" /> Details
+                  </Button>
+                  {inv.dueAmount > 0 && inv.status !== "VOID" && inv.status !== "PAID" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-2.5 rounded-lg text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 cursor-pointer"
+                      onClick={() =>
+                        onRecordPayment({
+                          id: inv.id,
+                          invoiceNumber: inv.invoiceNumber,
+                          clientName: inv.clientName,
+                          currency: inv.currency,
+                          dueAmount: inv.dueAmount,
+                        })
+                      }
+                    >
+                      <Banknote className="h-3.5 w-3.5 mr-1" /> Pay
+                    </Button>
+                  )}
+                  {inv.status !== "PAID" && inv.status !== "VOID" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-2.5 rounded-lg text-xs cursor-pointer"
+                      onClick={() => onEdit(inv.id)}
+                    >
+                      <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
+                    </Button>
+                  )}
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-lg hover:bg-primary/10 hover:text-primary cursor-pointer"
+                  >
+                    <Link
+                      href={`/finance/invoices/${inv.id}/print`}
+                      aria-label="Open A4 Studio"
+                      title="Open A4 Studio"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-lg hover:bg-primary/10 hover:text-primary cursor-pointer"
+                    disabled={downloadingId === inv.id}
+                    onClick={() => onDownloadInvoicePdf(inv.id)}
+                    aria-label="Download Invoice PDF"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                  </Button>
+                  {inv.paidAmount > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-lg hover:bg-primary/10 hover:text-primary cursor-pointer"
+                      disabled={downloadingId === inv.id}
+                      onClick={() => onDownloadReceiptPdf(inv.id)}
+                      aria-label="Download Receipt PDF"
+                    >
+                      <Receipt className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Desktop Table */}
+      <Card className="hidden md:block rounded-2xl bg-card/60 border-border/60 shadow-sm overflow-hidden">
+        <CardHeader className="py-3.5 px-5 border-b border-border/50 bg-muted/20">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Receipt className="h-4 w-4" />
+              </div>
+              <CardTitle className="text-base font-semibold tracking-tight">{heading}</CardTitle>
+              <Badge
+                variant="outline"
+                className="rounded-full bg-background/80 border-border/60 text-[11px] font-mono tabular-nums px-2 py-0"
+              >
+                {invoices.length}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground hidden lg:block">
+              Click any row to inspect details &amp; payment history
+            </p>
+          </div>
+        </CardHeader>
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/35 hover:bg-muted/35 border-b border-border/50">
+              <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground h-10 pl-5">
+                Number
+              </TableHead>
+              <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground h-10">
+                Client &amp; Service
+              </TableHead>
+              <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground h-10">
+                Issue / Due
+              </TableHead>
+              <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground h-10 text-right">
+                Total
+              </TableHead>
+              <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground h-10 text-right">
+                Paid
+              </TableHead>
+              <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground h-10 text-right">
+                Balance
+              </TableHead>
+              <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground h-10">
+                Status
+              </TableHead>
+              <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground h-10 text-right pr-5">
+                Actions
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {invoices.map((inv) => {
+              const paidPct =
+                inv.totalAmount > 0
+                  ? Math.min(100, Math.round((inv.paidAmount / inv.totalAmount) * 100))
+                  : 0;
+              return (
+                <TableRow
+                  key={inv.id}
+                  onClick={() => onView(inv.id)}
+                  className="group cursor-pointer border-b border-border/40 last:border-b-0 hover:bg-primary/[0.035] transition-colors"
+                >
+                  <TableCell className="pl-5 py-3.5">
+                    <span className="inline-flex items-center rounded-lg bg-muted/60 border border-border/50 px-2 py-0.5 font-mono text-xs font-semibold group-hover:border-primary/30 group-hover:bg-primary/[0.06] group-hover:text-primary transition-colors">
+                      {inv.invoiceNumber}
+                    </span>
+                    {inv.pendingPaymentsCount > 0 && (
+                      <div className="mt-1">
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] rounded-full px-2 py-0 bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                        >
+                          {inv.pendingPaymentsCount} Pending Proof
+                        </Badge>
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="py-3.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary text-[11px] font-bold">
+                        {initials(inv.clientName)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-medium text-sm leading-tight truncate max-w-[260px]">
+                          {inv.clientName}
+                        </div>
+                        <div className="text-xs text-muted-foreground truncate max-w-[260px] mt-0.5">
+                          {inv.serviceName || inv.title}
+                        </div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs whitespace-nowrap py-3.5">
+                    <div className="font-medium text-foreground/90">
+                      {formatDate(inv.issueDate)}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      Due {formatDate(inv.dueDate)}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums text-xs font-semibold whitespace-nowrap py-3.5">
+                    {formatCurrency(inv.totalAmount, inv.currency)}
+                  </TableCell>
+                  <TableCell className="text-right py-3.5 whitespace-nowrap">
+                    <div className="font-mono tabular-nums text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(inv.paidAmount, inv.currency)}
+                    </div>
+                    {inv.totalAmount > 0 && inv.status !== "VOID" && (
+                      <div className="ml-auto mt-1 h-1 w-14 rounded-full bg-muted overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                          style={{ width: `${paidPct}%` }}
+                        />
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell
+                    className={cn(
+                      "text-right font-mono tabular-nums text-xs font-semibold whitespace-nowrap py-3.5",
                       inv.dueAmount > 0 ? "text-rose-600 dark:text-rose-400" : ""
                     )}
                   >
                     {formatCurrency(inv.dueAmount, inv.currency)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>Issued {formatDate(inv.issueDate)}</span>
-                <span>Due {formatDate(inv.dueDate)}</span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 px-2 text-xs cursor-pointer"
-                  onClick={() => onView(inv.id)}
-                >
-                  <Eye className="h-3.5 w-3.5 mr-1" /> Details
-                </Button>
-                {inv.dueAmount > 0 && inv.status !== "VOID" && inv.status !== "PAID" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2 text-xs cursor-pointer"
-                    onClick={() =>
-                      onRecordPayment({
-                        id: inv.id,
-                        invoiceNumber: inv.invoiceNumber,
-                        clientName: inv.clientName,
-                        currency: inv.currency,
-                        dueAmount: inv.dueAmount,
-                      })
-                    }
-                  >
-                    <Banknote className="h-3.5 w-3.5 mr-1" /> Pay
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs cursor-pointer"
-                  disabled={downloadingId === inv.id}
-                  onClick={() => onDownloadInvoicePdf(inv.id)}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                </Button>
-                {inv.paidAmount > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs cursor-pointer"
-                    disabled={downloadingId === inv.id}
-                    onClick={() => onDownloadReceiptPdf(inv.id)}
-                  >
-                    <Receipt className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Desktop Table */}
-      <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
-        <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
-          <CardTitle className="text-base">All invoices ({invoices.length})</CardTitle>
-        </CardHeader>
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/40 hover:bg-muted/40">
-              <TableHead>Number</TableHead>
-              <TableHead>Client &amp; Service</TableHead>
-              <TableHead>Issue / Due</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead className="text-right">Paid</TableHead>
-              <TableHead className="text-right">Balance</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invoices.map((inv) => (
-              <TableRow
-                key={inv.id}
-                onClick={() => onView(inv.id)}
-                className="cursor-pointer hover:bg-muted/20 transition-colors"
-              >
-                <TableCell>
-                  <div className="font-mono text-xs font-semibold">{inv.invoiceNumber}</div>
-                  {inv.pendingPaymentsCount > 0 && (
+                  </TableCell>
+                  <TableCell className="py-3.5">
                     <Badge
                       variant="outline"
-                      className="mt-1 text-[10px] bg-amber-500/15 text-amber-600 border-amber-500/30"
+                      className={cn(
+                        "inline-flex items-center gap-1.5 capitalize text-[11px] font-medium rounded-full px-2.5 py-0.5",
+                        invoiceStatusBadgeClass(inv.status)
+                      )}
                     >
-                      {inv.pendingPaymentsCount} Pending Proof
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          invoiceStatusDotClass(inv.status)
+                        )}
+                      />
+                      {inv.status.toLowerCase()}
                     </Badge>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <div className="font-medium text-sm">{inv.clientName}</div>
-                  <div className="text-xs text-muted-foreground truncate max-w-[210px]">
-                    {inv.serviceName || inv.title}
-                  </div>
-                </TableCell>
-                <TableCell className="text-xs whitespace-nowrap">
-                  <div>{formatDate(inv.issueDate)}</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Due {formatDate(inv.dueDate)}
-                  </div>
-                </TableCell>
-                <TableCell className="text-right font-mono text-xs font-semibold whitespace-nowrap">
-                  {formatCurrency(inv.totalAmount, inv.currency)}
-                </TableCell>
-                <TableCell className="text-right font-mono text-xs text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                  {formatCurrency(inv.paidAmount, inv.currency)}
-                </TableCell>
-                <TableCell
-                  className={cn(
-                    "text-right font-mono text-xs font-semibold whitespace-nowrap",
-                    inv.dueAmount > 0 ? "text-rose-600 dark:text-rose-400" : ""
-                  )}
-                >
-                  {formatCurrency(inv.dueAmount, inv.currency)}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant="outline"
-                    className={cn("capitalize text-[10px]", invoiceStatusBadgeClass(inv.status))}
-                  >
-                    {inv.status.toLowerCase()}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                  <div className="inline-flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 cursor-pointer"
-                      onClick={() => onView(inv.id)}
-                      aria-label="View invoice details"
-                      title="View Details"
-                    >
-                      <Eye className="h-4 w-4" />
-                    </Button>
-                    {inv.dueAmount > 0 && inv.status !== "VOID" && inv.status !== "PAID" && (
+                  </TableCell>
+                  <TableCell className="text-right pr-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                    <div className="inline-flex items-center gap-1">
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-emerald-600 hover:text-emerald-600 cursor-pointer"
-                        onClick={() =>
-                          onRecordPayment({
-                            id: inv.id,
-                            invoiceNumber: inv.invoiceNumber,
-                            clientName: inv.clientName,
-                            currency: inv.currency,
-                            dueAmount: inv.dueAmount,
-                          })
-                        }
-                        aria-label="Record payment"
-                        title="Record Payment"
+                        className="h-8 w-8 rounded-lg hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
+                        onClick={() => onView(inv.id)}
+                        aria-label="View invoice details"
+                        title="View Details"
                       >
-                        <Banknote className="h-4 w-4" />
+                        <Eye className="h-4 w-4" />
                       </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 cursor-pointer"
-                      disabled={downloadingId === inv.id}
-                      onClick={() => onDownloadInvoicePdf(inv.id)}
-                      aria-label="Download Invoice PDF"
-                      title="Download Invoice PDF"
-                    >
-                      <Download className="h-4 w-4" />
-                    </Button>
-                    {inv.paidAmount > 0 && (
+                      {inv.dueAmount > 0 && inv.status !== "VOID" && inv.status !== "PAID" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 rounded-lg text-emerald-600 hover:bg-emerald-500/15 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400 cursor-pointer transition-colors"
+                          onClick={() =>
+                            onRecordPayment({
+                              id: inv.id,
+                              invoiceNumber: inv.invoiceNumber,
+                              clientName: inv.clientName,
+                              currency: inv.currency,
+                              dueAmount: inv.dueAmount,
+                            })
+                          }
+                          aria-label="Record payment"
+                          title="Record Payment"
+                        >
+                          <Banknote className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {inv.status !== "PAID" && inv.status !== "VOID" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 rounded-lg hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
+                          onClick={() => onEdit(inv.id)}
+                          aria-label="Edit invoice"
+                          title="Edit Invoice"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      )}
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 rounded-lg hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
+                      >
+                        <Link
+                          href={`/finance/invoices/${inv.id}/print`}
+                          aria-label="Open A4 Invoice Studio"
+                          title="Open A4 Invoice Studio"
+                        >
+                          <Printer className="h-4 w-4" />
+                        </Link>
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 cursor-pointer"
+                        className="h-8 w-8 rounded-lg hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
                         disabled={downloadingId === inv.id}
-                        onClick={() => onDownloadReceiptPdf(inv.id)}
-                        aria-label="Download Receipt PDF"
-                        title="Download Receipt PDF"
+                        onClick={() => onDownloadInvoicePdf(inv.id)}
+                        aria-label="Download Invoice PDF"
+                        title="Download Invoice PDF"
                       >
-                        <Receipt className="h-4 w-4" />
+                        <Download className="h-4 w-4" />
                       </Button>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
+                      {inv.paidAmount > 0 && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 rounded-lg hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
+                          disabled={downloadingId === inv.id}
+                          onClick={() => onDownloadReceiptPdf(inv.id)}
+                          aria-label="Download Receipt PDF"
+                          title="Download Receipt PDF"
+                        >
+                          <Receipt className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </Card>

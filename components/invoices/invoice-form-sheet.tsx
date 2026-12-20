@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { createManualInvoice } from "@/app/actions/invoices";
+import {
+  createManualInvoice,
+  updateInvoice,
+  type InvoiceLineItemSuggestion,
+  type SerializedInvoiceDetail,
+} from "@/app/actions/invoices";
 import { Button } from "@/components/ui/button";
 import { FlatDatePicker } from "@/components/ui/flat-date-picker";
 import { Input } from "@/components/ui/input";
@@ -67,6 +72,8 @@ interface InvoiceFormSheetProps {
   onOpenChange: (open: boolean) => void;
   clients: InvoiceClientOption[];
   services: InvoiceServiceOption[];
+  lineItemSuggestions?: InvoiceLineItemSuggestion[];
+  editingInvoice?: SerializedInvoiceDetail | null;
   onCreated: () => void;
 }
 
@@ -75,19 +82,79 @@ export function InvoiceFormSheet({
   onOpenChange,
   clients,
   services,
+  lineItemSuggestions = [],
+  editingInvoice = null,
   onCreated,
 }: InvoiceFormSheetProps) {
-  const [clientId, setClientId] = useState("");
-  const [serviceId, setServiceId] = useState("__none");
-  const [title, setTitle] = useState("");
-  const [currency, setCurrency] = useState("BDT");
-  const [issueDate, setIssueDate] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [discount, setDiscount] = useState("0");
-  const [taxRate, setTaxRate] = useState("0");
-  const [status, setStatus] = useState<"DRAFT" | "SENT">("SENT");
-  const [notes, setNotes] = useState("");
-  const [items, setItems] = useState<DraftLineItem[]>([makeLineItem(0)]);
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-lg">
+        {open && (
+          <InvoiceFormSheetInner
+            key={editingInvoice?.id ?? "new"}
+            onOpenChange={onOpenChange}
+            clients={clients}
+            services={services}
+            lineItemSuggestions={lineItemSuggestions}
+            editingInvoice={editingInvoice}
+            onCreated={onCreated}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function InvoiceFormSheetInner({
+  onOpenChange,
+  clients,
+  services,
+  lineItemSuggestions,
+  editingInvoice,
+  onCreated,
+}: Omit<InvoiceFormSheetProps, "open"> & {
+  lineItemSuggestions: InvoiceLineItemSuggestion[];
+  editingInvoice: SerializedInvoiceDetail | null;
+}) {
+  const isEditing = Boolean(editingInvoice);
+  const today = toLocalDateString(new Date());
+  const firstClient = clients[0];
+
+  const [clientId, setClientId] = useState(
+    editingInvoice?.clientId ?? firstClient?.id ?? ""
+  );
+  const [serviceId, setServiceId] = useState(editingInvoice?.serviceId ?? "__none");
+  const [title, setTitle] = useState(editingInvoice?.title ?? "");
+  const [currency, setCurrency] = useState(
+    editingInvoice?.currency ?? firstClient?.currency ?? "BDT"
+  );
+  const [issueDate, setIssueDate] = useState(
+    editingInvoice ? editingInvoice.issueDate.slice(0, 10) : today
+  );
+  const [dueDate, setDueDate] = useState(
+    editingInvoice ? editingInvoice.dueDate.slice(0, 10) : addDaysIso(today, 7)
+  );
+  const [discount, setDiscount] = useState(
+    editingInvoice ? String(editingInvoice.discount) : "0"
+  );
+  const [taxRate, setTaxRate] = useState(
+    editingInvoice ? String(editingInvoice.taxRate) : "0"
+  );
+  const [status, setStatus] = useState<"DRAFT" | "SENT">(
+    editingInvoice?.status === "DRAFT" ? "DRAFT" : "SENT"
+  );
+  const [notes, setNotes] = useState(editingInvoice?.notes ?? "");
+  const [items, setItems] = useState<DraftLineItem[]>(() =>
+    editingInvoice && editingInvoice.items.length > 0
+      ? editingInvoice.items.map((it) => ({
+          localId: it.id,
+          description: it.description,
+          quantity: String(it.quantity),
+          unitPrice: String(it.unitPrice),
+        }))
+      : [makeLineItem(0)]
+  );
+  const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const clientServices = useMemo(
@@ -95,22 +162,40 @@ export function InvoiceFormSheet({
     [services, clientId]
   );
 
-  useEffect(() => {
-    if (!open) return;
-    const today = toLocalDateString(new Date());
-    const firstClient = clients[0];
-    setClientId(firstClient?.id ?? "");
-    setServiceId("__none");
-    setTitle("");
-    setCurrency(firstClient?.currency ?? "BDT");
-    setIssueDate(today);
-    setDueDate(addDaysIso(today, 7));
-    setDiscount("0");
-    setTaxRate("0");
-    setStatus("SENT");
-    setNotes("");
-    setItems([makeLineItem(0)]);
-  }, [open, clients]);
+  // Build prioritized dynamic suggestions (selected client's services first, then global DB services & previous invoice items)
+  const dynamicSuggestions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: InvoiceLineItemSuggestion[] = [];
+    for (const svc of clientServices) {
+      const k = svc.name.trim().toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      list.push({
+        description: svc.name.trim(),
+        unitPrice: svc.amount,
+        currency: svc.currency,
+        source: "service",
+      });
+    }
+    for (const s of lineItemSuggestions) {
+      const k = s.description.trim().toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      list.push(s);
+    }
+    return list;
+  }, [clientServices, lineItemSuggestions]);
+
+  const dynamicDescriptionPlaceholder = useMemo(() => {
+    if (serviceId !== "__none") {
+      const matchedSvc = services.find((s) => s.id === serviceId);
+      if (matchedSvc) return `e.g. ${matchedSvc.name}`;
+    }
+    if (title.trim()) return `e.g. ${title.trim()}`;
+    if (clientServices.length > 0) return `e.g. ${clientServices[0].name}`;
+    if (dynamicSuggestions.length > 0) return `e.g. ${dynamicSuggestions[0].description}`;
+    return "Enter service or item description";
+  }, [serviceId, services, title, clientServices, dynamicSuggestions]);
 
   const handleClientChange = (nextClientId: string) => {
     setClientId(nextClientId);
@@ -182,7 +267,7 @@ export function InvoiceFormSheet({
 
     setSubmitting(true);
     try {
-      const res = await createManualInvoice({
+      const payload = {
         clientId,
         serviceId: serviceId === "__none" ? null : serviceId,
         title: title.trim(),
@@ -194,14 +279,22 @@ export function InvoiceFormSheet({
         status,
         notes: notes.trim() || null,
         items: preparedItems,
-      });
+      };
+
+      const res = editingInvoice
+        ? await updateInvoice({ ...payload, id: editingInvoice.id })
+        : await createManualInvoice(payload);
 
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
 
-      toast.success(`Invoice ${res.data.invoiceNumber} created.`);
+      toast.success(
+        editingInvoice
+          ? `Invoice ${res.data.invoiceNumber} updated.`
+          : `Invoice ${res.data.invoiceNumber} created.`
+      );
       onOpenChange(false);
       onCreated();
     } finally {
@@ -210,13 +303,16 @@ export function InvoiceFormSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-lg">
+    <>
         <div className="py-3 px-6 border-b border-border/40 shrink-0">
           <SheetHeader>
-            <SheetTitle>Create Manual Invoice</SheetTitle>
+            <SheetTitle>
+              {isEditing ? `Edit Invoice — ${editingInvoice?.invoiceNumber}` : "Create Manual Invoice"}
+            </SheetTitle>
             <SheetDescription>
-              Issue a custom invoice linked to a client and optional software service.
+              {isEditing
+                ? "Update line items, dates, or pricing. Paid invoices are locked for accounting integrity."
+                : "Issue a custom invoice linked to a client and optional software service."}
             </SheetDescription>
           </SheetHeader>
         </div>
@@ -301,7 +397,7 @@ export function InvoiceFormSheet({
               </div>
             </div>
 
-            {/* Line Items Builder */}
+            {/* Line Items Builder with Dynamic Suggestions */}
             <div className="space-y-2.5 rounded-xl border border-border/60 bg-muted/20 p-3.5">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold uppercase tracking-wider">Line Items</Label>
@@ -316,58 +412,104 @@ export function InvoiceFormSheet({
                 </Button>
               </div>
 
-              {items.map((item, idx) => (
-                <div
-                  key={item.localId}
-                  className="rounded-lg border border-border/50 bg-background/80 p-3 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      Item #{idx + 1}
-                    </span>
-                    {items.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 text-destructive cursor-pointer"
-                        onClick={() =>
-                          setItems((prev) => prev.filter((x) => x.localId !== item.localId))
-                        }
-                        aria-label="Remove item"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
+              {items.map((item, idx) => {
+                const query = item.description.trim().toLowerCase();
+                const matches =
+                  focusedItemId === item.localId
+                    ? dynamicSuggestions
+                        .filter((s) => !query || s.description.toLowerCase().includes(query))
+                        .slice(0, 6)
+                    : [];
+
+                return (
+                  <div
+                    key={item.localId}
+                    className="rounded-lg border border-border/50 bg-background/80 p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-muted-foreground">
+                        Item #{idx + 1}
+                      </span>
+                      {items.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 text-destructive cursor-pointer"
+                          onClick={() =>
+                            setItems((prev) => prev.filter((x) => x.localId !== item.localId))
+                          }
+                          aria-label="Remove item"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Input
+                        required
+                        value={item.description}
+                        onFocus={() => setFocusedItemId(item.localId)}
+                        onBlur={() => {
+                          window.setTimeout(() => {
+                            setFocusedItemId((cur) => (cur === item.localId ? null : cur));
+                          }, 120);
+                        }}
+                        onChange={(e) => updateItem(item.localId, { description: e.target.value })}
+                        placeholder={dynamicDescriptionPlaceholder}
+                        autoComplete="off"
+                      />
+                      {matches.length > 0 && (
+                        <div className="absolute left-0 right-0 top-full z-20 mt-1 rounded-xl border border-border bg-popover p-1 shadow-lg max-h-48 overflow-y-auto">
+                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                            <Sparkles className="h-3 w-3 text-primary" /> Suggestions from database
+                          </div>
+                          {matches.map((s) => (
+                            <button
+                              key={`${s.source}-${s.description}`}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                updateItem(item.localId, {
+                                  description: s.description,
+                                  unitPrice: String(s.unitPrice),
+                                });
+                                setFocusedItemId(null);
+                              }}
+                              className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer"
+                            >
+                              <span className="truncate font-medium">{s.description}</span>
+                              <span className="shrink-0 font-mono tabular-nums text-[11px] text-muted-foreground">
+                                {formatCurrency(s.unitPrice, s.currency)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        required
+                        value={item.quantity}
+                        onChange={(e) => updateItem(item.localId, { quantity: e.target.value })}
+                        placeholder="Qty (e.g. 1)"
+                      />
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        required
+                        value={item.unitPrice}
+                        onChange={(e) => updateItem(item.localId, { unitPrice: e.target.value })}
+                        placeholder={`Unit price (${currency})`}
+                      />
+                    </div>
                   </div>
-                  <Input
-                    required
-                    value={item.description}
-                    onChange={(e) => updateItem(item.localId, { description: e.target.value })}
-                    placeholder="e.g. Custom ERP Module Development"
-                  />
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <Input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      required
-                      value={item.quantity}
-                      onChange={(e) => updateItem(item.localId, { quantity: e.target.value })}
-                      placeholder="Qty (e.g. 1)"
-                    />
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      required
-                      value={item.unitPrice}
-                      onChange={(e) => updateItem(item.localId, { unitPrice: e.target.value })}
-                      placeholder="Unit price (e.g. 12000)"
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -398,18 +540,20 @@ export function InvoiceFormSheet({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="inv-status">Initial Status</Label>
-              <Select value={status} onValueChange={(v) => setStatus(v as "DRAFT" | "SENT")}>
-                <SelectTrigger id="inv-status">
-                  <SelectValue placeholder="Select initial status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="SENT">SENT (Visible in Client Portal)</SelectItem>
-                  <SelectItem value="DRAFT">DRAFT (Internal only)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {(!editingInvoice || editingInvoice.paidAmount === 0) && (
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-status">Status</Label>
+                <Select value={status} onValueChange={(v) => setStatus(v as "DRAFT" | "SENT")}>
+                  <SelectTrigger id="inv-status">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="SENT">SENT (Visible in Client Portal)</SelectItem>
+                    <SelectItem value="DRAFT">DRAFT (Internal only)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="inv-notes">Notes (Optional)</Label>
@@ -455,8 +599,10 @@ export function InvoiceFormSheet({
                 {submitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Creating Invoice...
+                    {isEditing ? "Saving Changes..." : "Creating Invoice..."}
                   </>
+                ) : isEditing ? (
+                  "Save Invoice Changes"
                 ) : (
                   "Create Invoice"
                 )}
@@ -464,7 +610,6 @@ export function InvoiceFormSheet({
             </SheetFooter>
           </div>
         </form>
-      </SheetContent>
-    </Sheet>
+    </>
   );
 }

@@ -223,9 +223,13 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: var(--font-sans);
+    font-family: var(--font-secondary), var(--font-bengali), sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-primary), var(--font-bengali), sans-serif;
   }
 
   ::selection {
@@ -451,5 +455,95 @@ li[data-type="taskItem"][data-checked="true"] > .task-content {
 
 .login-shift-progress-gradient {
   background: linear-gradient(90deg, #7c3aed 0%, #9333ea 50%, #6366f1 100%);
+}
+
+/* CodeNext IT HQ — Exact A4 Invoice Studio Print Styles */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body[data-a4-print="true"] {
+    width: 210mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body[data-a4-print="true"] * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body[data-a4-print="true"] [data-print-hide="true"],
+  body[data-a4-print="true"] header,
+  body[data-a4-print="true"] [data-slot="sidebar"],
+  body[data-a4-print="true"] [data-slot="sidebar-gap"],
+  body[data-a4-print="true"] [data-slot="sidebar-container"],
+  body[data-a4-print="true"] [data-sidebar="sidebar"],
+  body[data-a4-print="true"] [data-sonner-toaster] {
+    display: none !important;
+  }
+
+  body[data-a4-print="true"] .min-h-screen,
+  body[data-a4-print="true"] main,
+  body[data-a4-print="true"] .a4-print-shell,
+  body[data-a4-print="true"] .a4-print-shell > div,
+  body[data-a4-print="true"] .a4-stage-wrapper {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 210mm !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    display: block !important;
+    gap: 0 !important;
+  }
+
+  body[data-a4-print="true"] .a4-zoom-frame {
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 210mm !important;
+    height: 296mm !important;
+    overflow: hidden !important;
+  }
+
+  body[data-a4-print="true"] .a4-paper-sheet {
+    width: 210mm !important;
+    height: 296mm !important;
+    min-height: 296mm !important;
+    max-height: 296mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    transform: none !important;
+    overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  body[data-a4-print="true"] .a4-editable-input,
+  body[data-a4-print="true"] .a4-editable-textarea {
+    background: transparent !important;
+    border-color: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+    resize: none !important;
+  }
 }
 

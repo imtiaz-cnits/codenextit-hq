@@ -246,7 +246,7 @@ export function LoginForm({ googleEnabled, isDark = false }: LoginFormProps) {
           type="submit"
           variant="ghost"
           disabled={submitting || googleSubmitting}
-          className="login-cta-gradient group h-11 w-full rounded-xl text-white hover:text-white font-semibold shadow-[0_10px_34px_-6px_rgba(124,58,237,0.65)] border border-violet-400/25 transition-all duration-200 cursor-pointer"
+          className="login-cta-gradient bg-violet-600 hover:bg-violet-700 group h-11 w-full rounded-xl text-white hover:text-white font-semibold shadow-[0_10px_34px_-6px_rgba(124,58,237,0.65)] border border-violet-400/25 transition-all duration-200 cursor-pointer"
         >
           {submitting ? (
             <>

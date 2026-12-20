@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Ban,
   Banknote,
+  Calendar,
+  CreditCard,
   Download,
   ExternalLink,
+  ListChecks,
   Loader2,
+  Printer,
   Receipt,
   Send,
 } from "lucide-react";
@@ -18,6 +23,7 @@ import {
 } from "@/app/actions/invoices";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -27,13 +33,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,6 +73,25 @@ function statusClass(status: string): string {
   }
 }
 
+function statusDotClass(status: string): string {
+  switch (status) {
+    case "PAID":
+    case "VERIFIED":
+      return "bg-emerald-500";
+    case "OVERDUE":
+    case "REJECTED":
+    case "VOID":
+      return "bg-rose-500";
+    case "PARTIAL":
+    case "PENDING":
+      return "bg-amber-500";
+    case "SENT":
+      return "bg-blue-500";
+    default:
+      return "bg-muted-foreground/60";
+  }
+}
+
 function sourceLabel(source: string): string {
   switch (source) {
     case "CLIENT_PROOF":
@@ -99,6 +123,7 @@ export function InvoiceDetailSheet({
   const [busyStatus, setBusyStatus] = useState(false);
   const [confirmVoid, setConfirmVoid] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [activeTab, setActiveTab] = useState<"items" | "payments">("items");
 
   const loadDetail = async (id: string) => {
     setLoading(true);
@@ -112,11 +137,20 @@ export function InvoiceDetailSheet({
   };
 
   useEffect(() => {
-    if (!open || !invoiceId) {
-      setDetail(null);
-      return;
-    }
-    void loadDetail(invoiceId);
+    if (!open || !invoiceId) return;
+    let cancelled = false;
+    void getInvoiceDetail(invoiceId).then((res) => {
+      if (cancelled) return;
+      if (res.ok) {
+        setDetail(res.data);
+      } else {
+        toast.error(res.error);
+      }
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open, invoiceId]);
 
   const handleStatusChange = async (nextStatus: "SENT" | "VOID") => {
@@ -165,67 +199,127 @@ export function InvoiceDetailSheet({
     }
   };
 
+  const activeDetail = detail && detail.id === invoiceId ? detail : null;
+  const paidPct =
+    activeDetail && activeDetail.totalAmount > 0
+      ? Math.min(100, Math.round((activeDetail.paidAmount / activeDetail.totalAmount) * 100))
+      : 0;
+
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-xl">
-          <div className="py-3 px-6 border-b border-border/40 shrink-0">
-            <SheetHeader>
-              <div className="flex items-center gap-2 pr-6">
-                <SheetTitle className="font-mono">
-                  {detail?.invoiceNumber ?? "Invoice Details"}
-                </SheetTitle>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setDetail(null);
+            setActiveTab("items");
+            setLoading(false);
+          } else {
+            setLoading(true);
+          }
+          onOpenChange(nextOpen);
+        }}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-[680px] p-0 gap-0 overflow-hidden rounded-2xl border-border/60 shadow-2xl bg-background">
+          {/* Compact Modal Header */}
+          <div className="relative overflow-hidden border-b border-border/50 bg-muted/20 px-5 py-3.5 pr-12">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-primary/10 blur-2xl"
+            />
+            <DialogHeader className="relative space-y-1 text-left">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl gradient-primary text-primary-foreground shadow-sm">
+                    <Receipt className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <DialogTitle className="font-mono text-base font-bold tracking-tight">
+                        {detail?.invoiceNumber ?? "Invoice Details"}
+                      </DialogTitle>
+                      {detail && (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full px-2 py-0 text-[10px] font-medium",
+                            statusClass(detail.status)
+                          )}
+                        >
+                          <span
+                            className={cn("h-1.5 w-1.5 rounded-full", statusDotClass(detail.status))}
+                          />
+                          {detail.status}
+                        </Badge>
+                      )}
+                    </div>
+                    <DialogDescription className="text-xs truncate">
+                      {detail
+                        ? `${detail.clientName} · ${detail.title}`
+                        : "Loading invoice ledger..."}
+                    </DialogDescription>
+                  </div>
+                </div>
+
                 {detail && (
-                  <Badge variant="outline" className={cn("text-[10px]", statusClass(detail.status))}>
-                    {detail.status}
-                  </Badge>
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-lg px-2.5 text-xs border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary cursor-pointer shrink-0"
+                  >
+                    <Link href={`/finance/invoices/${detail.id}/print`}>
+                      <Printer className="mr-1.5 h-3.5 w-3.5" /> A4 Studio
+                    </Link>
+                  </Button>
                 )}
               </div>
-              <SheetDescription>
-                {detail ? `${detail.clientName} · ${detail.title}` : "Loading invoice ledger..."}
-              </SheetDescription>
-            </SheetHeader>
+            </DialogHeader>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            {loading || !detail ? (
-              <div className="py-16 flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Loading invoice details...
+          {/* Compact Scrollable Body */}
+          <div className="max-h-[65vh] overflow-y-auto p-4 sm:p-5 space-y-3">
+            {loading || !detail || !activeDetail ? (
+              <div className="py-12 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" /> Loading invoice details...
               </div>
             ) : (
               <>
-                {/* Meta & Badges */}
-                <div className="flex flex-wrap gap-2">
-                  {detail.serviceName && (
-                    <Badge variant="outline" className="text-xs">
-                      Service: {detail.serviceName}
-                    </Badge>
-                  )}
-                  {detail.installment && (
-                    <Badge
-                      variant="outline"
-                      className="text-xs bg-primary/10 text-primary border-primary/20"
-                    >
-                      Installment #{detail.installment.sequenceNo}: {detail.installment.title}
-                    </Badge>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs rounded-xl border border-border/50 bg-card/45 p-3">
-                  <div>
-                    <p className="text-muted-foreground">Issue Date</p>
-                    <p className="font-semibold mt-0.5">{formatDate(detail.issueDate)}</p>
+                {/* Compact 3-Metric Summary Strip */}
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-xl border border-border/60 bg-card/55 p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Total
+                    </p>
+                    <p className="font-mono tabular-nums text-sm sm:text-base font-bold mt-0.5">
+                      {formatCurrency(detail.totalAmount, detail.currency)}
+                    </p>
                   </div>
-                  <div>
-                    <p className="text-muted-foreground">Due Date</p>
-                    <p className="font-semibold mt-0.5">{formatDate(detail.dueDate)}</p>
+                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Verified Paid
+                    </p>
+                    <p className="font-mono tabular-nums text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                      {formatCurrency(detail.paidAmount, detail.currency)}
+                    </p>
                   </div>
-                  <div>
-                    <p className="text-muted-foreground">Remaining Due</p>
+                  <div
+                    className={cn(
+                      "rounded-xl border p-3",
+                      detail.dueAmount > 0
+                        ? "border-rose-500/25 bg-rose-500/[0.06]"
+                        : "border-border/60 bg-card/55"
+                    )}
+                  >
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Remaining Due
+                    </p>
                     <p
                       className={cn(
-                        "font-mono font-bold mt-0.5",
-                        detail.dueAmount > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600"
+                        "font-mono tabular-nums text-sm sm:text-base font-bold mt-0.5",
+                        detail.dueAmount > 0
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-emerald-600 dark:text-emerald-400"
                       )}
                     >
                       {formatCurrency(detail.dueAmount, detail.currency)}
@@ -233,175 +327,249 @@ export function InvoiceDetailSheet({
                   </div>
                 </div>
 
-                {/* Line Items */}
-                <div className="rounded-xl border border-border/50 overflow-hidden bg-card/45">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/40 hover:bg-muted/40">
-                        <TableHead>Description</TableHead>
-                        <TableHead className="text-right">Qty</TableHead>
-                        <TableHead className="text-right">Unit</TableHead>
-                        <TableHead className="text-right">Total</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {detail.items.map((item) => (
-                        <TableRow key={item.id}>
-                          <TableCell className="text-xs">{item.description}</TableCell>
-                          <TableCell className="text-right font-mono text-xs">
-                            {item.quantity}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-xs">
-                            {formatCurrency(item.unitPrice, detail.currency)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-xs font-semibold">
-                            {formatCurrency(item.lineTotal, detail.currency)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-
-                {/* Totals Breakdown */}
-                <div className="rounded-xl border border-border/50 bg-muted/20 p-3.5 space-y-1 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal</span>
-                    <span className="font-mono">
-                      {formatCurrency(detail.subtotal, detail.currency)}
-                    </span>
-                  </div>
-                  {detail.discount > 0 && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Discount</span>
-                      <span className="font-mono text-emerald-600">
-                        -{formatCurrency(detail.discount, detail.currency)}
+                {/* Inline Dates + Service/Installment + Progress */}
+                <div className="rounded-xl border border-border/50 bg-muted/20 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5" />
+                        Issued: <strong className="text-foreground">{formatDate(detail.issueDate)}</strong>
+                      </span>
+                      <span>
+                        Due: <strong className="text-foreground">{formatDate(detail.dueDate)}</strong>
                       </span>
                     </div>
-                  )}
-                  {detail.tax > 0 && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Tax ({detail.taxRate}%)</span>
-                      <span className="font-mono">{formatCurrency(detail.tax, detail.currency)}</span>
+                    <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      {paidPct}% collected
+                    </span>
+                  </div>
+                  {detail.totalAmount > 0 && detail.status !== "VOID" && (
+                    <div className="h-1.5 w-full rounded-full bg-background overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                        style={{ width: `${paidPct}%` }}
+                      />
                     </div>
                   )}
-                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-border/50">
-                    <span>Total</span>
-                    <span className="font-mono">
-                      {formatCurrency(detail.totalAmount, detail.currency)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
-                    <span>Verified Paid</span>
-                    <span className="font-mono">
-                      {formatCurrency(detail.paidAmount, detail.currency)}
-                    </span>
-                  </div>
+                  {(detail.serviceName || detail.installment) && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {detail.serviceName && (
+                        <Badge variant="outline" className="text-[10px] rounded-full bg-background/70">
+                          Service: {detail.serviceName}
+                        </Badge>
+                      )}
+                      {detail.installment && (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] rounded-full bg-primary/10 text-primary border-primary/20"
+                        >
+                          Installment #{detail.installment.sequenceNo}: {detail.installment.title}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Payment Ledger History */}
-                <div className="space-y-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Payment Ledger History ({detail.payments.length})
-                  </h4>
-                  {detail.payments.length === 0 ? (
-                    <p className="text-xs text-muted-foreground rounded-lg border border-dashed border-border p-4 text-center">
-                      No payments recorded against this invoice yet.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {detail.payments.map((p) => (
-                        <div
-                          key={p.id}
-                          className="rounded-lg border border-border/50 bg-card/45 p-3 text-xs space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-mono font-bold">
-                                {formatCurrency(p.amount, p.currency)}
-                              </span>
-                              <Badge variant="outline" className="text-[10px]">
-                                {p.method.replace(/_/g, " ")}
-                              </Badge>
-                              <Badge variant="secondary" className="text-[10px]">
-                                {sourceLabel(p.source)}
+                {/* Compact Segmented Tabs (Items / Payments) */}
+                <Tabs
+                  value={activeTab}
+                  onValueChange={(v) => setActiveTab(v as "items" | "payments")}
+                  className="space-y-2.5"
+                >
+                  <div className="overflow-x-auto pb-1 scrollbar-hide bg-transparent border-none">
+                    <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[340px] md:grid-cols-2 p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap">
+                      <TabsTrigger
+                        value="items"
+                        className="gap-1.5 px-3 py-1.5 rounded-lg text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                      >
+                        <ListChecks className="h-3.5 w-3.5" />
+                        Line Items ({detail.items.length})
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="payments"
+                        className="gap-1.5 px-3 py-1.5 rounded-lg text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                      >
+                        <CreditCard className="h-3.5 w-3.5" />
+                        Payments ({detail.payments.length})
+                      </TabsTrigger>
+                    </TabsList>
+                  </div>
+
+                  <TabsContent value="items" className="mt-0 space-y-2.5">
+                    <div className="rounded-xl border border-border/50 overflow-hidden bg-card/45">
+                      <Table>
+                        <TableHeader>
+                          <TableRow className="bg-muted/35 hover:bg-muted/35">
+                            <TableHead className="text-[11px] h-9">Description</TableHead>
+                            <TableHead className="text-[11px] h-9 text-right">Qty</TableHead>
+                            <TableHead className="text-[11px] h-9 text-right">Unit</TableHead>
+                            <TableHead className="text-[11px] h-9 text-right">Total</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {detail.items.map((item) => (
+                            <TableRow key={item.id}>
+                              <TableCell className="text-xs py-2">{item.description}</TableCell>
+                              <TableCell className="text-right font-mono tabular-nums text-xs py-2">
+                                {item.quantity}
+                              </TableCell>
+                              <TableCell className="text-right font-mono tabular-nums text-xs py-2">
+                                {formatCurrency(item.unitPrice, detail.currency)}
+                              </TableCell>
+                              <TableCell className="text-right font-mono tabular-nums text-xs font-semibold py-2">
+                                {formatCurrency(item.lineTotal, detail.currency)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    <div className="rounded-xl border border-border/50 bg-muted/20 p-3 space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Subtotal</span>
+                        <span className="font-mono tabular-nums">
+                          {formatCurrency(detail.subtotal, detail.currency)}
+                        </span>
+                      </div>
+                      {detail.discount > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Discount</span>
+                          <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                            -{formatCurrency(detail.discount, detail.currency)}
+                          </span>
+                        </div>
+                      )}
+                      {detail.tax > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Tax ({detail.taxRate}%)</span>
+                          <span className="font-mono tabular-nums">
+                            {formatCurrency(detail.tax, detail.currency)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between font-bold text-sm pt-1 border-t border-border/50">
+                        <span>Total</span>
+                        <span className="font-mono tabular-nums">
+                          {formatCurrency(detail.totalAmount, detail.currency)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {detail.notes && (
+                      <div className="rounded-xl border border-border/50 bg-muted/20 p-3 text-xs">
+                        <p className="font-semibold text-muted-foreground mb-1">Notes</p>
+                        <p className="whitespace-pre-line">{detail.notes}</p>
+                      </div>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="payments" className="mt-0">
+                    {detail.payments.length === 0 ? (
+                      <p className="text-xs text-muted-foreground rounded-xl border border-dashed border-border p-6 text-center">
+                        No payments recorded against this invoice yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {detail.payments.map((p) => (
+                          <div
+                            key={p.id}
+                            className="rounded-xl border border-border/50 bg-card/45 p-3 text-xs space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono tabular-nums font-bold">
+                                  {formatCurrency(p.amount, p.currency)}
+                                </span>
+                                <Badge variant="outline" className="text-[10px]">
+                                  {p.method.replace(/_/g, " ")}
+                                </Badge>
+                                <Badge variant="secondary" className="text-[10px]">
+                                  {sourceLabel(p.source)}
+                                </Badge>
+                              </div>
+                              <Badge
+                                variant="outline"
+                                className={cn("text-[10px]", statusClass(p.verificationStatus))}
+                              >
+                                {p.verificationStatus}
                               </Badge>
                             </div>
-                            <Badge
-                              variant="outline"
-                              className={cn("text-[10px]", statusClass(p.verificationStatus))}
-                            >
-                              {p.verificationStatus}
-                            </Badge>
-                          </div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                            <span>
-                              {p.trxId ? `TrxID: ${p.trxId} · ` : ""}
-                              {formatDateTime(p.paidAt)}
-                            </span>
-                            {p.proofUrl && (
-                              <a
-                                href={p.proofUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
-                              >
-                                View Proof <ExternalLink className="h-3 w-3" />
-                              </a>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                              <span>
+                                {p.trxId ? `TrxID: ${p.trxId} · ` : ""}
+                                {formatDateTime(p.paidAt)}
+                              </span>
+                              {p.proofUrl && (
+                                <a
+                                  href={p.proofUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+                                >
+                                  View Proof <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
+                            {p.rejectionReason && (
+                              <p className="text-[11px] text-rose-600 dark:text-rose-400">
+                                Rejection reason: {p.rejectionReason}
+                              </p>
                             )}
                           </div>
-                          {p.rejectionReason && (
-                            <p className="text-[11px] text-rose-600 dark:text-rose-400">
-                              Rejection reason: {p.rejectionReason}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {detail.notes && (
-                  <div className="rounded-lg border border-border/50 bg-muted/20 p-3 text-xs">
-                    <p className="font-semibold text-muted-foreground mb-1">Notes</p>
-                    <p className="whitespace-pre-line">{detail.notes}</p>
-                  </div>
-                )}
+                        ))}
+                      </div>
+                    )}
+                  </TabsContent>
+                </Tabs>
               </>
             )}
           </div>
 
+          {/* Compact Fixed Modal Footer */}
           {detail && (
-            <div className="py-3 px-6 border-t border-border shrink-0 bg-card/50 space-y-2">
-              <div className="flex flex-wrap gap-2">
+            <div className="border-t border-border/50 bg-card/60 px-5 py-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="flex-1 cursor-pointer"
+                  className="flex-1 min-w-[115px] h-8 rounded-lg text-xs cursor-pointer"
                   disabled={pdfBusy}
                   onClick={() => void handleDownloadInvoice()}
                 >
                   <Download className="mr-1.5 h-3.5 w-3.5" /> Invoice PDF
                 </Button>
                 {detail.paidAmount > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 cursor-pointer"
-                    disabled={pdfBusy}
-                    onClick={() => void handleDownloadReceipt()}
-                  >
-                    <Receipt className="mr-1.5 h-3.5 w-3.5" /> Receipt PDF
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 min-w-[115px] h-8 rounded-lg text-xs cursor-pointer"
+                      disabled={pdfBusy}
+                      onClick={() => void handleDownloadReceipt()}
+                    >
+                      <Receipt className="mr-1.5 h-3.5 w-3.5" /> Receipt PDF
+                    </Button>
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-8 rounded-lg text-xs cursor-pointer"
+                    >
+                      <Link href={`/finance/invoices/${detail.id}/print?template=official_receipt`}>
+                        <Printer className="mr-1.5 h-3.5 w-3.5" /> A4 Receipt
+                      </Link>
+                    </Button>
+                  </>
                 )}
                 {detail.status === "DRAFT" && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="cursor-pointer"
+                    className="h-8 rounded-lg text-xs cursor-pointer"
                     disabled={busyStatus}
                     onClick={() => void handleStatusChange("SENT")}
                   >
@@ -415,7 +583,7 @@ export function InvoiceDetailSheet({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="text-destructive hover:text-destructive cursor-pointer"
+                      className="h-8 rounded-lg text-xs text-destructive hover:text-destructive cursor-pointer"
                       disabled={busyStatus}
                       onClick={() => setConfirmVoid(true)}
                     >
@@ -425,29 +593,27 @@ export function InvoiceDetailSheet({
               </div>
 
               {detail.dueAmount > 0 && detail.status !== "VOID" && detail.status !== "PAID" && (
-                <SheetFooter>
-                  <Button
-                    type="button"
-                    className="w-full cursor-pointer"
-                    onClick={() =>
-                      onRecordPayment({
-                        id: detail.id,
-                        invoiceNumber: detail.invoiceNumber,
-                        clientName: detail.clientName,
-                        currency: detail.currency,
-                        dueAmount: detail.dueAmount,
-                      })
-                    }
-                  >
-                    <Banknote className="mr-1.5 h-4 w-4" />
-                    Record Payment ({formatCurrency(detail.dueAmount, detail.currency)} due)
-                  </Button>
-                </SheetFooter>
+                <Button
+                  type="button"
+                  className="w-full h-9 rounded-xl gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-opacity text-xs font-semibold cursor-pointer"
+                  onClick={() =>
+                    onRecordPayment({
+                      id: detail.id,
+                      invoiceNumber: detail.invoiceNumber,
+                      clientName: detail.clientName,
+                      currency: detail.currency,
+                      dueAmount: detail.dueAmount,
+                    })
+                  }
+                >
+                  <Banknote className="mr-1.5 h-4 w-4" />
+                  Record Payment ({formatCurrency(detail.dueAmount, detail.currency)} due)
+                </Button>
               )}
             </div>
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={confirmVoid} onOpenChange={setConfirmVoid}>
         <AlertDialogContent className="p-5">

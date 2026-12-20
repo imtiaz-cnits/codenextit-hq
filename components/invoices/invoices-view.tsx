@@ -1,22 +1,29 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Archive,
+  ArrowUpRight,
   CheckCircle2,
   Clock,
   FileText,
   Plus,
+  Printer,
   Receipt,
   Search,
   ShieldAlert,
+  TrendingUp,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   getInvoiceDetail,
   listInvoices,
+  type InvoiceLineItemSuggestion,
+  type SerializedInvoiceDetail,
   type SerializedInvoiceListItem,
 } from "@/app/actions/invoices";
 import {
@@ -46,16 +53,27 @@ import { InvoicesList } from "./invoices-list";
 
 type InvoiceTab = "all" | "pending_proofs" | "unpaid" | "overdue" | "paid" | "draft_void";
 
+const TAB_HEADINGS: Record<InvoiceTab, string> = {
+  all: "All invoices",
+  pending_proofs: "Pending payment proofs",
+  unpaid: "Unpaid invoices",
+  overdue: "Overdue invoices",
+  paid: "Paid invoices",
+  draft_void: "Draft & void invoices",
+};
+
 export function InvoicesView({
   initialInvoices,
   initialPendingPayments,
   clients,
   services,
+  lineItemSuggestions = [],
 }: {
   initialInvoices: SerializedInvoiceListItem[];
   initialPendingPayments: SerializedPendingPayment[];
   clients: InvoiceClientOption[];
   services: InvoiceServiceOption[];
+  lineItemSuggestions?: InvoiceLineItemSuggestion[];
 }) {
   const router = useRouter();
   const [invoices, setInvoices] = useState<SerializedInvoiceListItem[]>(initialInvoices);
@@ -64,9 +82,24 @@ export function InvoicesView({
   const [tab, setTab] = useState<InvoiceTab>("all");
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingInvoice, setEditingInvoice] = useState<SerializedInvoiceDetail | null>(null);
   const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
   const [paymentTarget, setPaymentTarget] = useState<RecordPaymentTarget | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const handleOpenEdit = async (invoiceId: string) => {
+    const res = await getInvoiceDetail(invoiceId);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    if (res.data.status === "PAID" || res.data.status === "VOID") {
+      toast.error("Paid or void invoices cannot be edited.");
+      return;
+    }
+    setEditingInvoice(res.data);
+    setCreateOpen(true);
+  };
 
   const refreshAll = async () => {
     const [invRes, pendRes] = await Promise.all([listInvoices(), listPendingPayments()]);
@@ -95,14 +128,55 @@ export function InvoicesView({
     const bdt = byCurrency["BDT"] ?? { billed: 0, collected: 0, outstanding: 0, overdue: 0 };
     const usd = byCurrency["USD"] ?? { billed: 0, collected: 0, outstanding: 0, overdue: 0 };
     const overdueCount = nonVoid.filter((i) => i.status === "OVERDUE").length;
+    const unpaidCount = nonVoid.filter(
+      (i) => i.status === "SENT" || i.status === "PARTIAL"
+    ).length;
+    const paidCount = nonVoid.filter((i) => i.status === "PAID").length;
+    const draftVoidCount = invoices.filter(
+      (i) => i.status === "DRAFT" || i.status === "VOID"
+    ).length;
+    const collectionRate =
+      bdt.billed > 0 ? Math.min(100, Math.round((bdt.collected / bdt.billed) * 100)) : 0;
 
     return {
       bdt,
       usd,
       overdueCount,
+      unpaidCount,
+      paidCount,
+      draftVoidCount,
+      activeCount: nonVoid.length,
+      collectionRate,
       pendingCount: pendingPayments.length,
     };
   }, [invoices, pendingPayments]);
+
+  const tabItems: {
+    value: InvoiceTab;
+    label: string;
+    count: number;
+    icon: typeof Receipt;
+    tone?: "amber" | "rose";
+  }[] = [
+    { value: "all", label: "All", count: invoices.length, icon: Receipt },
+    {
+      value: "pending_proofs",
+      label: "Pending Proofs",
+      count: kpis.pendingCount,
+      icon: ShieldAlert,
+      tone: kpis.pendingCount > 0 ? "amber" : undefined,
+    },
+    { value: "unpaid", label: "Unpaid", count: kpis.unpaidCount, icon: Clock },
+    {
+      value: "overdue",
+      label: "Overdue",
+      count: kpis.overdueCount,
+      icon: AlertTriangle,
+      tone: kpis.overdueCount > 0 ? "rose" : undefined,
+    },
+    { value: "paid", label: "Paid", count: kpis.paidCount, icon: CheckCircle2 },
+    { value: "draft_void", label: "Draft & Void", count: kpis.draftVoidCount, icon: Archive },
+  ];
 
   const filteredInvoices = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -145,172 +219,318 @@ export function InvoicesView({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Invoices</h1>
-          <p className="text-muted-foreground mt-1">
-            Multi-currency billing, payment collection, and client proof verification.
-          </p>
+    <div className="space-y-4">
+      {/* Modern Hero Banner */}
+      <div className="relative overflow-hidden rounded-2xl border border-primary/15 bg-card/65 backdrop-blur-sm p-4 sm:p-5 shadow-sm">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/10 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/3 -bottom-16 h-36 w-36 rounded-full bg-primary-glow/10 blur-3xl"
+        />
+
+        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl gradient-primary text-primary-foreground shadow-elegant">
+              <Receipt className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight leading-tight">
+                  Invoices
+                </h1>
+                <Badge
+                  variant="outline"
+                  className="rounded-full bg-primary/10 text-primary border-primary/20 text-[11px] font-medium px-2.5 py-0.5"
+                >
+                  {invoices.length} Total
+                </Badge>
+              </div>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Multi-currency billing, payment collection, and client proof verification.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {kpis.bdt.billed > 0 && (
+              <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.07] px-3 py-2 text-xs">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                <span className="text-muted-foreground">Collected</span>
+                <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                  {kpis.collectionRate}%
+                </span>
+              </div>
+            )}
+            <Button
+              asChild
+              variant="outline"
+              className="h-10 px-3.5 rounded-xl border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary font-medium cursor-pointer"
+            >
+              <Link href="/finance/invoices/studio">
+                <Printer className="mr-1.5 h-4 w-4" />
+                A4 Studio
+              </Link>
+            </Button>
+            <Button
+              className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+              onClick={() => {
+                setEditingInvoice(null);
+                setCreateOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              New invoice
+            </Button>
+          </div>
         </div>
-        <Button className="cursor-pointer" onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" />
-          New invoice
-        </Button>
       </div>
 
-      {/* v1 Multi-Currency KPI Summary Cards + Pending Proofs Queue */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
-          <CardContent className="p-5">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">
-              Collected (BDT)
-            </p>
-            <p className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
-              {formatCurrency(kpis.bdt.collected, "BDT")}
-            </p>
-            {kpis.usd.collected > 0 && (
-              <p className="text-[11px] font-mono text-muted-foreground mt-1">
-                + {formatCurrency(kpis.usd.collected, "USD")}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
-          <CardContent className="p-5">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">
-              Outstanding (BDT)
-            </p>
-            <p className="text-2xl font-bold font-mono mt-1">
-              {formatCurrency(kpis.bdt.outstanding, "BDT")}
-            </p>
-            {kpis.bdt.overdue > 0 && (
-              <p className="text-xs text-destructive mt-1 font-mono">
-                {formatCurrency(kpis.bdt.overdue, "BDT")} overdue
-              </p>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
-          <CardContent className="p-5">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">
-              Total Billed (BDT)
-            </p>
-            <p className="text-2xl font-bold font-mono mt-1">
-              {formatCurrency(kpis.bdt.billed, "BDT")}
-            </p>
-            {kpis.usd.billed > 0 && (
-              <p className="text-[11px] font-mono text-muted-foreground mt-1">
-                USD: {formatCurrency(kpis.usd.billed, "USD")}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">Overdue</p>
-              <p className="text-2xl font-bold mt-1">{kpis.overdueCount}</p>
+      {/* Modern Bento KPI Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
+        <Card className="group relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.07] via-card/70 to-card/55 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
+          <CardContent className="p-4 flex h-full flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Collected (BDT)
+                </p>
+                <p className="text-2xl font-bold font-mono tabular-nums tracking-tight text-emerald-600 dark:text-emerald-400 mt-1">
+                  {formatCurrency(kpis.bdt.collected, "BDT")}
+                </p>
+                {kpis.usd.collected > 0 && (
+                  <p className="text-[11px] font-mono tabular-nums text-muted-foreground mt-0.5">
+                    + {formatCurrency(kpis.usd.collected, "USD")}
+                  </p>
+                )}
+              </div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition-transform duration-300 group-hover:scale-105">
+                <TrendingUp className="h-4 w-4" />
+              </div>
             </div>
-            <AlertTriangle
-              className={cn(
-                "h-5 w-5",
-                kpis.overdueCount > 0 ? "text-rose-500" : "text-muted-foreground/50"
-              )}
-            />
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-muted-foreground">Collection rate</span>
+                <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                  {kpis.collectionRate}%
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-emerald-500/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                  style={{ width: `${kpis.collectionRate}%` }}
+                />
+              </div>
+            </div>
           </CardContent>
         </Card>
+
+        <Card className="group relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.07] via-card/70 to-card/55 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
+          <CardContent className="p-4 flex h-full flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Outstanding (BDT)
+                </p>
+                <p className="text-2xl font-bold font-mono tabular-nums tracking-tight mt-1">
+                  {formatCurrency(kpis.bdt.outstanding, "BDT")}
+                </p>
+              </div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary transition-transform duration-300 group-hover:scale-105">
+                <Clock className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="text-[11px]">
+              {kpis.bdt.overdue > 0 ? (
+                <span className="inline-flex items-center rounded-full bg-rose-500/12 border border-rose-500/20 px-2 py-0.5 font-mono tabular-nums font-medium text-rose-600 dark:text-rose-400">
+                  {formatCurrency(kpis.bdt.overdue, "BDT")} overdue
+                </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  {kpis.unpaidCount > 0
+                    ? `${kpis.unpaidCount} awaiting payment`
+                    : "No overdue balance"}
+                </span>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card/60 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 hover:border-primary/25">
+          <CardContent className="p-4 flex h-full flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Total Billed (BDT)
+                </p>
+                <p className="text-2xl font-bold font-mono tabular-nums tracking-tight mt-1">
+                  {formatCurrency(kpis.bdt.billed, "BDT")}
+                </p>
+                {kpis.usd.billed > 0 && (
+                  <p className="text-[11px] font-mono tabular-nums text-muted-foreground mt-0.5">
+                    USD: {formatCurrency(kpis.usd.billed, "USD")}
+                  </p>
+                )}
+              </div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/80 transition-transform duration-300 group-hover:scale-105 group-hover:bg-primary/12 group-hover:text-primary">
+                <Receipt className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              {kpis.activeCount} active invoice{kpis.activeCount === 1 ? "" : "s"}
+            </p>
+          </CardContent>
+        </Card>
+
         <Card
-          onClick={() => setTab("pending_proofs")}
           className={cn(
-            "cursor-pointer transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 bg-card/45 border-border/50 shadow-sm",
-            kpis.pendingCount > 0 && "border-amber-500/40 bg-amber-500/[0.06]"
+            "group relative overflow-hidden rounded-2xl border shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-0.5",
+            kpis.overdueCount > 0
+              ? "border-rose-500/30 bg-gradient-to-br from-rose-500/[0.07] via-card/70 to-card/55"
+              : "border-border/60 bg-card/60 hover:border-border"
           )}
         >
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                Pending Proofs
-              </p>
-              <p
+          <CardContent className="p-4 flex h-full flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Overdue
+                </p>
+                <p
+                  className={cn(
+                    "text-2xl font-bold font-mono tabular-nums tracking-tight mt-1",
+                    kpis.overdueCount > 0 ? "text-rose-600 dark:text-rose-400" : ""
+                  )}
+                >
+                  {kpis.overdueCount}
+                </p>
+              </div>
+              <div
                 className={cn(
-                  "text-2xl font-bold mt-1",
-                  kpis.pendingCount > 0 ? "text-amber-600 dark:text-amber-400" : ""
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105",
+                  kpis.overdueCount > 0
+                    ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                    : "bg-muted text-muted-foreground/70"
                 )}
               >
-                {kpis.pendingCount}
-              </p>
+                <AlertTriangle className="h-4 w-4" />
+              </div>
             </div>
-            <ShieldAlert
-              className={cn(
-                "h-5 w-5",
-                kpis.pendingCount > 0 ? "text-amber-500" : "text-emerald-500"
-              )}
-            />
+            <p className="text-[11px] text-muted-foreground">
+              {kpis.overdueCount > 0 ? "Follow-up required" : "All invoices on schedule"}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() => setTab("pending_proofs")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setTab("pending_proofs");
+            }
+          }}
+          className={cn(
+            "group relative overflow-hidden rounded-2xl border shadow-sm cursor-pointer transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            kpis.pendingCount > 0
+              ? "border-amber-500/40 bg-gradient-to-br from-amber-500/[0.09] via-card/70 to-card/55"
+              : "border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.05] via-card/70 to-card/55"
+          )}
+        >
+          <CardContent className="p-4 flex h-full flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Pending Proofs
+                </p>
+                <p
+                  className={cn(
+                    "text-2xl font-bold font-mono tabular-nums tracking-tight mt-1",
+                    kpis.pendingCount > 0 ? "text-amber-600 dark:text-amber-400" : ""
+                  )}
+                >
+                  {kpis.pendingCount}
+                </p>
+              </div>
+              <div
+                className={cn(
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105",
+                  kpis.pendingCount > 0
+                    ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                    : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                )}
+              >
+                <ShieldAlert className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground group-hover:text-foreground transition-colors">
+              <span>{kpis.pendingCount > 0 ? "Review queue" : "All verified"}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Responsive Tabs + Search */}
-      <div className="space-y-3">
-        <Tabs value={tab} onValueChange={(v) => setTab(v as InvoiceTab)}>
-          <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
-            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[920px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap md:grid-cols-6">
-              <TabsTrigger
-                value="all"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
-              >
-                <Receipt className="h-4 w-4" /> All
-              </TabsTrigger>
-              <TabsTrigger
-                value="pending_proofs"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
-              >
-                <ShieldAlert className="h-4 w-4" />
-                <span>Pending Proofs</span>
-                {kpis.pendingCount > 0 && (
-                  <Badge className="ml-0.5 h-5 px-1.5 text-[10px] bg-amber-500 text-white">
-                    {kpis.pendingCount}
-                  </Badge>
-                )}
-              </TabsTrigger>
-              <TabsTrigger
-                value="unpaid"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
-              >
-                <Clock className="h-4 w-4" /> Unpaid
-              </TabsTrigger>
-              <TabsTrigger
-                value="overdue"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
-              >
-                <AlertTriangle className="h-4 w-4" /> Overdue
-              </TabsTrigger>
-              <TabsTrigger
-                value="paid"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
-              >
-                <CheckCircle2 className="h-4 w-4" /> Paid
-              </TabsTrigger>
-              <TabsTrigger
-                value="draft_void"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
-              >
-                <Archive className="h-4 w-4" /> Draft &amp; Void
-              </TabsTrigger>
+      {/* Unified Modern Pill Tab Bar + Search Toolbar */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as InvoiceTab)} className="min-w-0">
+          <div className="overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 scrollbar-hide bg-transparent border-none">
+            <TabsList className="inline-flex w-auto h-auto p-1 bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap">
+              {tabItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = tab === item.value;
+                return (
+                  <TabsTrigger
+                    key={item.value}
+                    value={item.value}
+                    className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{item.label}</span>
+                    <span
+                      className={cn(
+                        "inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-mono tabular-nums font-semibold transition-colors",
+                        isActive
+                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          : item.tone === "amber"
+                            ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                            : item.tone === "rose"
+                              ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                              : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {item.count}
+                    </span>
+                  </TabsTrigger>
+                );
+              })}
             </TabsList>
           </div>
         </Tabs>
 
         {tab !== "pending_proofs" && (
-          <div className="relative max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <div className="relative w-full sm:max-w-xs xl:w-72 shrink-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search invoice #, client, service..."
-              className="pl-9"
+              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
             />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -322,11 +542,13 @@ export function InvoicesView({
           onResolved={() => void refreshAll()}
         />
       ) : filteredInvoices.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
-          <CardContent className="py-12 text-center space-y-2">
-            <FileText className="h-8 w-8 mx-auto text-muted-foreground/60" />
-            <p className="text-sm font-medium">No invoices match this filter</p>
-            <p className="text-xs text-muted-foreground">
+        <Card className="rounded-2xl bg-card/60 border-border/60 shadow-sm">
+          <CardContent className="py-14 text-center space-y-2.5">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <FileText className="h-6 w-6" />
+            </div>
+            <p className="text-sm font-semibold">No invoices match this filter</p>
+            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               Create a manual invoice or generate one from Services &amp; Billing.
             </p>
           </CardContent>
@@ -334,8 +556,10 @@ export function InvoicesView({
       ) : (
         <InvoicesList
           invoices={filteredInvoices}
+          heading={TAB_HEADINGS[tab]}
           downloadingId={downloadingId}
           onView={(id) => setDetailInvoiceId(id)}
+          onEdit={(id) => void handleOpenEdit(id)}
           onRecordPayment={(target) => setPaymentTarget(target)}
           onDownloadInvoicePdf={(id) => void handleQuickPdf(id, "invoice")}
           onDownloadReceiptPdf={(id) => void handleQuickPdf(id, "receipt")}
@@ -344,9 +568,14 @@ export function InvoicesView({
 
       <InvoiceFormSheet
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={(nextOpen) => {
+          setCreateOpen(nextOpen);
+          if (!nextOpen) setEditingInvoice(null);
+        }}
         clients={clients}
         services={services}
+        lineItemSuggestions={lineItemSuggestions}
+        editingInvoice={editingInvoice}
         onCreated={() => void refreshAll()}
       />
 

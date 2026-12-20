@@ -48,6 +48,30 @@ const createManualInvoiceSchema = z.object({
   items: z.array(invoiceItemInputSchema).min(1, "At least one invoice line item is required"),
 });
 
+const updateInvoiceSchema = createManualInvoiceSchema.extend({
+  id: z.string().uuid("Invalid invoice ID"),
+});
+
+export interface DueStudioInvoiceOption {
+  id: string;
+  invoiceNumber: string;
+  clientName: string;
+  title: string;
+  serviceName: string | null;
+  currency: string;
+  totalAmount: number;
+  paidAmount: number;
+  dueAmount: number;
+  status: InvoiceStatus;
+}
+
+export interface InvoiceLineItemSuggestion {
+  description: string;
+  unitPrice: number;
+  currency: string;
+  source: "service" | "history";
+}
+
 export interface SerializedInvoiceListItem {
   id: string;
   invoiceNumber: string;
@@ -483,6 +507,188 @@ export async function updateInvoiceStatus(
   } catch (err: unknown) {
     return handleActionError(err, "Failed to update invoice status.");
   }
+}
+
+export async function updateInvoice(
+  rawInput: z.input<typeof updateInvoiceSchema>
+): Promise<ActionResult<{ id: string; invoiceNumber: string; totalAmount: number; status: InvoiceStatus }>> {
+  try {
+    await requireModule("finance_invoices");
+    const parsed = updateInvoiceSchema.safeParse(rawInput);
+    if (!parsed.success) return fail(formatZodError(parsed.error));
+
+    const input = parsed.data;
+    const issueDate = parseIsoDateOnly(input.issueDate);
+    const dueDate = parseIsoDateOnly(input.dueDate);
+
+    const computedItems = input.items.map((item, idx) => {
+      const lineTotal = toMoney(item.quantity * item.unitPrice);
+      return {
+        description: item.description,
+        quantity: toPrismaDecimal(item.quantity),
+        unitPrice: toPrismaDecimal(item.unitPrice),
+        lineTotal: toPrismaDecimal(lineTotal),
+        lineTotalNum: lineTotal,
+        position: idx,
+      };
+    });
+
+    const subtotal = toMoney(computedItems.reduce((sum, i) => sum + i.lineTotalNum, 0));
+    const discount = toMoney(Math.min(input.discount, subtotal));
+    const taxableBase = toMoney(Math.max(0, subtotal - discount));
+    const tax = toMoney((taxableBase * input.taxRate) / 100);
+    const totalAmount = toMoney(taxableBase + tax);
+
+    if (totalAmount <= 0) {
+      return fail("Invoice total amount must be greater than 0.");
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const [existing, client, service] = await Promise.all([
+        tx.invoice.findUnique({
+          where: { id: input.id },
+          select: {
+            id: true,
+            invoiceNumber: true,
+            status: true,
+            paidAmount: true,
+            serviceId: true,
+            paidAt: true,
+          },
+        }),
+        tx.client.findUnique({ where: { id: input.clientId }, select: { id: true } }),
+        input.serviceId
+          ? tx.clientService.findUnique({
+              where: { id: input.serviceId },
+              select: { id: true, clientId: true },
+            })
+          : Promise.resolve(null),
+      ]);
+
+      if (!existing) throw new Error("Invoice not found.");
+      if (existing.status === "PAID") {
+        throw new Error("Paid invoices cannot be edited.");
+      }
+      if (existing.status === "VOID") {
+        throw new Error("Void invoices cannot be edited.");
+      }
+      if (!client) throw new Error("Client not found.");
+      if (input.serviceId && (!service || service.clientId !== input.clientId)) {
+        throw new Error("Selected service does not belong to this client.");
+      }
+
+      const paidAmount = serializeDecimal(existing.paidAmount);
+      if (paidAmount > 0 && totalAmount < paidAmount) {
+        throw new Error(
+          `Invoice total cannot be less than already verified paid amount (${paidAmount}).`
+        );
+      }
+
+      const nextStatus: InvoiceStatus =
+        paidAmount >= totalAmount && totalAmount > 0
+          ? "PAID"
+          : paidAmount > 0
+            ? "PARTIAL"
+            : input.status;
+
+      await tx.invoiceItem.deleteMany({ where: { invoiceId: existing.id } });
+      await tx.invoiceItem.createMany({
+        data: computedItems.map((ci) => ({
+          invoiceId: existing.id,
+          description: ci.description,
+          quantity: ci.quantity,
+          unitPrice: ci.unitPrice,
+          lineTotal: ci.lineTotal,
+          position: ci.position,
+        })),
+      });
+
+      const inv = await tx.invoice.update({
+        where: { id: existing.id },
+        data: {
+          clientId: input.clientId,
+          serviceId: input.serviceId ?? null,
+          title: input.title,
+          currency: input.currency,
+          subtotal: toPrismaDecimal(subtotal),
+          discount: toPrismaDecimal(discount),
+          taxRate: toPrismaDecimal(input.taxRate),
+          tax: toPrismaDecimal(tax),
+          totalAmount: toPrismaDecimal(totalAmount),
+          issueDate,
+          dueDate,
+          status: nextStatus,
+          paidAt: nextStatus === "PAID" ? (existing.paidAt ?? new Date()) : null,
+          notes: input.notes ?? null,
+        },
+        select: { id: true, invoiceNumber: true, status: true, serviceId: true },
+      });
+
+      const affectedServices = new Set<string>();
+      if (existing.serviceId) affectedServices.add(existing.serviceId);
+      if (inv.serviceId) affectedServices.add(inv.serviceId);
+      for (const svcId of affectedServices) {
+        await evaluateServiceLicenseState(svcId, tx);
+      }
+
+      return {
+        id: inv.id,
+        invoiceNumber: inv.invoiceNumber,
+        totalAmount,
+        status: inv.status,
+      };
+    });
+
+    revalidatePath("/finance/invoices");
+    revalidatePath(`/finance/invoices/${input.id}/print`);
+    revalidatePath("/billing/services");
+    revalidatePath("/billing/licenses");
+    revalidatePath("/portal/invoices");
+    revalidatePath("/dashboard");
+    return ok(updated);
+  } catch (err: unknown) {
+    return handleActionError(err, "Failed to update invoice.");
+  }
+}
+
+export async function listDueInvoicesForStudio(): Promise<DueStudioInvoiceOption[]> {
+  await requireModule("finance_invoices");
+  const rows = await prisma.invoice.findMany({
+    where: {
+      status: { in: ["DRAFT", "SENT", "PARTIAL", "OVERDUE"] },
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      invoiceNumber: true,
+      title: true,
+      currency: true,
+      totalAmount: true,
+      paidAmount: true,
+      status: true,
+      client: { select: { name: true, companyName: true } },
+      service: { select: { name: true } },
+    },
+  });
+
+  return rows
+    .map((inv) => {
+      const totalAmount = serializeDecimal(inv.totalAmount);
+      const paidAmount = serializeDecimal(inv.paidAmount);
+      return {
+        id: inv.id,
+        invoiceNumber: inv.invoiceNumber,
+        clientName: inv.client.companyName || inv.client.name,
+        title: inv.title,
+        serviceName: inv.service?.name ?? null,
+        currency: inv.currency,
+        totalAmount,
+        paidAmount,
+        dueAmount: toMoney(Math.max(0, totalAmount - paidAmount)),
+        status: inv.status,
+      };
+    })
+    .filter((inv) => inv.dueAmount > 0);
 }
 
 export async function listClientPortalInvoices(): Promise<

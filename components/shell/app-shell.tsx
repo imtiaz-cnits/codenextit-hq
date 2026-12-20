@@ -132,7 +132,7 @@ export function AppShell({
         <div className="flex flex-1 flex-col min-w-0">
           <TopBar variant={variant} initialAuth={initialAuth} />
           <main className="flex-1 overflow-x-hidden">
-            <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6 lg:p-8">{children}</div>
+            <div className="w-full p-5">{children}</div>
           </main>
         </div>
       </div>
