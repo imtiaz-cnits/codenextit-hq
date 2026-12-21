@@ -129,7 +129,7 @@ export function RolesMatrixPanel({ roles, onRefresh }: RolesMatrixPanelProps) {
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="bg-card/45 border-border/50 shadow-sm h-fit">
+        <Card className="bg-card/60 border-border/60 shadow-sm h-fit">
           <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">Access Roles</CardTitle>
@@ -192,7 +192,7 @@ export function RolesMatrixPanel({ roles, onRefresh }: RolesMatrixPanelProps) {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2 bg-card/45 border-border/50 shadow-sm">
+        <Card className="lg:col-span-2 bg-card/60 border-border/60 shadow-sm">
           <CardHeader className="pb-3 border-b border-border/40 flex flex-row items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">

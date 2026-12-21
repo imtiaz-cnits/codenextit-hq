@@ -19,6 +19,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination } from "@/components/ui/pagination-controls";
 import {
   cancelLeaveRequest,
   listLeaveRequests,
@@ -134,6 +136,7 @@ export function LeaveView({ initialData }: LeaveViewProps) {
   const [reportStart, setReportStart] = useState(() => `${todayIso.slice(0, 7)}-01`);
   const [reportEnd, setReportEnd] = useState(todayIso);
   const [reportStatus, setReportStatus] = useState<"ALL" | LeaveStatus>("ALL");
+  const [leavePages, setLeavePages] = useState<Record<string, number>>({});
 
   const myLeaves = useMemo(
     () =>
@@ -291,6 +294,13 @@ export function LeaveView({ initialData }: LeaveViewProps) {
     showEmployee: boolean,
     cardTitle?: string
   ) {
+    const pageKey = `${cardTitle ?? "default"}:${showEmployee ? "emp" : "self"}`;
+    const totalPages = Math.max(1, Math.ceil(rows.length / 20));
+    const currentPage = Math.min(leavePages[pageKey] ?? 1, totalPages);
+    const startIndex = (currentPage - 1) * 20;
+    const endIndex = Math.min(startIndex + 20, rows.length);
+    const pagedRows = rows.slice(startIndex, endIndex);
+
     const content =
       rows.length === 0 ? (
         <div className="py-12 text-center text-sm text-muted-foreground italic">
@@ -313,7 +323,7 @@ export function LeaveView({ initialData }: LeaveViewProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((l) => (
+                {pagedRows.map((l) => (
                   <TableRow key={l.id} className="hover:bg-muted/10 transition-colors">
                     {showEmployee && (
                       <TableCell>
@@ -453,7 +463,7 @@ export function LeaveView({ initialData }: LeaveViewProps) {
 
           {/* Mobile Cards (v1 dashed layout) */}
           <div className="md:hidden space-y-3">
-            {rows.map((l) => (
+            {pagedRows.map((l) => (
               <div
                 key={l.id}
                 className="bg-muted/10 rounded-xl p-4 border border-muted-foreground/10 space-y-3"
@@ -590,13 +600,22 @@ export function LeaveView({ initialData }: LeaveViewProps) {
               </div>
             ))}
           </div>
+          <DataPagination
+            page={currentPage}
+            totalPages={totalPages}
+            totalItems={rows.length}
+            startIndex={startIndex}
+            endIndex={endIndex}
+            onPageChange={(p) => setLeavePages((prev) => ({ ...prev, [pageKey]: p }))}
+            className="mt-3"
+          />
         </>
       );
 
     if (!cardTitle) return content;
 
     return (
-      <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+      <Card className="bg-card/75 border-primary/12 shadow-sm overflow-hidden">
         <CardHeader className="pb-3">
           <CardTitle className="text-base">{cardTitle}</CardTitle>
         </CardHeader>
@@ -606,18 +625,20 @@ export function LeaveView({ initialData }: LeaveViewProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Leave Requests</h1>
-          <p className="text-muted-foreground mt-1">
-            Approve or reject team leave applications and track approved leave days.
-          </p>
-        </div>
-        <Button onClick={() => setSheetOpen(true)} className="cursor-pointer">
-          <Plus className="h-4 w-4 mr-1.5" /> New Request
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<CalendarIcon className="h-5 w-5" />}
+        title="Leave Requests"
+        description="Approve or reject team leave applications and track approved leave days."
+        actions={
+          <Button
+            onClick={() => setSheetOpen(true)}
+            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+          >
+            <Plus className="h-4 w-4 mr-1.5" /> New Request
+          </Button>
+        }
+      />
 
       {/* v1 Stat KPI Cards (preserving true Total Approved Days sum) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -647,33 +668,33 @@ export function LeaveView({ initialData }: LeaveViewProps) {
         <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
           <TabsList
             className={cn(
-              "inline-flex w-auto md:grid md:w-full md:max-w-[750px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap",
+              "inline-flex w-auto md:grid md:w-full md:max-w-[750px] p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap",
               data.isAdmin ? "md:grid-cols-4" : "md:grid-cols-3"
             )}
           >
             {data.isAdmin && (
               <TabsTrigger
                 value="team"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Users className="h-4 w-4" /> Staff Requests ({data.leaves.length})
               </TabsTrigger>
             )}
             <TabsTrigger
               value="mine"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <User className="h-4 w-4" /> My Requests ({myLeaves.length})
             </TabsTrigger>
             <TabsTrigger
               value="calendar"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <CalendarIcon className="h-4 w-4" /> Calendar
             </TabsTrigger>
             <TabsTrigger
               value="reports"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <FileText className="h-4 w-4" /> Reports
             </TabsTrigger>
@@ -695,7 +716,7 @@ export function LeaveView({ initialData }: LeaveViewProps) {
         </TabsContent>
 
         <TabsContent value="reports" className="outline-none">
-          <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+          <Card className="bg-card/75 border-primary/12 shadow-sm overflow-hidden">
             <CardHeader className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-4 border-b bg-muted/5">
               <div>
                 <CardTitle className="text-lg font-bold">Leave Report</CardTitle>
@@ -1066,7 +1087,7 @@ function StatCard({ label, value, badge, tone }: StatCardProps) {
   }[tone];
 
   return (
-    <Card className="bg-card/45 border-border/50 shadow-sm">
+    <Card className="bg-card/75 border-primary/12 shadow-sm">
       <CardContent className="p-5">
         <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
         <div className="flex items-end gap-2.5 mt-1">

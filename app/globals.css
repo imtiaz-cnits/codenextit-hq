@@ -118,7 +118,7 @@
 
   --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
   --gradient-subtle: linear-gradient(180deg, oklch(0.99 0.005 280), oklch(0.97 0.015 285));
-  --shadow-elegant: 0 10px 30px -12px color-mix(in oklab, var(--primary) 25%, transparent);
+  --shadow-elegant: 0 8px 24px -8px color-mix(in oklab, var(--primary) 38%, transparent);
   --shadow-card: 0 1px 3px 0 oklch(0.18 0.04 270 / 0.05), 0 1px 2px -1px oklch(0.18 0.04 270 / 0.05);
 }
 
@@ -179,7 +179,7 @@
 
   --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
   --gradient-subtle: linear-gradient(180deg, oklch(0.17 0.025 270), oklch(0.2 0.03 280));
-  --shadow-elegant: 0 10px 40px -12px color-mix(in oklab, var(--primary) 40%, transparent);
+  --shadow-elegant: 0 10px 30px -10px color-mix(in oklab, var(--primary) 48%, transparent);
   --shadow-card: 0 1px 3px 0 oklch(0 0 0 / 0.3), 0 1px 2px -1px oklch(0 0 0 / 0.3);
 }
 
@@ -234,6 +234,25 @@
 
   ::selection {
     background-color: color-mix(in oklab, var(--color-primary) 30%, transparent);
+  }
+}
+
+@layer components {
+  .cnit-glow-surface {
+    background-image:
+      radial-gradient(240px 145px at 0% 0%, color-mix(in oklab, var(--primary) 7%, transparent), transparent 72%),
+      radial-gradient(190px 120px at 100% 100%, color-mix(in oklab, var(--primary-glow) 4%, transparent), transparent 70%);
+    box-shadow:
+      -3px -3px 18px -10px color-mix(in oklab, var(--primary) 18%, transparent),
+      0 2px 12px -4px rgba(15, 23, 42, 0.05);
+  }
+  .dark .cnit-glow-surface {
+    background-image:
+      radial-gradient(260px 155px at 0% 0%, color-mix(in oklab, var(--primary) 10%, transparent), transparent 72%),
+      radial-gradient(190px 120px at 100% 100%, color-mix(in oklab, var(--primary-glow) 6%, transparent), transparent 70%);
+    box-shadow:
+      -3px -3px 20px -10px color-mix(in oklab, var(--primary) 24%, transparent),
+      0 2px 12px -4px rgba(0, 0, 0, 0.32);
   }
 }
 
@@ -496,6 +515,7 @@ li[data-type="taskItem"][data-checked="true"] > .task-content {
   body[data-a4-print="true"] main,
   body[data-a4-print="true"] .a4-print-shell,
   body[data-a4-print="true"] .a4-print-shell > div,
+  body[data-a4-print="true"] .a4-studio-layout,
   body[data-a4-print="true"] .a4-stage-wrapper {
     margin: 0 !important;
     padding: 0 !important;

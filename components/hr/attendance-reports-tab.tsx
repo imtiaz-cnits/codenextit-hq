@@ -116,7 +116,7 @@ export function AttendanceReportsTab({
   const [employeeFilter, setEmployeeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "on_time" | "late" | "excused">("all");
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(20);
   const [currentPage, setCurrentPage] = useState(1);
 
   const employeeAvatarMap = useMemo(() => {
@@ -205,7 +205,7 @@ export function AttendanceReportsTab({
   }
 
   return (
-    <Card className="bg-card/45 border-border/50 shadow-md overflow-hidden">
+    <Card className="bg-card/60 border-border/60 shadow-md overflow-hidden">
       <CardHeader className="p-4 sm:px-6 sm:pb-4 border-b bg-muted/5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

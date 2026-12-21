@@ -162,7 +162,7 @@ export function WorkspaceBrandingTab({ initialSettings }: WorkspaceBrandingTabPr
   return (
     <form onSubmit={handleSave} className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Palette className="h-4 w-4 text-primary" /> Brand Identity & PDFs
@@ -365,7 +365,7 @@ export function WorkspaceBrandingTab({ initialSettings }: WorkspaceBrandingTabPr
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Building2 className="h-4 w-4 text-primary" /> Operations & Document Copy

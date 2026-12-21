@@ -242,13 +242,13 @@ export function VaultQuickViewDialog({
               <div className="overflow-x-auto pb-2 px-4 pt-3 shrink-0 bg-transparent border-none scrollbar-hide flex justify-center">
                 <TabsList
                   className={cn(
-                    "inline-flex w-auto md:grid md:w-full md:max-w-[360px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap",
+                    "inline-flex w-auto md:grid md:w-full md:max-w-[360px] p-1 h-auto bg-card/75 border border-primary/12 rounded-2xl cnit-glow-surface gap-1 whitespace-nowrap",
                     canEdit ? "md:grid-cols-2" : "md:grid-cols-1"
                   )}
                 >
                   <TabsTrigger
                     value="details"
-                    className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all text-xs"
+                    className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
                   >
                     <ShieldCheck className="h-4 w-4 shrink-0" />
                     Credentials Detail
@@ -256,7 +256,7 @@ export function VaultQuickViewDialog({
                   {canEdit && (
                     <TabsTrigger
                       value="manage"
-                      className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all text-xs"
+                      className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
                     >
                       <SlidersHorizontal className="h-4 w-4 shrink-0" />
                       Access & Settings

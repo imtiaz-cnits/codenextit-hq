@@ -22,6 +22,9 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   deleteProject,
   listProjects,
@@ -186,42 +189,41 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
     }
   };
 
+  const pager = usePagination(filtered, 20);
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Client deliveries across MERN, Laravel, WordPress, UI/UX, and SEO/GEO.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="hidden md:flex rounded-lg border border-border/60 p-0.5 bg-muted/40">
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "cards" ? "secondary" : "ghost"}
-              className="h-8 px-2.5 cursor-pointer"
-              onClick={() => setViewMode("cards")}
-            >
-              <LayoutGrid className="h-4 w-4 mr-1.5" />
-              Cards
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "table" ? "secondary" : "ghost"}
-              className="h-8 px-2.5 cursor-pointer"
-              onClick={() => setViewMode("table")}
-            >
-              <TableIcon className="h-4 w-4 mr-1.5" />
-              Table
-            </Button>
-          </div>
+      <PageHeroBanner
+        icon={<FolderKanban className="h-5 w-5" />}
+        title="Projects"
+        description="Client deliveries across MERN, Laravel, WordPress, UI/UX, and SEO/GEO."
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="hidden md:flex rounded-xl border border-border/60 p-0.5 bg-background/70">
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "cards" ? "secondary" : "ghost"}
+                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                onClick={() => setViewMode("cards")}
+              >
+                <LayoutGrid className="h-4 w-4 mr-1.5" />
+                Cards
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "table" ? "secondary" : "ghost"}
+                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                onClick={() => setViewMode("table")}
+              >
+                <TableIcon className="h-4 w-4 mr-1.5" />
+                Table
+              </Button>
+            </div>
           <Button
             type="button"
-            className="shadow-elegant gradient-primary cursor-pointer"
+            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
             onClick={() => {
               setEditing(null);
               setSheetOpen(true);
@@ -230,12 +232,13 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
             <Plus className="h-4 w-4 mr-1.5" />
             New Project
           </Button>
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-center justify-between gap-3">
             <div className="space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -249,7 +252,7 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-center justify-between gap-3">
             <div className="space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -265,7 +268,7 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-center justify-between gap-3">
             <div className="space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -281,7 +284,7 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-center justify-between gap-3">
             <div className="space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -300,34 +303,34 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
       </div>
 
       {/* Filter Tabs & Glassmorphic Search Bar */}
-      <div className="bg-card/45 backdrop-blur-sm border border-border/40 p-3.5 rounded-2xl flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="bg-card/70 backdrop-blur-sm border border-primary/12 cnit-glow-surface p-3.5 rounded-2xl flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <Tabs value={statusTab} onValueChange={setStatusTab}>
           <div className="overflow-x-auto pb-1 -mx-2 px-2 md:mx-0 md:px-0 md:pb-0 scrollbar-hide bg-transparent border-none">
-            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[640px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap md:grid-cols-4">
+            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[640px] p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap md:grid-cols-4">
               <TabsTrigger
                 value="ALL"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Layers className="h-4 w-4" />
                 All ({data.projects.length})
               </TabsTrigger>
               <TabsTrigger
                 value={ProjectStatus.ACTIVE}
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <PlayCircle className="h-4 w-4" />
                 Active ({counts.active})
               </TabsTrigger>
               <TabsTrigger
                 value={ProjectStatus.ON_HOLD}
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <PauseCircle className="h-4 w-4" />
                 On Hold
               </TabsTrigger>
               <TabsTrigger
                 value={ProjectStatus.COMPLETED}
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 Completed ({counts.completed})
@@ -342,14 +345,15 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search project, client, stack..."
-            className="pl-9 h-9 bg-background/60"
+            className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
           />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
         </div>
       </div>
 
       {/* Main Content */}
       {filtered.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="py-14 text-center text-sm text-muted-foreground">
             No projects match the current filter.
           </CardContent>
@@ -357,11 +361,11 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
       ) : viewMode === "cards" ? (
         /* Signature v1 3-Column Interactive Project Card Grid */
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((p) => (
+          {pager.pageItems.map((p) => (
             <Card
               key={p.id}
               onClick={() => setSelectedProjectId(p.id)}
-              className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50 cursor-pointer flex flex-col"
+              className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12 cursor-pointer flex flex-col"
             >
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
@@ -465,7 +469,7 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
         /* Optional Desktop Table View */
         <>
           <div className="hidden md:block">
-            <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+            <Card className="bg-card/75 border-primary/12 shadow-sm overflow-hidden">
               <CardHeader className="py-3.5 px-5 border-b border-border/40 flex flex-row items-center justify-between">
                 <CardTitle className="text-sm font-semibold">
                   All Projects ({filtered.length})
@@ -501,7 +505,7 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((p) => (
+                  {pager.pageItems.map((p) => (
                     <TableRow
                       key={p.id}
                       onClick={() => setSelectedProjectId(p.id)}
@@ -606,11 +610,11 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
           </div>
 
           <div className="md:hidden grid grid-cols-1 gap-3">
-            {filtered.map((p) => (
+            {pager.pageItems.map((p) => (
               <Card
                 key={p.id}
                 onClick={() => setSelectedProjectId(p.id)}
-                className="group overflow-hidden transition-all duration-300 bg-card/65 border border-border/50 cursor-pointer"
+                className="group overflow-hidden transition-all duration-300 bg-card/75 border border-primary/12 cursor-pointer"
               >
                 <CardContent className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -636,7 +640,16 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                 </CardContent>
               </Card>
             ))}
-          </div>
+          </div>      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+        className="mt-3"
+      />
+
         </>
       )}
 

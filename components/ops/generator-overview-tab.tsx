@@ -119,7 +119,7 @@ export function GeneratorOverviewTab({
     <div className="space-y-6">
       {/* v1 5-Column KPI Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-4 flex flex-col justify-between h-full">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -140,7 +140,7 @@ export function GeneratorOverviewTab({
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-4 flex flex-col justify-between h-full">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -161,7 +161,7 @@ export function GeneratorOverviewTab({
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-4 flex flex-col justify-between h-full">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -182,7 +182,7 @@ export function GeneratorOverviewTab({
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-4 flex flex-col justify-between h-full">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -205,7 +205,7 @@ export function GeneratorOverviewTab({
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-4 flex flex-col justify-between h-full">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -266,7 +266,7 @@ export function GeneratorOverviewTab({
 
       {/* v1 2-Column Gradient Recharts BarCharts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardHeader className="py-5 border-b border-border/40">
             <div className="flex flex-row justify-between items-center gap-2 flex-wrap w-full">
               <CardTitle className="text-base font-semibold">
@@ -375,7 +375,7 @@ export function GeneratorOverviewTab({
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardHeader className="py-5 border-b border-border/40">
             <div className="flex flex-row justify-between items-center gap-2 flex-wrap w-full">
               <CardTitle className="text-base font-semibold">

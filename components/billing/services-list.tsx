@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import { cn } from "@/lib/utils";
 
 function licenseBadgeClass(status: string): string {
@@ -53,14 +54,15 @@ export function ServicesList({
   onManageInstallments,
   onGenerateInvoice,
 }: ServicesListProps) {
+  const pager = usePagination(services, 20);
   return (
-    <>
+    <div className="space-y-3">
       {/* Mobile Stacked Cards */}
       <div className="md:hidden space-y-3">
-        {services.map((svc) => (
+        {pager.pageItems.map((svc) => (
           <Card
             key={svc.id}
-            className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50"
+            className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12"
           >
             <CardContent className="p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -147,7 +149,7 @@ export function ServicesList({
       </div>
 
       {/* Desktop Table */}
-      <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+      <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
         <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
           <CardTitle className="text-base">Billing Services ({services.length})</CardTitle>
         </CardHeader>
@@ -181,7 +183,7 @@ export function ServicesList({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {services.map((svc) => (
+            {pager.pageItems.map((svc) => (
               <TableRow key={svc.id} className="hover:bg-muted/20 transition-colors">
                 <TableCell className="font-medium text-xs max-w-[160px] truncate">
                   {svc.clientName}
@@ -273,6 +275,14 @@ export function ServicesList({
           </TableBody>
         </Table>
       </Card>
-    </>
+      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+      />
+    </div>
   );
 }

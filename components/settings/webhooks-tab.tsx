@@ -107,7 +107,7 @@ export function WebhooksTab({ initialSettings }: WebhooksTabProps) {
 
   return (
     <>
-      <Card className="bg-card/45 border-border/50 shadow-sm max-w-3xl">
+      <Card className="bg-card/60 border-border/60 shadow-sm max-w-3xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Webhook className="h-4 w-4 text-primary" /> Inbound Ticket Webhook

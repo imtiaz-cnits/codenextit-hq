@@ -27,6 +27,8 @@ import { listLeads, updateLeadStage, type SerializedLead } from "@/app/actions/l
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -129,28 +131,31 @@ export function LeadsView({ initialLeads }: LeadsViewProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Leads Pipeline</h1>
-          <p className="text-muted-foreground mt-1">
-            Drag leads across stages. Changes persist instantly.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="text-left sm:text-right text-sm">
-            <div className="text-xs text-muted-foreground">Pipeline value</div>
-            <div className="font-semibold font-mono">{pipelineStats.totalLabel}</div>
-          </div>
-          <Badge variant="secondary" className="gap-1">
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<TrendingUp className="h-5 w-5" />}
+        title="Leads Pipeline"
+        badge={
+          <Badge variant="outline" className="gap-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[11px] font-medium px-2.5 py-0.5">
             <TrendingUp className="h-3 w-3" /> {pipelineStats.wonCount} won
           </Badge>
-          <Button onClick={() => setSheetOpen(true)} className="cursor-pointer">
-            <Plus className="h-4 w-4 mr-1.5" /> New lead
-          </Button>
-        </div>
-      </div>
+        }
+        description="Drag leads across stages. Changes persist instantly."
+        actions={
+          <>
+            <div className="rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-1.5 text-xs">
+              <span className="text-muted-foreground mr-1.5">Pipeline value</span>
+              <span className="font-semibold font-mono tabular-nums text-primary">{pipelineStats.totalLabel}</span>
+            </div>
+            <Button
+              onClick={() => setSheetOpen(true)}
+              className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+            >
+              <Plus className="h-4 w-4 mr-1.5" /> New lead
+            </Button>
+          </>
+        }
+      />
 
       {/* Search & Mobile Stage Selector */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -160,8 +165,9 @@ export function LeadsView({ initialLeads }: LeadsViewProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search leads by title, company, or source..."
-            className="pl-9"
+            className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
           />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
         </div>
         <div className="md:hidden">
           <Select
@@ -289,7 +295,7 @@ function StageColumn({
   return (
     <div
       ref={setNodeRef}
-      className={`rounded-xl border border-border/50 bg-card/45 p-3 transition-colors ${
+      className={`rounded-2xl border border-primary/12 bg-card/70 cnit-glow-surface p-3 transition-colors ${
         isOver ? "bg-accent/40 ring-2 ring-primary/40" : ""
       }`}
     >

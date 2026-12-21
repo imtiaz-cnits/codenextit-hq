@@ -19,6 +19,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   completeAndAdvanceReminder,
   deleteReminder,
@@ -196,29 +199,37 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
     await refreshReminders();
   }
 
+  const pager = usePagination(filtered, 20);
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Reminders &amp; Renewals</h1>
-          <p className="text-muted-foreground mt-1">
-            Track utility bills, office renewals, client domains, and live RFC-5545 iCal alerts.
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setSheetOpen(true);
-          }}
-          className="shadow-elegant gradient-primary cursor-pointer"
-        >
-          <Plus className="h-4 w-4 mr-1.5" /> Add Reminder
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<Bell className="h-5 w-5" />}
+        title="Reminders & Renewals"
+        badge={
+          <Badge
+            variant="outline"
+            className="rounded-full bg-primary/10 text-primary border-primary/20 text-[11px] font-medium px-2.5 py-0.5"
+          >
+            {kpis.total} Active
+          </Badge>
+        }
+        description="Track utility bills, office renewals, client domains, and live RFC-5545 iCal alerts."
+        actions={
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setSheetOpen(true);
+            }}
+            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+          >
+            <Plus className="h-4 w-4 mr-1.5" /> Add Reminder
+          </Button>
+        }
+      />
 
       {/* v1 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs uppercase font-semibold tracking-wider text-muted-foreground">
@@ -231,7 +242,7 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs uppercase font-semibold tracking-wider text-muted-foreground">
@@ -244,7 +255,7 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs uppercase font-semibold tracking-wider text-muted-foreground">
@@ -257,7 +268,7 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs uppercase font-semibold tracking-wider text-muted-foreground">
@@ -332,30 +343,30 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
 
       {/* Tabs + Search */}
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-card/45 backdrop-blur-sm border border-border/40 p-3.5 rounded-2xl">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-card/70 backdrop-blur-sm border border-primary/12 cnit-glow-surface p-3.5 rounded-2xl">
           <div className="overflow-x-auto pb-1 lg:pb-0 -mx-1 px-1 scrollbar-hide bg-transparent border-none">
-            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[700px] md:grid-cols-4 p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap">
+            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[700px] md:grid-cols-4 p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap">
               <TabsTrigger
                 value="all"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Bell className="h-4 w-4" /> All ({kpis.total})
               </TabsTrigger>
               <TabsTrigger
                 value="overdue"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <AlertTriangle className="h-4 w-4" /> Overdue ({kpis.overdue})
               </TabsTrigger>
               <TabsTrigger
                 value="due_soon"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Clock className="h-4 w-4" /> Due Soon ({kpis.dueSoon})
               </TabsTrigger>
               <TabsTrigger
                 value="upcoming"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <CheckCircle2 className="h-4 w-4" /> Upcoming
               </TabsTrigger>
@@ -368,21 +379,22 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, category, provider..."
-              className="pl-9"
+              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
             />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
           </div>
         </div>
 
         <TabsContent value={tab} className="outline-none space-y-3">
           {filtered.length === 0 ? (
-            <Card className="bg-card/45 border-border/50 shadow-sm">
+            <Card className="bg-card/75 border-primary/12 shadow-sm">
               <CardContent className="py-14 text-center text-sm text-muted-foreground">
                 No reminders match your current filter.
               </CardContent>
             </Card>
           ) : (
             <>
-              <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+              <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
                 <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
                   <CardTitle className="text-base">Scheduled Reminders ({filtered.length})</CardTitle>
                 </CardHeader>
@@ -407,7 +419,7 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filtered.map((r) => {
+                    {pager.pageItems.map((r) => {
                       const badge = dueBadge(r.daysUntilDue);
                       return (
                         <TableRow key={r.id} className="hover:bg-muted/20 transition-colors">
@@ -483,10 +495,10 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
               </Card>
 
               <div className="md:hidden space-y-3">
-                {filtered.map((r) => {
+                {pager.pageItems.map((r) => {
                   const badge = dueBadge(r.daysUntilDue);
                   return (
-                    <Card key={r.id} className="bg-card/65 border border-border/50">
+                    <Card key={r.id} className="bg-card/75 border border-primary/12">
                       <CardContent className="p-4 space-y-2.5">
                         <div className="flex justify-between items-start gap-2">
                           <div className="min-w-0">
@@ -544,6 +556,15 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
               </div>
             </>
           )}
+          <DataPagination
+            page={pager.page}
+            totalPages={pager.totalPages}
+            totalItems={pager.totalItems}
+            startIndex={pager.startIndex}
+            endIndex={pager.endIndex}
+            onPageChange={pager.setPage}
+            className="mt-3"
+          />
         </TabsContent>
       </Tabs>
 

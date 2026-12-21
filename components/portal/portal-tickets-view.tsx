@@ -23,6 +23,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -203,27 +205,27 @@ export function PortalTicketsView({ initialData }: PortalTicketsViewProps) {
     }
   };
 
+  const pager = usePagination(data.tickets, 20);
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Support Tickets</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Submit support requests and track live updates from the CodeNext IT engineering team.
-          </p>
-        </div>
-        <Button
-          type="button"
-          className="shadow-elegant gradient-primary cursor-pointer"
-          onClick={() => setCreateOpen(true)}
-        >
-          <Plus className="h-4 w-4 mr-1.5" />
-          Open Support Ticket
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<LifeBuoy className="h-5 w-5" />}
+        title="Support Tickets"
+        description="Submit support requests and track live updates from the CodeNext IT engineering team."
+        actions={
+          <Button
+            type="button"
+            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 h-10 px-4 rounded-xl font-semibold cursor-pointer"
+            onClick={() => setCreateOpen(true)}
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            Open Support Ticket
+          </Button>
+        }
+      />
 
       {data.tickets.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="py-16 text-center space-y-2">
             <LifeBuoy className="h-8 w-8 mx-auto text-muted-foreground/60" />
             <p className="text-sm font-medium">No support tickets yet</p>
@@ -235,7 +237,7 @@ export function PortalTicketsView({ initialData }: PortalTicketsViewProps) {
       ) : (
         <>
           <div className="hidden md:block">
-            <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+            <Card className="bg-card/60 border-border/60 shadow-sm overflow-hidden">
               <CardHeader className="py-3.5 px-5 border-b border-border/40">
                 <CardTitle className="text-sm font-semibold">
                   Your Tickets ({data.tickets.length})
@@ -271,7 +273,7 @@ export function PortalTicketsView({ initialData }: PortalTicketsViewProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.tickets.map((t) => (
+                  {pager.pageItems.map((t) => (
                     <TableRow
                       key={t.id}
                       onClick={() => setActiveId(t.id)}
@@ -325,7 +327,7 @@ export function PortalTicketsView({ initialData }: PortalTicketsViewProps) {
           </div>
 
           <div className="md:hidden space-y-3">
-            {data.tickets.map((t) => (
+            {pager.pageItems.map((t) => (
               <Card
                 key={t.id}
                 className="bg-card/65 border border-border/50 shadow-sm overflow-hidden"
@@ -365,6 +367,16 @@ export function PortalTicketsView({ initialData }: PortalTicketsViewProps) {
           </div>
         </>
       )}
+
+      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+        className="mt-3"
+      />
 
       {/* Create Portal Ticket Sheet */}
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>

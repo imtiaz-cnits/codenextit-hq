@@ -13,6 +13,7 @@ import {
   Phone,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Trash2,
   User,
 } from "lucide-react";
@@ -23,12 +24,15 @@ import {
   type InvoiceStudioDraft,
   type StudioLineRow,
 } from "@/lib/invoice-templates";
+import { CodeNextIconMark, CodeNextInvoiceLogo } from "./codenext-logo";
+import { DynamicQrCode } from "./dynamic-qr-code";
 import { EditableArea, EditableLine } from "./editable-field";
 
 interface LetterheadInvoicePaperProps {
   draft: InvoiceStudioDraft;
   currency: string;
   logoUrl?: string | null;
+  verifyUrl?: string;
   onChange: (patch: Partial<InvoiceStudioDraft>) => void;
 }
 
@@ -66,11 +70,11 @@ function tintHex(hex: string, whiteRatio: number): string {
   return `rgb(${nr}, ${ng}, ${nb})`;
 }
 
-/** Lightness-aware text color so even very bright pastel user picks remain crisp. */
+/** Lightness-aware text color so bright/white picks remain crisp. */
 function isBrightColor(hex: string): boolean {
   const [r, g, b] = parseHexRgb(hex);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.68;
+  return luminance > 0.72;
 }
 
 function isDateLikeSerial(val: string | undefined): boolean {
@@ -135,62 +139,38 @@ function AmountCell({
   );
 }
 
-/** Deterministic crisp SVG QR-style verification mark (no external requests) */
-function VerificationQrSvg({ accent }: { accent: string }) {
-  const cells = [
-    1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1,
-    1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1,
-    1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1,
-    1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
-    1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1,
-    0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0,
-    1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1,
-    0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 0,
-    1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1,
-    1, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1,
-    1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0,
-    1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1,
-    1, 1, 1, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1,
-  ];
-  return (
-    <svg viewBox="0 0 13 13" className="h-[46px] w-[46px] shrink-0" aria-hidden="true">
-      <rect width="13" height="13" fill="#ffffff" />
-      {cells.map((filled, idx) =>
-        filled ? (
-          <rect
-            key={idx}
-            x={idx % 13}
-            y={Math.floor(idx / 13)}
-            width="0.96"
-            height="0.96"
-            fill={idx === 60 || idx === 78 || idx === 110 ? accent : "#334155"}
-          />
-        ) : null
-      )}
-    </svg>
-  );
-}
-
 export function LetterheadInvoicePaper({
   draft,
   currency,
-  logoUrl = null,
+  verifyUrl = "https://www.codenextit.com",
   onChange,
 }: LetterheadInvoicePaperProps) {
   const accent = draft.accentColor || "#06B6D4";
   const bright = isBrightColor(accent);
+  const uiAccent = bright ? "#0F172A" : accent;
   const onBannerText = bright ? "#0F172A" : "#FFFFFF";
-  const onBannerSub = bright ? "rgba(15, 23, 42, 0.78)" : "rgba(255, 255, 255, 0.88)";
-  const headerGradient = `linear-gradient(120deg, ${tintHex(accent, 0.08)} 0%, ${tintHex(accent, 0.22)} 56%, ${tintHex(accent, 0.36)} 100%)`;
-  const tableHeaderGradient = `linear-gradient(90deg, ${tintHex(accent, 0.05)} 0%, ${tintHex(accent, 0.22)} 100%)`;
-  const footerGradient = `linear-gradient(90deg, ${tintHex(accent, 0.08)} 0%, ${tintHex(accent, 0.24)} 100%)`;
-  const softCardGradient = `linear-gradient(155deg, ${tintHex(accent, 0.9)} 0%, #FFFFFF 100%)`;
-  const softBorder = tintHex(accent, 0.55);
+
+  const headerGradient = bright
+    ? "#FFFFFF"
+    : `linear-gradient(120deg, ${tintHex(accent, 0.06)} 0%, ${tintHex(accent, 0.2)} 56%, ${tintHex(accent, 0.34)} 100%)`;
+  const tableHeaderGradient = bright
+    ? "linear-gradient(90deg, #F1F5F9 0%, #E2E8F0 100%)"
+    : `linear-gradient(90deg, ${tintHex(accent, 0.05)} 0%, ${tintHex(accent, 0.2)} 100%)`;
+  const footerGradient = bright
+    ? "linear-gradient(90deg, #F8FAFC 0%, #F1F5F9 100%)"
+    : `linear-gradient(90deg, ${tintHex(accent, 0.06)} 0%, ${tintHex(accent, 0.22)} 100%)`;
+  const softCardBg = bright
+    ? "rgba(248, 250, 252, 0.72)"
+    : `linear-gradient(155deg, ${hexToRgba(accent, 0.08)} 0%, rgba(255,255,255,0.68) 100%)`;
+  const softBorder = bright ? "#CBD5E1" : tintHex(accent, 0.58);
+  const lightBorder = bright ? "#E2E8F0" : tintHex(accent, 0.74);
 
   const rowsTotal = draft.rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
   const grandTotal = Math.max(0, rowsTotal + (Number(draft.discountTaxValue) || 0));
   const balance = Math.max(0, grandTotal - (Number(draft.paidAmountValue) || 0));
-  const isPaid = balance <= 0 && grandTotal > 0;
+  const isAmountPaid = balance <= 0 && grandTotal > 0;
+  const statusUpper = (draft.statusValue || (isAmountPaid ? "PAID" : "UNPAID")).toUpperCase();
+  const showPaidSeal = statusUpper === "PAID" || isAmountPaid;
 
   const updateRow = (id: string, patch: Partial<StudioLineRow>) => {
     onChange({
@@ -229,7 +209,6 @@ export function LetterheadInvoicePaper({
     });
   };
 
-  const statusUpper = (draft.statusValue || (isPaid ? "PAID" : "UNPAID")).toUpperCase();
   const statusPillBg =
     statusUpper === "PAID"
       ? "rgba(16, 185, 129, 0.14)"
@@ -237,7 +216,7 @@ export function LetterheadInvoicePaper({
         ? "rgba(244, 63, 94, 0.14)"
         : statusUpper === "PARTIAL"
           ? "rgba(245, 158, 11, 0.16)"
-          : hexToRgba(accent, 0.14);
+          : hexToRgba(uiAccent, 0.12);
   const statusPillFg =
     statusUpper === "PAID"
       ? "#047857"
@@ -245,7 +224,7 @@ export function LetterheadInvoicePaper({
         ? "#BE123C"
         : statusUpper === "PARTIAL"
           ? "#B45309"
-          : accent;
+          : uiAccent;
 
   return (
     <div
@@ -261,137 +240,108 @@ export function LetterheadInvoicePaper({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
-          backgroundImage: `linear-gradient(135deg, ${tintHex(accent, 0.94)} 0%, #FFFFFF 42%, ${tintHex(accent, 0.95)} 100%)`,
+          backgroundImage: bright
+            ? "linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)"
+            : `linear-gradient(135deg, ${tintHex(accent, 0.94)} 0%, #FFFFFF 45%, ${tintHex(accent, 0.95)} 100%)`,
         }}
       />
 
-      {/* TOP SECTION: Light Luminous Chosen-Color Header Banner */}
+      {/* TOP SECTION: Smart-Contrast Header Banner */}
       <div className="relative z-10">
         <div
-          className="relative px-[14mm] pt-[9mm] pb-[11mm] overflow-hidden"
+          className="relative px-[14mm] pt-[8mm] pb-[7.5mm] overflow-hidden"
           style={{
             background: headerGradient,
             color: onBannerText,
           }}
         >
-          {/* Soft White Translucent Geometric Accents */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 800 180"
-            className="pointer-events-none absolute inset-0 w-full h-full"
-            preserveAspectRatio="none"
-          >
-            <polygon points="490,0 800,0 800,180 390,180" fill="#FFFFFF" fillOpacity="0.14" />
-            <polygon points="615,0 800,0 800,115 560,115" fill="#FFFFFF" fillOpacity="0.12" />
-            <polygon points="0,130 220,180 0,180" fill="#FFFFFF" fillOpacity="0.1" />
-          </svg>
+          {/* Subtle Geometric Accents */}
+          {!bright && (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 800 180"
+              className="pointer-events-none absolute inset-0 w-full h-full"
+              preserveAspectRatio="none"
+            >
+              <polygon points="490,0 800,0 800,180 390,180" fill="#FFFFFF" fillOpacity="0.14" />
+              <polygon points="615,0 800,0 800,115 560,115" fill="#FFFFFF" fillOpacity="0.12" />
+              <polygon points="0,130 220,180 0,180" fill="#FFFFFF" fillOpacity="0.1" />
+            </svg>
+          )}
 
-          <div className="relative z-10 flex items-start justify-between gap-6">
-            {/* Official CodeNext IT Logo Lockup */}
-            <div className="flex items-center gap-3.5">
-              {logoUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={logoUrl}
-                  alt={draft.companyDisplayName}
-                  className="h-[52px] w-[52px] shrink-0 rounded-xl bg-white object-contain p-1 shadow-md"
-                />
-              ) : (
-                <div
-                  className="relative flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full border-[3px] border-white bg-white shadow-md"
-                >
-                  <span
-                    className="font-black text-[20px] tracking-tighter leading-none select-none"
-                    style={{ color: accent }}
-                  >
-                    CN
-                  </span>
-                </div>
-              )}
-              <div
-                className="h-[44px] w-[2px] rounded-full"
-                style={{ backgroundColor: bright ? accent : "rgba(255,255,255,0.65)" }}
+          <div className="relative z-10 flex items-center justify-between gap-6">
+            {/* Official CodeNext IT SVG Logo (Smart Color Adaptation) */}
+            <div className="flex flex-col items-start gap-1">
+              <CodeNextInvoiceLogo headerHex={accent} className="h-[46px] w-auto shrink-0" />
+              <EditableLine
+                value={draft.tagline}
+                onChange={(v) => onChange({ tagline: v })}
+                ariaLabel="Company tagline"
+                className={
+                  bright
+                    ? "w-[220px] text-[10px] font-medium tracking-wide text-slate-500 py-0"
+                    : "w-[220px] text-[10px] font-medium tracking-wide text-white/90 py-0 focus:bg-white/20 hover:border-white/40"
+                }
               />
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <EditableLine
-                    value={draft.companyLead}
-                    onChange={(v) => onChange({ companyLead: v })}
-                    ariaLabel="Company name lead"
-                    className="w-[78px] text-[24px] font-black tracking-tight py-0 leading-none focus:bg-white/20 hover:border-white/40"
-                    placeholder="CODE"
-                  />
-                  <EditableLine
-                    value={draft.companyMid}
-                    onChange={(v) => onChange({ companyMid: v })}
-                    ariaLabel="Company name middle"
-                    className="w-[72px] text-[24px] font-extrabold tracking-tight py-0 leading-none focus:bg-white/20 hover:border-white/40"
-                    placeholder="NEXT"
-                  />
-                  <span
-                    className="inline-flex items-center justify-center rounded-[4px] border px-1.5 py-0.5 text-[11px] font-black leading-none"
-                    style={{
-                      borderColor: bright ? accent : "rgba(255,255,255,0.75)",
-                      backgroundColor: bright ? hexToRgba(accent, 0.15) : "rgba(255,255,255,0.2)",
-                      color: onBannerText,
-                    }}
-                  >
-                    {draft.companySuffix}
-                  </span>
-                </div>
-                <EditableLine
-                  value={draft.tagline}
-                  onChange={(v) => onChange({ tagline: v })}
-                  ariaLabel="Company tagline"
-                  className="w-[240px] text-[11px] font-medium py-0 focus:bg-white/20 hover:border-white/40"
-                />
-                <span className="sr-only">{onBannerSub}</span>
-              </div>
             </div>
 
             {/* Right Heading */}
-            <div className="text-right pt-0.5">
+            <div className="text-right">
               <EditableLine
                 value={draft.docHeading}
                 onChange={(v) => onChange({ docHeading: v })}
                 align="right"
                 ariaLabel="Document heading"
-                className="w-[200px] text-[34px] font-black tracking-[0.06em] py-0 leading-none focus:bg-white/20 hover:border-white/40"
+                className={
+                  bright
+                    ? "w-[200px] text-[34px] font-black tracking-[0.06em] text-slate-900 py-0 leading-none"
+                    : "w-[200px] text-[34px] font-black tracking-[0.06em] text-white py-0 leading-none focus:bg-white/20 hover:border-white/40"
+                }
               />
             </div>
           </div>
 
-          {/* Crisp Accent Bottom Stripe */}
+          {/* Bottom Stripe */}
           <div
             aria-hidden="true"
-            className="absolute bottom-0 left-0 right-0 h-[4px]"
+            className="absolute bottom-0 left-0 right-0 h-[3.5px]"
             style={{
-              background: `linear-gradient(90deg, ${tintHex(accent, 0.5)} 0%, ${accent} 50%, ${tintHex(accent, 0.5)} 100%)`,
+              background: bright
+                ? "linear-gradient(90deg, #0C1E30 0%, #CBD5E1 48%, #FF001F 100%)"
+                : `linear-gradient(90deg, ${tintHex(accent, 0.45)} 0%, ${accent} 50%, ${tintHex(accent, 0.45)} 100%)`,
             }}
           />
         </div>
 
-        {/* Website Bar (Left) + Soft Light Floating Metadata Card (Right) */}
-        <div className="relative px-[14mm] flex items-start justify-between gap-4 -mt-[7mm] mb-[3.5mm]">
-          <div className="pt-[10mm] flex items-center gap-2 text-[12px] font-medium text-slate-700">
-            <Globe className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} />
-            <EditableLine
-              value={draft.website}
-              onChange={(v) => onChange({ website: v })}
-              ariaLabel="Company website"
-              className="w-[220px] text-[12px] font-semibold text-slate-800 py-0"
-            />
+        {/* Balanced Single-Band Row: Website (Left) + Compact 2x2 Metadata Card (Right) — zero dead space */}
+        <div
+          className="relative px-[14mm] py-[2.8mm] mb-[2.5mm] flex items-center justify-between gap-4 border-b"
+          style={{ borderColor: lightBorder }}
+        >
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-slate-800">
+              <Globe className="h-3.5 w-3.5 shrink-0" style={{ color: uiAccent }} />
+              <EditableLine
+                value={draft.website}
+                onChange={(v) => onChange({ website: v })}
+                ariaLabel="Company website"
+                className="w-[220px] text-[12px] font-semibold text-slate-800 py-0"
+              />
+            </div>
+            <span className="pl-[22px] text-[9.5px] font-medium uppercase tracking-[0.08em] text-slate-400">
+              Official Billing Statement
+            </span>
           </div>
 
-          {/* Floating Light Tinted Metadata Card */}
+          {/* Compact 2x2 Metadata Grid matching left height cleanly */}
           <div
-            className="w-[240px] rounded-xl px-3.5 py-2.5 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.18)] border space-y-1 text-[11px]"
+            className="shrink-0 rounded-xl px-3.5 py-2 border shadow-xs grid grid-cols-2 gap-x-5 gap-y-1 text-[10.5px]"
             style={{
-              background: softCardGradient,
+              background: softCardBg,
               borderColor: softBorder,
             }}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-[148px]">
               <span className="text-slate-500 font-medium shrink-0">{draft.invoiceNoLabel}</span>
               <EditableLine
                 value={draft.invoiceNoValue}
@@ -402,39 +352,11 @@ export function LetterheadInvoicePaper({
                 className="font-mono font-bold text-slate-900 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
               />
             </div>
-            {draft.showDateLine && (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 font-medium shrink-0">{draft.dateLabel}</span>
-                  <EditableLine
-                    value={draft.dateValue}
-                    onChange={(v) => onChange({ dateValue: v })}
-                    placeholder="DD.MM.YYYY"
-                    align="right"
-                    ariaLabel="Issue date"
-                    className="font-mono font-semibold text-slate-800 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 font-medium shrink-0">{draft.dueDateLabel}</span>
-                  <EditableLine
-                    value={draft.dueDateValue}
-                    onChange={(v) => onChange({ dueDateValue: v })}
-                    placeholder="DD.MM.YYYY"
-                    align="right"
-                    ariaLabel="Due date"
-                    className="font-mono font-semibold text-slate-800 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
-                  />
-                </div>
-              </>
-            )}
-            <div
-              className="flex items-center justify-between gap-2 pt-1 border-t"
-              style={{ borderColor: tintHex(accent, 0.78) }}
-            >
+
+            <div className="flex items-center justify-between gap-1.5 min-w-[132px]">
               <span className="text-slate-500 font-medium shrink-0">{draft.statusLabel}</span>
               <span
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider"
                 style={{
                   backgroundColor: statusPillBg,
                   color: statusPillFg,
@@ -447,28 +369,99 @@ export function LetterheadInvoicePaper({
                   onChange={(v) => onChange({ statusValue: v })}
                   align="center"
                   ariaLabel="Invoice status"
-                  className="w-[54px] text-[10px] font-bold uppercase py-0"
+                  className="w-[46px] text-[9.5px] font-bold uppercase py-0"
                 />
               </span>
             </div>
+
+            {draft.showDateLine && (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-slate-500 font-medium shrink-0">{draft.dateLabel}</span>
+                  <EditableLine
+                    value={draft.dateValue}
+                    onChange={(v) => onChange({ dateValue: v })}
+                    placeholder="DD.MM.YYYY"
+                    align="right"
+                    ariaLabel="Issue date"
+                    className="font-mono font-semibold text-slate-800 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-slate-500 font-medium shrink-0">{draft.dueDateLabel}</span>
+                  <EditableLine
+                    value={draft.dueDateValue}
+                    onChange={(v) => onChange({ dueDateValue: v })}
+                    placeholder="DD.MM.YYYY"
+                    align="right"
+                    ariaLabel="Due date"
+                    className="font-mono font-semibold text-slate-800 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
+                  />
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
 
-      {/* MAIN BODY */}
+      {/* MAIN BODY (With full-area CN logo watermark clearly visible through translucent table!) */}
       <div className="relative z-10 flex flex-col flex-1 px-[14mm] pb-[4mm] space-y-3">
+        {/* Centered Large Watermark Behind Translucent Cards & Table */}
+        {draft.showWatermark && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-[24mm] bottom-[18mm] flex items-center justify-center overflow-hidden z-0"
+          >
+            {draft.watermarkMode === "image" && draft.watermarkImageUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={draft.watermarkImageUrl}
+                alt=""
+                className="select-none object-contain max-w-[85%] max-h-[85%]"
+                style={{
+                  opacity: draft.watermarkOpacity,
+                  width: `${Math.round(310 * (draft.watermarkSize / 100))}px`,
+                }}
+              />
+            ) : draft.watermarkMode === "text" && draft.watermarkText.trim() ? (
+              <div
+                className="text-center font-black uppercase tracking-[0.06em] select-none leading-[0.95] -rotate-[12deg] max-w-[90%]"
+                style={{
+                  fontSize: `${Math.round(52 * (draft.watermarkSize / 100))}px`,
+                  opacity: draft.watermarkOpacity,
+                  color: uiAccent,
+                }}
+              >
+                {draft.watermarkText}
+              </div>
+            ) : (
+              <CodeNextIconMark
+                accentColor={accent}
+                className="select-none"
+                style={{
+                  opacity: draft.watermarkOpacity,
+                  width: `${Math.round(320 * (draft.watermarkSize / 100))}px`,
+                  height: `${Math.round(320 * (draft.watermarkSize / 100))}px`,
+                }}
+              />
+            )}
+          </div>
+        )}
+
         {/* Subject / Project Highlight Banner */}
         <div
-          className="rounded-xl border px-3.5 py-2 shadow-sm"
+          className="relative z-10 rounded-xl border px-3.5 py-2 shadow-sm"
           style={{
-            background: `linear-gradient(90deg, ${tintHex(accent, 0.9)} 0%, #FFFFFF 100%)`,
-            borderColor: tintHex(accent, 0.72),
+            background: bright
+              ? "rgba(248, 250, 252, 0.55)"
+              : `linear-gradient(90deg, ${hexToRgba(accent, 0.08)} 0%, rgba(255,255,255,0.45) 100%)`,
+            borderColor: lightBorder,
             borderLeftWidth: "4px",
-            borderLeftColor: accent,
+            borderLeftColor: uiAccent,
           }}
         >
           <div className="flex items-center gap-2">
-            <FileText className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} />
+            <FileText className="h-3.5 w-3.5 shrink-0" style={{ color: uiAccent }} />
             <EditableLine
               value={draft.subjectBannerTitle}
               onChange={(v) => onChange({ subjectBannerTitle: v })}
@@ -486,20 +479,20 @@ export function LetterheadInvoicePaper({
         </div>
 
         {/* Two Side-by-Side Info Cards: BILL TO | ISSUED BY */}
-        <div className="grid grid-cols-2 gap-3.5">
+        <div className="relative z-10 grid grid-cols-2 gap-3.5">
           {/* BILL TO / CUSTOMER */}
           <div
-            className="rounded-xl border bg-white/95 shadow-sm overflow-hidden"
-            style={{ borderColor: tintHex(accent, 0.72) }}
+            className="rounded-xl border bg-white/55 shadow-sm overflow-hidden"
+            style={{ borderColor: lightBorder }}
           >
             <div
               className="flex items-center gap-1.5 border-b px-3 py-1.5"
               style={{
-                background: tintHex(accent, 0.9),
-                borderColor: tintHex(accent, 0.72),
+                background: bright ? "rgba(241, 245, 249, 0.72)" : hexToRgba(accent, 0.08),
+                borderColor: lightBorder,
               }}
             >
-              <User className="h-3 w-3 shrink-0" style={{ color: accent }} />
+              <User className="h-3 w-3 shrink-0" style={{ color: uiAccent }} />
               <EditableLine
                 value={draft.toLabel}
                 onChange={(v) => onChange({ toLabel: v })}
@@ -516,7 +509,7 @@ export function LetterheadInvoicePaper({
                 className="text-[13px] font-bold text-slate-900 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
               />
               <div className="flex items-start gap-1.5 text-slate-600">
-                <Building2 className="h-3 w-3 mt-0.5 shrink-0" style={{ color: accent }} />
+                <Building2 className="h-3 w-3 mt-0.5 shrink-0" style={{ color: uiAccent }} />
                 <EditableArea
                   value={draft.clientAddress}
                   onChange={(v) => onChange({ clientAddress: v })}
@@ -527,7 +520,7 @@ export function LetterheadInvoicePaper({
                 />
               </div>
               <div className="flex items-center gap-1.5 text-slate-600">
-                <Phone className="h-3 w-3 shrink-0" style={{ color: accent }} />
+                <Phone className="h-3 w-3 shrink-0" style={{ color: uiAccent }} />
                 <EditableLine
                   value={draft.clientMetaLine}
                   onChange={(v) => onChange({ clientMetaLine: v })}
@@ -537,7 +530,7 @@ export function LetterheadInvoicePaper({
                 />
               </div>
               <div className="flex items-center gap-1.5 text-slate-600">
-                <Info className="h-3 w-3 shrink-0" style={{ color: accent }} />
+                <Info className="h-3 w-3 shrink-0" style={{ color: uiAccent }} />
                 <EditableLine
                   value={draft.clientRefLine}
                   onChange={(v) => onChange({ clientRefLine: v })}
@@ -551,17 +544,17 @@ export function LetterheadInvoicePaper({
 
           {/* ISSUED BY / SERVICE PROVIDER */}
           <div
-            className="rounded-xl border bg-white/95 shadow-sm overflow-hidden"
-            style={{ borderColor: tintHex(accent, 0.72) }}
+            className="rounded-xl border bg-white/55 shadow-sm overflow-hidden"
+            style={{ borderColor: lightBorder }}
           >
             <div
               className="flex items-center gap-1.5 border-b px-3 py-1.5"
               style={{
-                background: tintHex(accent, 0.9),
-                borderColor: tintHex(accent, 0.72),
+                background: bright ? "rgba(241, 245, 249, 0.72)" : hexToRgba(accent, 0.08),
+                borderColor: lightBorder,
               }}
             >
-              <Briefcase className="h-3 w-3 shrink-0" style={{ color: accent }} />
+              <Briefcase className="h-3 w-3 shrink-0" style={{ color: uiAccent }} />
               <EditableLine
                 value={draft.issuedByHeading}
                 onChange={(v) => onChange({ issuedByHeading: v })}
@@ -577,7 +570,7 @@ export function LetterheadInvoicePaper({
                 className="text-[13px] font-bold text-slate-900 py-0"
               />
               <div className="flex items-start gap-1.5 text-slate-600">
-                <MapPin className="h-3 w-3 mt-0.5 shrink-0" style={{ color: accent }} />
+                <MapPin className="h-3 w-3 mt-0.5 shrink-0" style={{ color: uiAccent }} />
                 <EditableArea
                   value={draft.address}
                   onChange={(v) => onChange({ address: v })}
@@ -587,7 +580,7 @@ export function LetterheadInvoicePaper({
                 />
               </div>
               <div className="flex items-center gap-1.5 text-slate-600">
-                <Mail className="h-3 w-3 shrink-0" style={{ color: accent }} />
+                <Mail className="h-3 w-3 shrink-0" style={{ color: uiAccent }} />
                 <EditableLine
                   value={draft.email}
                   onChange={(v) => onChange({ email: v })}
@@ -596,7 +589,7 @@ export function LetterheadInvoicePaper({
                 />
               </div>
               <div className="flex items-center gap-1.5 text-slate-600">
-                <Phone className="h-3 w-3 shrink-0" style={{ color: accent }} />
+                <Phone className="h-3 w-3 shrink-0" style={{ color: uiAccent }} />
                 <EditableLine
                   value={draft.phone}
                   onChange={(v) => onChange({ phone: v })}
@@ -608,44 +601,13 @@ export function LetterheadInvoicePaper({
           </div>
         </div>
 
-        {/* Modern Rounded Table + Watermark Overlay */}
-        <div className="relative">
-          {draft.showWatermark && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
-            >
-              {draft.watermarkMode === "image" && draft.watermarkImageUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={draft.watermarkImageUrl}
-                  alt=""
-                  className="select-none object-contain max-w-full max-h-full"
-                  style={{
-                    opacity: draft.watermarkOpacity,
-                    width: `${draft.watermarkSize * 0.6}%`,
-                  }}
-                />
-              ) : draft.watermarkText.trim() ? (
-                <div
-                  className="text-center font-black uppercase tracking-[0.06em] select-none leading-[0.95] -rotate-[12deg] max-w-[90%]"
-                  style={{
-                    fontSize: `${Math.round(48 * (draft.watermarkSize / 100))}px`,
-                    opacity: draft.watermarkOpacity,
-                    color: accent,
-                  }}
-                >
-                  {draft.watermarkText}
-                </div>
-              ) : null}
-            </div>
-          )}
-
+        {/* Modern Rounded Translucent Table (watermark shines cleanly through!) */}
+        <div className="relative z-10">
           <div
-            className="relative z-10 rounded-xl border bg-white/95 shadow-sm overflow-hidden"
-            style={{ borderColor: tintHex(accent, 0.65) }}
+            className="rounded-xl border bg-transparent shadow-sm overflow-hidden"
+            style={{ borderColor: softBorder }}
           >
-            <table className="w-full border-collapse text-[11.5px]">
+            <table className="w-full border-collapse text-[11.5px] bg-transparent">
               <thead>
                 <tr
                   style={{
@@ -653,7 +615,7 @@ export function LetterheadInvoicePaper({
                     color: onBannerText,
                   }}
                 >
-                  <th className="w-[7%] py-2.5 px-2.5 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-white/25">
+                  <th className="w-[7%] py-2.5 px-2.5 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
                     <EditableLine
                       value={draft.slColumnLabel}
                       onChange={(v) => onChange({ slColumnLabel: v })}
@@ -662,7 +624,7 @@ export function LetterheadInvoicePaper({
                       className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
                     />
                   </th>
-                  <th className="w-[43%] py-2.5 px-3 text-left text-[10.5px] font-bold uppercase tracking-wider border-r border-white/25">
+                  <th className="w-[43%] py-2.5 px-3 text-left text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
                     <EditableLine
                       value={draft.descColumnLabel}
                       onChange={(v) => onChange({ descColumnLabel: v })}
@@ -670,7 +632,7 @@ export function LetterheadInvoicePaper({
                       className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
                     />
                   </th>
-                  <th className="w-[18%] py-2.5 px-2 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-white/25">
+                  <th className="w-[18%] py-2.5 px-2 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
                     <EditableLine
                       value={draft.serviceTypeColumnLabel}
                       onChange={(v) => onChange({ serviceTypeColumnLabel: v })}
@@ -679,7 +641,7 @@ export function LetterheadInvoicePaper({
                       className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
                     />
                   </th>
-                  <th className="w-[16%] py-2.5 px-2.5 text-right text-[10.5px] font-bold uppercase tracking-wider border-r border-white/25">
+                  <th className="w-[16%] py-2.5 px-2.5 text-right text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
                     <EditableLine
                       value={draft.priceColumnLabel}
                       onChange={(v) => onChange({ priceColumnLabel: v })}
@@ -699,7 +661,7 @@ export function LetterheadInvoicePaper({
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="bg-transparent">
                 {draft.rows.map((row, idx) => {
                   const displaySl = isDateLikeSerial(row.slOrDate)
                     ? String(idx + 1).padStart(2, "0")
@@ -709,13 +671,18 @@ export function LetterheadInvoicePaper({
                       key={row.id}
                       className="group/row border-b last:border-b-0"
                       style={{
-                        borderColor: tintHex(accent, 0.8),
-                        backgroundColor: idx % 2 === 1 ? tintHex(accent, 0.95) : "transparent",
+                        borderColor: lightBorder,
+                        backgroundColor:
+                          idx % 2 === 1
+                            ? bright
+                              ? "rgba(241, 245, 249, 0.35)"
+                              : hexToRgba(accent, 0.035)
+                            : "transparent",
                       }}
                     >
                       <td
                         className="py-2.5 px-2 text-center align-middle border-r font-semibold text-slate-700"
-                        style={{ borderColor: tintHex(accent, 0.8) }}
+                        style={{ borderColor: lightBorder }}
                       >
                         <EditableLine
                           value={displaySl}
@@ -727,7 +694,7 @@ export function LetterheadInvoicePaper({
                       </td>
                       <td
                         className="relative py-2.5 px-3 align-middle border-r"
-                        style={{ borderColor: tintHex(accent, 0.8) }}
+                        style={{ borderColor: lightBorder }}
                       >
                         <EditableLine
                           value={row.title}
@@ -741,7 +708,7 @@ export function LetterheadInvoicePaper({
                           onChange={(v) => updateRow(row.id, { description: v })}
                           placeholder="Add details / scope description..."
                           ariaLabel="Item description"
-                          className="text-[10.5px] text-slate-500 mt-0.5 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
+                          className="text-[10.5px] text-slate-600 mt-0.5 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
                           rows={1}
                         />
                         {row.note ? (
@@ -767,14 +734,16 @@ export function LetterheadInvoicePaper({
                       </td>
                       <td
                         className="py-2.5 px-2 text-center align-middle border-r"
-                        style={{ borderColor: tintHex(accent, 0.8) }}
+                        style={{ borderColor: lightBorder }}
                       >
                         <div
                           className="inline-flex items-center justify-center rounded-md px-2 py-0.5 border max-w-full"
                           style={{
-                            backgroundColor: hexToRgba(accent, 0.1),
-                            borderColor: hexToRgba(accent, 0.35),
-                            color: accent,
+                            backgroundColor: bright
+                              ? "rgba(241, 245, 249, 0.85)"
+                              : hexToRgba(accent, 0.1),
+                            borderColor: bright ? "#CBD5E1" : hexToRgba(accent, 0.35),
+                            color: uiAccent,
                           }}
                         >
                           <EditableLine
@@ -788,7 +757,7 @@ export function LetterheadInvoicePaper({
                       </td>
                       <td
                         className="py-2.5 px-2.5 text-right align-middle border-r font-semibold text-slate-800 tabular-nums"
-                        style={{ borderColor: tintHex(accent, 0.8) }}
+                        style={{ borderColor: lightBorder }}
                       >
                         <AmountCell
                           value={row.amount}
@@ -819,12 +788,12 @@ export function LetterheadInvoicePaper({
         </div>
 
         {/* Bottom Split: Left (In Words + Payment Mode + QR Verify) | Right (Soft Light Totals Card) */}
-        <div className="grid grid-cols-12 gap-4 items-start pt-1">
+        <div className="relative z-10 grid grid-cols-12 gap-4 items-start pt-1">
           {/* Left Side */}
           <div className="col-span-7 space-y-2.5">
             <div
-              className="rounded-lg border bg-white px-3 py-2 flex items-start gap-1.5 shadow-sm"
-              style={{ borderColor: tintHex(accent, 0.72) }}
+              className="rounded-lg border bg-white/75 px-3 py-2 flex items-start gap-1.5 shadow-sm"
+              style={{ borderColor: lightBorder }}
             >
               <span className="text-[11px] font-bold text-slate-800 shrink-0 pt-0.5">
                 {draft.inWordsLabel}
@@ -858,26 +827,40 @@ export function LetterheadInvoicePaper({
               />
             </div>
 
-            <div
-              className="inline-flex items-center gap-2.5 rounded-xl border bg-white p-2 shadow-sm"
-              style={{ borderColor: tintHex(accent, 0.72) }}
-            >
-              <VerificationQrSvg accent={accent} />
-              <div className="space-y-0.5 pr-1">
-                <div className="flex items-center gap-1">
-                  <EditableLine
-                    value={draft.verifyLabel}
-                    onChange={(v) => onChange({ verifyLabel: v })}
-                    ariaLabel="Verify receipt label"
-                    className="w-[144px] text-[9.5px] font-extrabold uppercase tracking-wider text-slate-800 py-0 leading-tight"
+            {draft.showQrCode !== false && (
+              <div
+                className="inline-flex items-center gap-2.5 rounded-xl border bg-white/85 p-2 shadow-sm"
+                style={{ borderColor: lightBorder }}
+              >
+                <a
+                  href={verifyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Scan or click to verify invoice"
+                  className="shrink-0 rounded-md overflow-hidden border border-slate-200/80 bg-white block"
+                >
+                  <DynamicQrCode
+                    value={verifyUrl}
+                    accentColor={uiAccent}
+                    className="h-[52px] w-[52px] block"
                   />
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} />
+                </a>
+                <div className="space-y-0.5 pr-1">
+                  <div className="flex items-center gap-1">
+                    <EditableLine
+                      value={draft.verifyLabel}
+                      onChange={(v) => onChange({ verifyLabel: v })}
+                      ariaLabel="Verify receipt label"
+                      className="w-[144px] text-[9.5px] font-extrabold uppercase tracking-wider text-slate-800 py-0 leading-tight"
+                    />
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" style={{ color: uiAccent }} />
+                  </div>
+                  <p className="text-[9px] text-slate-500 font-mono">
+                    {draft.invoiceNoValue || "INV-DRAFT"}
+                  </p>
                 </div>
-                <p className="text-[9px] text-slate-500 font-mono">
-                  {draft.invoiceNoValue || "INV-DRAFT"}
-                </p>
               </div>
-            </div>
+            )}
 
             <EditableLine
               value={draft.thankYouText}
@@ -890,9 +873,9 @@ export function LetterheadInvoicePaper({
           {/* Right Side: Soft Light Gradient Totals Card */}
           <div className="col-span-5">
             <div
-              className="rounded-xl p-3.5 border shadow-[0_12px_28px_-14px_rgba(15,23,42,0.16)] space-y-1.5 text-[11.5px]"
+              className="rounded-xl p-3.5 border shadow-[0_12px_28px_-14px_rgba(15,23,42,0.14)] space-y-1.5 text-[11.5px]"
               style={{
-                background: softCardGradient,
+                background: softCardBg,
                 borderColor: softBorder,
               }}
             >
@@ -916,7 +899,7 @@ export function LetterheadInvoicePaper({
               </div>
               <div
                 className="flex items-center justify-between gap-2 pt-1.5 border-t font-bold text-[12.5px] text-slate-900"
-                style={{ borderColor: tintHex(accent, 0.72) }}
+                style={{ borderColor: lightBorder }}
               >
                 <span>Total Amount:</span>
                 <span className="font-mono tabular-nums">
@@ -955,8 +938,15 @@ export function LetterheadInvoicePaper({
                     className="w-[132px] text-[11px] font-bold py-0 focus:bg-white/20 hover:border-white/40"
                   />
                   <span className="font-mono tabular-nums text-right whitespace-nowrap">
-                    {formatReceiptCurrency(isPaid ? 0 : balance, currency)}
-                    {isPaid ? " (PAID)" : ""}
+                    {formatReceiptCurrency(
+                      draft.highlightBarLabel === "Paid Amount"
+                        ? draft.paidAmountValue
+                        : isAmountPaid
+                          ? 0
+                          : balance,
+                      currency
+                    )}
+                    {isAmountPaid ? " (PAID)" : ""}
                   </span>
                 </div>
               )}
@@ -964,62 +954,70 @@ export function LetterheadInvoicePaper({
           </div>
         </div>
 
-        {/* Spacer pushes Signatures & Footer cleanly to bottom of A4 */}
+        {/* Spacer pushes PAID Seal & Software-Generated Note cleanly near bottom */}
         <div className="flex-1 min-h-[6mm]" />
 
-        {/* Signature Row with Official CodeNext IT Stamp */}
-        <div className="flex items-end justify-between px-4 pb-2.5">
-          <div className="w-[170px] text-center">
-            <div className="border-t pt-1.5" style={{ borderColor: tintHex(accent, 0.45) }}>
+        {/* PAID + Payment Date Seal (only when invoice is PAID) */}
+        {showPaidSeal && (
+          <div className="relative z-10 flex justify-center pb-3">
+            <div
+              className="-rotate-[7deg] rounded-2xl border-[2.5px] border-emerald-600/85 px-6 py-2.5 text-center shadow-sm select-none"
+              style={{
+                backgroundColor: "rgba(16, 185, 129, 0.06)",
+                boxShadow:
+                  "0 0 0 3px rgba(255,255,255,0.85), 0 0 0 4.5px rgba(5,150,105,0.45)",
+              }}
+            >
+              <div className="flex items-center justify-center gap-1.5 text-emerald-700">
+                <ShieldCheck className="h-5 w-5 stroke-[2.5]" />
+                <span className="text-[22px] font-black tracking-[0.22em] leading-none">
+                  PAID
+                </span>
+              </div>
+              <div className="my-1 border-t border-dashed border-emerald-600/50" />
+              <div className="text-[8.5px] font-bold uppercase tracking-[0.16em] text-emerald-700/80">
+                Payment Date
+              </div>
               <EditableLine
-                value={draft.customerSignLabel}
-                onChange={(v) => onChange({ customerSignLabel: v })}
+                value={draft.paidDateValue || draft.dateValue}
+                onChange={(v) => onChange({ paidDateValue: v })}
+                placeholder="DD.MM.YYYY"
                 align="center"
-                ariaLabel="Customer signature label"
-                className="text-[11px] font-bold text-slate-800 py-0"
+                ariaLabel="Paid date"
+                className="w-[104px] text-[11px] font-mono font-bold text-emerald-800 py-0 leading-tight"
               />
             </div>
           </div>
+        )}
 
-          <div className="w-[170px] text-center relative">
-            <div className="mb-1 flex justify-end pr-2">
-              <div
-                className="inline-block rounded-md border-[1.5px] px-2.5 py-0.5 -rotate-[8deg] text-[10px] font-black tracking-wide"
-                style={{
-                  borderColor: accent,
-                  color: accent,
-                  backgroundColor: tintHex(accent, 0.94),
-                }}
-              >
-                <EditableLine
-                  value={draft.stampText}
-                  onChange={(v) => onChange({ stampText: v })}
-                  align="center"
-                  ariaLabel="Company stamp text"
-                  className="w-[82px] text-[10px] font-black py-0"
-                />
-              </div>
-            </div>
-            <div className="border-t pt-1.5" style={{ borderColor: tintHex(accent, 0.45) }}>
-              <EditableLine
-                value={draft.authorizedSignLabel}
-                onChange={(v) => onChange({ authorizedSignLabel: v })}
-                align="center"
-                ariaLabel="Authorized signature label"
-                className="text-[11px] font-bold text-slate-800 py-0"
-              />
-            </div>
+        {/* Software-Generated Footer Note (replaces Customer/Authorized Signatures) */}
+        <div
+          className="relative z-10 border-t pt-2.5 pb-1 text-center"
+          style={{ borderColor: lightBorder }}
+        >
+          <div className="inline-flex items-center justify-center gap-1 text-[10.5px] italic text-slate-500">
+            <span className="select-none">-</span>
+            <EditableLine
+              value={
+                draft.footerNote ||
+                "This invoice generated from software, doesn't need any sign or authorization."
+              }
+              onChange={(v) => onChange({ footerNote: v })}
+              align="center"
+              ariaLabel="Invoice footer disclaimer"
+              className="w-[460px] text-[10.5px] italic text-slate-500 py-0"
+            />
           </div>
         </div>
       </div>
 
-      {/* Single-Line Soft Gradient Footer Bar (No Fixed Dark/Black) */}
+      {/* Single-Line Soft Gradient Contact Footer Bar */}
       <div
         className="relative z-10 px-[10mm] py-2.5 text-[8.7px] flex items-center justify-center gap-2 whitespace-nowrap overflow-hidden"
         style={{
           background: footerGradient,
           color: onBannerText,
-          borderTop: `2px solid ${tintHex(accent, 0.48)}`,
+          borderTop: bright ? "1.5px solid #CBD5E1" : `2px solid ${tintHex(accent, 0.45)}`,
         }}
       >
         <span className="inline-flex items-center gap-1">

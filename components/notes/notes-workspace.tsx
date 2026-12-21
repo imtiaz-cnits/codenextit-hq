@@ -38,6 +38,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   Select,
   SelectContent,
@@ -330,7 +332,7 @@ export function NotesWorkspace({ initialData }: NotesWorkspaceProps) {
     (clientFilter !== "all" && clientFilter !== "internal" ? clientFilter : null);
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-4 animate-fade-in">
       {activeNote ? (
         <NoteEditorPanel
           note={activeNote}
@@ -344,45 +346,40 @@ export function NotesWorkspace({ initialData }: NotesWorkspaceProps) {
         />
       ) : (
         <>
-          {/* v1 Google Drive Notes Header */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-indigo-500 bg-clip-text text-transparent">
-                Notes
-              </h1>
-              <p className="text-muted-foreground mt-1 text-sm">
-                Create secure document folders client-wise and collaborate on rich-text
-                specification files.
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setEditingFolder(null);
-                  setDefaultParentId(activeFolderId);
-                  setFolderDialogOpen(true);
-                }}
-                className="rounded-xl gap-2 cursor-pointer shrink-0 border-border/60 hover:bg-muted/50"
-              >
-                <FolderPlus className="h-4 w-4" /> New Folder
-              </Button>
-              <Button
-                type="button"
-                onClick={() => setCreateDocOpen(true)}
-                className="gradient-primary shadow-elegant rounded-xl gap-2 cursor-pointer shrink-0"
-              >
-                <Plus className="h-4 w-4" /> New Document
-              </Button>
-            </div>
-          </div>
+          <PageHeroBanner
+            icon={<FileText className="h-5 w-5" />}
+            title="Notes"
+            description="Create secure document folders client-wise and collaborate on rich-text specification files."
+            actions={
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setEditingFolder(null);
+                    setDefaultParentId(activeFolderId);
+                    setFolderDialogOpen(true);
+                  }}
+                  className="h-10 px-3.5 rounded-xl border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary font-medium gap-2 cursor-pointer shrink-0"
+                >
+                  <FolderPlus className="h-4 w-4" /> New Folder
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => setCreateDocOpen(true)}
+                  className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold gap-2 cursor-pointer shrink-0"
+                >
+                  <Plus className="h-4 w-4" /> New Document
+                </Button>
+              </>
+            }
+          />
 
-          {/* v1 Rounded Search & Filters Bar */}
-          <div className="flex flex-col gap-3 md:flex-row md:items-center bg-muted/40 dark:bg-muted/10 p-2 rounded-2xl">
+          {/* Rounded Search & Filters Bar */}
+          <div className="flex flex-col gap-3 md:flex-row md:items-center bg-card/70 border border-primary/12 cnit-glow-surface p-2 rounded-2xl">
             <div className="flex items-center gap-2 flex-1 w-full">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search notes globally by title..."
                   value={searchQuery}
@@ -390,8 +387,16 @@ export function NotesWorkspace({ initialData }: NotesWorkspaceProps) {
                     setSearchQuery(e.target.value);
                     setVisibleNotesCount(21);
                   }}
-                  className="pl-9 bg-background border border-border/80 shadow-none rounded-xl h-10 focus-visible:ring-1 focus-visible:ring-primary/20 w-full"
+                  className="h-10 rounded-xl pl-9 pr-9 bg-background/80 border-border/60 shadow-sm w-full"
                 />
+                {searchQuery && (
+                  <SearchClearButton
+                    onClick={() => {
+                      setSearchQuery("");
+                      setVisibleNotesCount(21);
+                    }}
+                  />
+                )}
               </div>
               <Button
                 type="button"

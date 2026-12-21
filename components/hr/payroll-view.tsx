@@ -13,6 +13,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import {
   deleteSalarySheet,
   generateMonthlyPayroll,
@@ -164,85 +166,86 @@ export function PayrollView({ initialData }: PayrollViewProps) {
   const monthLabel = MONTHS.find((m) => m.value === month)?.label ?? String(month);
   const pendingCount = data.sheets.filter((s) => s.status !== "PAID").length;
 
+  const pager = usePagination(data.sheets, 20);
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Staff Payroll</h1>
-          <p className="text-muted-foreground mt-1">
-            {data.isAdmin
-              ? `Generate monthly salary sheets, add allowances/deductions, and process payouts (${monthLabel} ${year}).`
-              : `View your monthly salary slips and payment status (${monthLabel} ${year}).`}
-          </p>
-        </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<DollarSign className="h-5 w-5" />}
+        title="Staff Payroll"
+        description={
+          data.isAdmin
+            ? `Generate monthly salary sheets, add allowances/deductions, and process payouts (${monthLabel} ${year}).`
+            : `View your monthly salary slips and payment status (${monthLabel} ${year}).`
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={String(month)}
+              onValueChange={(v) => {
+                const nextM = Number(v);
+                setMonth(nextM);
+                void loadPeriod(nextM, year);
+              }}
+            >
+              <SelectTrigger className="w-36 h-10 rounded-xl bg-background/80 cursor-pointer">
+                <SelectValue placeholder="Month" />
+              </SelectTrigger>
+              <SelectContent>
+                {MONTHS.map((m) => (
+                  <SelectItem key={m.value} value={String(m.value)}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={String(month)}
-            onValueChange={(v) => {
-              const nextM = Number(v);
-              setMonth(nextM);
-              void loadPeriod(nextM, year);
-            }}
-          >
-            <SelectTrigger className="w-36 cursor-pointer">
-              <SelectValue placeholder="Month" />
-            </SelectTrigger>
-            <SelectContent>
-              {MONTHS.map((m) => (
-                <SelectItem key={m.value} value={String(m.value)}>
-                  {m.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <Select
+              value={String(year)}
+              onValueChange={(v) => {
+                const nextY = Number(v);
+                setYear(nextY);
+                void loadPeriod(month, nextY);
+              }}
+            >
+              <SelectTrigger className="w-24 h-10 rounded-xl bg-background/80 cursor-pointer">
+                <SelectValue placeholder="Year" />
+              </SelectTrigger>
+              <SelectContent>
+                {YEARS.map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-          <Select
-            value={String(year)}
-            onValueChange={(v) => {
-              const nextY = Number(v);
-              setYear(nextY);
-              void loadPeriod(month, nextY);
-            }}
-          >
-            <SelectTrigger className="w-24 cursor-pointer">
-              <SelectValue placeholder="Year" />
-            </SelectTrigger>
-            <SelectContent>
-              {YEARS.map((y) => (
-                <SelectItem key={y} value={String(y)}>
-                  {y}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {data.isAdmin && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={loadingPeriod}
-                onClick={() => setGenerateConfirmOpen(true)}
-                className="cursor-pointer"
-              >
-                <Sparkles className="h-4 w-4 mr-1.5" /> Generate Run
-              </Button>
-              <Button
-                type="button"
-                onClick={() => setManualOpen(true)}
-                className="cursor-pointer"
-              >
-                <Plus className="h-4 w-4 mr-1.5" /> Add Payslip
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
+            {data.isAdmin && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={loadingPeriod}
+                  onClick={() => setGenerateConfirmOpen(true)}
+                  className="h-10 px-3.5 rounded-xl border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary font-medium cursor-pointer"
+                >
+                  <Sparkles className="h-4 w-4 mr-1.5" /> Generate Run
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => setManualOpen(true)}
+                  className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+                >
+                  <Plus className="h-4 w-4 mr-1.5" /> Add Payslip
+                </Button>
+              </>
+            )}
+          </div>
+        }
+      />
 
       {/* v1 2-Column Hero KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5">
             <CardDescription className="text-xs uppercase tracking-wider">
               Paid this month
@@ -262,7 +265,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5">
             <CardDescription className="text-xs uppercase tracking-wider">
               Pending (draft / approved)
@@ -287,13 +290,13 @@ export function PayrollView({ initialData }: PayrollViewProps) {
 
       {/* Salary Sheets List */}
       {loadingPeriod ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="py-16 flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading {monthLabel} {year} payroll...
           </CardContent>
         </Card>
       ) : data.sheets.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="py-16 text-center space-y-2 text-muted-foreground">
             <p className="font-semibold text-foreground">
               No salary sheets for {monthLabel} {year}
@@ -308,7 +311,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
       ) : (
         <>
           {/* Desktop Table (v1 Salary Sheets Card) */}
-          <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+          <Card className="hidden md:block bg-card/60 border-border/60 shadow-sm overflow-hidden">
             <CardHeader>
               <CardTitle className="text-base">Salary Sheets · {data.monthKey}</CardTitle>
             </CardHeader>
@@ -326,7 +329,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.sheets.map((s) => (
+                  {pager.pageItems.map((s) => (
                     <TableRow key={s.id} className="hover:bg-muted/10">
                       {data.isAdmin && (
                         <TableCell className="pl-6">
@@ -444,7 +447,7 @@ export function PayrollView({ initialData }: PayrollViewProps) {
 
           {/* Mobile Stacked Cards */}
           <div className="md:hidden space-y-3">
-            {data.sheets.map((s) => (
+            {pager.pageItems.map((s) => (
               <Card key={s.id} className="bg-card/65 border border-border/50">
                 <CardContent className="p-4 space-y-3">
                   <div className="flex justify-between items-start gap-2">
@@ -519,6 +522,16 @@ export function PayrollView({ initialData }: PayrollViewProps) {
           </div>
         </>
       )}
+
+      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+        className="mt-3"
+      />
 
       {data.isAdmin && (
         <>

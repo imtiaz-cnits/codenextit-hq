@@ -4,12 +4,15 @@ import * as React from "react";
 import {
   ChevronLeft,
   Folder,
+  FolderLock,
   History,
   Plus,
   Search,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   decryptVaultCredential,
   deleteVaultCredential,
@@ -343,12 +346,12 @@ export function VaultView({ initialData }: VaultViewProps) {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* v1 Page Header */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Vault</h1>
-        <p className="text-muted-foreground mt-1">Secure storage for credentials.</p>
-      </div>
+    <div className="space-y-4 animate-fade-in">
+      <PageHeroBanner
+        icon={<FolderLock className="h-5 w-5" />}
+        title="Vault"
+        description="Secure storage for credentials."
+      />
 
       {/* v1 Filter & Action Bar */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -359,8 +362,9 @@ export function VaultView({ initialData }: VaultViewProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search across all folders..."
-              className="pl-9"
+              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
             />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
           </div>
 
           {(activeFolder !== null || trimmedQuery.length > 0) && (

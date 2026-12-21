@@ -578,17 +578,52 @@ export async function getAttendanceDashboard(
 }
 
 export async function clockIn(input?: {
+  employeeId?: string;
   deviceId?: string;
   overrideHoliday?: boolean;
 }): Promise<ActionResult<{ id: string; isLate: boolean; clockIn: string }>> {
   try {
     const ctx = await requireModule("attendance");
-    const emp = await resolveCurrentEmployee(ctx.userId, ctx.session.user.email ?? null);
+    const selfEmp = await resolveCurrentEmployee(ctx.userId, ctx.session.user.email ?? null);
+    let emp = selfEmp;
+    let isTargetSelf = true;
+
+    if (input?.employeeId && input.employeeId !== selfEmp?.id) {
+      if (!ctx.access.isAdmin) {
+        return fail("Only admins can clock in for other employees.");
+      }
+      if (!z.string().uuid().safeParse(input.employeeId).success) {
+        return fail("Invalid employee ID.");
+      }
+      emp = await prisma.employee.findUnique({
+        where: { id: input.employeeId },
+        select: {
+          id: true,
+          fullName: true,
+          status: true,
+          attendanceEnabled: true,
+          department: true,
+          designation: true,
+          officeStart: true,
+          officeEnd: true,
+        },
+      });
+      isTargetSelf = false;
+    }
+
     if (!emp) {
-      return fail("No active employee profile is linked to your account.");
+      return fail(
+        isTargetSelf
+          ? "No active employee profile is linked to your account."
+          : "Selected employee profile was not found."
+      );
     }
     if (emp.status === "DISABLED" || emp.status === "TERMINATED" || !emp.attendanceEnabled) {
-      return fail("Attendance tracking is disabled for your employee profile.");
+      return fail(
+        isTargetSelf
+          ? "Attendance tracking is disabled for your employee profile."
+          : "Attendance tracking is disabled for this employee."
+      );
     }
 
     const now = new Date();
@@ -624,13 +659,21 @@ export async function clockIn(input?: {
     ]);
 
     if (existingLog?.clockIn) {
-      return fail("You have already clocked in today.");
+      return fail(
+        isTargetSelf
+          ? "You have already clocked in today."
+          : "This employee has already clocked in today."
+      );
     }
 
     // FIX: Only block clock-in on approved FULL-DAY leave; explicitly ALLOW HALF-DAY leaves
     const hasFullDayLeave = todayLeaves.some((l) => !l.isHalfDay);
     if (hasFullDayLeave) {
-      return fail("You have an approved full-day leave today. Clock-in is blocked.");
+      return fail(
+        isTargetSelf
+          ? "You have an approved full-day leave today. Clock-in is blocked."
+          : "This employee has an approved full-day leave today. Clock-in is blocked."
+      );
     }
 
     const isWeekend = dhakaNow.weekday === (wsSetting?.weekendDay ?? 5);
@@ -678,27 +721,54 @@ export async function clockIn(input?: {
   }
 }
 
-export async function clockOut(): Promise<
-  ActionResult<{ id: string; clockOut: string; durationMinutes: number }>
-> {
+export async function clockOut(input?: {
+  employeeId?: string;
+}): Promise<ActionResult<{ id: string; clockOut: string; durationMinutes: number }>> {
   try {
     const ctx = await requireModule("attendance");
-    const emp = await resolveCurrentEmployee(ctx.userId, ctx.session.user.email ?? null);
-    if (!emp) return fail("No employee profile linked to your account.");
+    const selfEmp = await resolveCurrentEmployee(ctx.userId, ctx.session.user.email ?? null);
+    let empId = selfEmp?.id ?? null;
+    let isTargetSelf = true;
+
+    if (input?.employeeId && input.employeeId !== selfEmp?.id) {
+      if (!ctx.access.isAdmin) {
+        return fail("Only admins can clock out for other employees.");
+      }
+      if (!z.string().uuid().safeParse(input.employeeId).success) {
+        return fail("Invalid employee ID.");
+      }
+      const target = await prisma.employee.findUnique({
+        where: { id: input.employeeId },
+        select: { id: true },
+      });
+      if (!target) return fail("Selected employee profile was not found.");
+      empId = target.id;
+      isTargetSelf = false;
+    }
+
+    if (!empId) return fail("No employee profile linked to your account.");
 
     const now = new Date();
     const todayDate = parseIsoDateOnly(getDhakaTodayIso(now));
 
     const log = await prisma.attendanceLog.findFirst({
-      where: { employeeId: emp.id, date: todayDate },
+      where: { employeeId: empId, date: todayDate },
       select: { id: true, clockIn: true, clockOut: true },
     });
 
     if (!log?.clockIn) {
-      return fail("You must clock in before clocking out.");
+      return fail(
+        isTargetSelf
+          ? "You must clock in before clocking out."
+          : "This employee must clock in before clocking out."
+      );
     }
     if (log.clockOut) {
-      return fail("You have already clocked out today.");
+      return fail(
+        isTargetSelf
+          ? "You have already clocked out today."
+          : "This employee has already clocked out today."
+      );
     }
 
     const elapsedMs = now.getTime() - log.clockIn.getTime();

@@ -377,17 +377,17 @@ export function InvoiceDetailSheet({
                   className="space-y-2.5"
                 >
                   <div className="overflow-x-auto pb-1 scrollbar-hide bg-transparent border-none">
-                    <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[340px] md:grid-cols-2 p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap">
+                    <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[340px] md:grid-cols-2 p-1 h-auto bg-card/75 border border-primary/12 rounded-2xl cnit-glow-surface gap-1 whitespace-nowrap">
                       <TabsTrigger
                         value="items"
-                        className="gap-1.5 px-3 py-1.5 rounded-lg text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                        className="gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
                       >
                         <ListChecks className="h-3.5 w-3.5" />
                         Line Items ({detail.items.length})
                       </TabsTrigger>
                       <TabsTrigger
                         value="payments"
-                        className="gap-1.5 px-3 py-1.5 rounded-lg text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                        className="gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
                       >
                         <CreditCard className="h-3.5 w-3.5" />
                         Payments ({detail.payments.length})

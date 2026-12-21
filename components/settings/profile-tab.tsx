@@ -151,7 +151,7 @@ export function ProfileTab({ initialProfile }: ProfileTabProps) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <Card className="lg:col-span-2 bg-card/45 border-border/50 shadow-sm">
+      <Card className="lg:col-span-2 bg-card/60 border-border/60 shadow-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <User className="h-4 w-4 text-primary" /> My Profile
@@ -279,7 +279,7 @@ export function ProfileTab({ initialProfile }: ProfileTabProps) {
         </CardContent>
       </Card>
 
-      <Card className="bg-card/45 border-border/50 shadow-sm h-fit">
+      <Card className="bg-card/60 border-border/60 shadow-sm h-fit">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <KeyRound className="h-4 w-4 text-primary" /> Security & Password

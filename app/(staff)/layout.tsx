@@ -73,7 +73,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           <StaffSidebar initialAuth={initialAuth} />
           <div className="flex flex-1 flex-col min-w-0">
             <StaffHeader initialAuth={initialAuth} />
-            <main className="flex-1 overflow-x-hidden">
+            <main className="flex-1 overflow-x-clip">
               <div className="a4-print-shell w-full p-5">
                 {children}
               </div>

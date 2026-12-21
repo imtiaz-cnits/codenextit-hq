@@ -20,8 +20,12 @@ import {
   Shield,
   ShieldAlert,
   Trash2,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   assignEmployeeRoles,
   deleteEmployee,
@@ -176,53 +180,59 @@ export function TeamView({ initialData }: TeamViewProps) {
 
   const deptCount = data.departments.length;
 
+  const pager = usePagination(filtered, 20);
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Team Directory</h1>
-          <p className="text-muted-foreground mt-1">
-            {data.employees.length} {data.employees.length === 1 ? "person" : "people"} across{" "}
-            {deptCount} department{deptCount === 1 ? "" : "s"}.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="hidden md:flex items-center rounded-lg border border-border/60 p-0.5 bg-muted/40">
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
-              onClick={() => setViewMode("grid")}
-              className="h-8 px-2.5 cursor-pointer"
-              aria-label="Card grid view"
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "table" ? "secondary" : "ghost"}
-              onClick={() => setViewMode("table")}
-              className="h-8 px-2.5 cursor-pointer"
-              aria-label="Table list view"
-            >
-              <List className="h-4 w-4" />
-            </Button>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<Users className="h-5 w-5" />}
+        title="Team Directory"
+        badge={
+          <Badge
+            variant="outline"
+            className="rounded-full bg-primary/10 text-primary border-primary/20 text-[11px] font-medium px-2.5 py-0.5"
+          >
+            {data.employees.length} Total
+          </Badge>
+        }
+        description={`${data.employees.length} ${data.employees.length === 1 ? "person" : "people"} across ${deptCount} department${deptCount === 1 ? "" : "s"}.`}
+        actions={
+          <div className="flex items-center gap-2">
+            <div className="hidden md:flex items-center rounded-xl border border-border/60 p-0.5 bg-background/70">
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "grid" ? "secondary" : "ghost"}
+                onClick={() => setViewMode("grid")}
+                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                aria-label="Card grid view"
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "table" ? "secondary" : "ghost"}
+                onClick={() => setViewMode("table")}
+                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                aria-label="Table list view"
+              >
+                <List className="h-4 w-4" />
+              </Button>
+            </div>
+            {data.isAdmin && (
+              <Button
+                onClick={() => {
+                  setEditing(null);
+                  setSheetOpen(true);
+                }}
+                className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+              >
+                <Plus className="h-4 w-4 mr-1.5" /> Add Employee
+              </Button>
+            )}
           </div>
-          {data.isAdmin && (
-            <Button
-              onClick={() => {
-                setEditing(null);
-                setSheetOpen(true);
-              }}
-              className="cursor-pointer"
-            >
-              <Plus className="h-4 w-4 mr-1.5" /> Add Employee
-            </Button>
-          )}
-        </div>
-      </div>
+        }
+      />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -232,8 +242,9 @@ export function TeamView({ initialData }: TeamViewProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, email, designation, or code..."
-            className="pl-9"
+            className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
           />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
         </div>
         <Select value={deptFilter} onValueChange={setDeptFilter}>
           <SelectTrigger className="w-full sm:w-48 cursor-pointer">
@@ -263,7 +274,7 @@ export function TeamView({ initialData }: TeamViewProps) {
       </div>
 
       {filtered.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="py-16 text-center text-sm text-muted-foreground">
             No team members match your filters.
           </CardContent>
@@ -272,7 +283,7 @@ export function TeamView({ initialData }: TeamViewProps) {
         <>
           {/* Desktop Table View when selected */}
           {viewMode === "table" && (
-            <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+            <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -285,7 +296,7 @@ export function TeamView({ initialData }: TeamViewProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((emp) => (
+                  {pager.pageItems.map((emp) => (
                     <TableRow key={emp.id} className="cursor-pointer" onClick={() => setDetailEmp(emp)}>
                       <TableCell>
                         <div className="flex items-center gap-3">
@@ -381,12 +392,12 @@ export function TeamView({ initialData }: TeamViewProps) {
                 : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
             }
           >
-            {filtered.map((emp) => (
+            {pager.pageItems.map((emp) => (
               <Card
                 key={emp.id}
                 onClick={() => setDetailEmp(emp)}
                 className={cn(
-                  "group relative overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50 hover:border-primary/20 cursor-pointer",
+                  "group relative overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12 hover:border-primary/20 cursor-pointer",
                   emp.status === "DISABLED" && "opacity-75"
                 )}
               >
@@ -525,6 +536,15 @@ export function TeamView({ initialData }: TeamViewProps) {
                 </CardContent>
               </Card>
             ))}
+          <DataPagination
+            page={pager.page}
+            totalPages={pager.totalPages}
+            totalItems={pager.totalItems}
+            startIndex={pager.startIndex}
+            endIndex={pager.endIndex}
+            onPageChange={pager.setPage}
+            className="mt-3"
+          />
           </div>
         </>
       )}

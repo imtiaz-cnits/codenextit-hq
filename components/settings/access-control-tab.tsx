@@ -101,16 +101,16 @@ export function AccessControlTab({
       <Tabs defaultValue="users" className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
-            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[400px] md:grid-cols-2 p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap">
+            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[400px] md:grid-cols-2 p-1 h-auto bg-card/75 border border-primary/12 rounded-2xl cnit-glow-surface gap-1 whitespace-nowrap">
               <TabsTrigger
                 value="users"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Users className="h-4 w-4" /> Users ({users.length})
               </TabsTrigger>
               <TabsTrigger
                 value="roles"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <KeyRound className="h-4 w-4" /> Roles & Matrix ({roles.length})
               </TabsTrigger>
@@ -126,7 +126,7 @@ export function AccessControlTab({
         </div>
 
         <TabsContent value="users" className="space-y-4 outline-none">
-          <div className="bg-card/45 backdrop-blur-sm border border-border/40 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-card/70 backdrop-blur-sm border border-primary/12 cnit-glow-surface p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -142,7 +142,7 @@ export function AccessControlTab({
           </div>
 
           {/* Desktop Table */}
-          <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+          <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
             <CardHeader className="py-3.5 px-5 border-b border-border/40">
               <CardTitle className="text-sm font-semibold">Users List ({filteredUsers.length})</CardTitle>
               <CardDescription className="text-xs">
@@ -243,7 +243,7 @@ export function AccessControlTab({
             {filteredUsers.map((u) => (
               <Card
                 key={u.id}
-                className="group overflow-hidden transition-all duration-300 hover:shadow-lg bg-card/65 border border-border/50"
+                className="group overflow-hidden transition-all duration-300 hover:shadow-lg bg-card/75 border border-primary/12"
               >
                 <CardContent className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">

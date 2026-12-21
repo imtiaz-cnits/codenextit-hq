@@ -492,7 +492,7 @@ export function VaultAuditLogSheet({
           ) : (
             <>
               <div className="hidden sm:block">
-                <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+                <Card className="bg-card/75 border-primary/12 shadow-sm overflow-hidden">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -540,7 +540,7 @@ export function VaultAuditLogSheet({
                 {filtered.map((log) => (
                   <Card
                     key={log.id}
-                    className="bg-card/65 border border-border/50 shadow-sm overflow-hidden"
+                    className="bg-card/75 border border-primary/12 shadow-sm overflow-hidden"
                   >
                     <CardContent className="p-3.5 space-y-1.5">
                       <div className="flex items-start justify-between gap-2">

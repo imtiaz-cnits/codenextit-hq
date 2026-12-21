@@ -221,14 +221,18 @@ export function InvoicesView({
   return (
     <div className="space-y-4">
       {/* Modern Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-primary/15 bg-card/65 backdrop-blur-sm p-4 sm:p-5 shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] via-card/85 to-primary-glow/[0.05] backdrop-blur-sm p-4 sm:p-5 shadow-[0_8px_28px_-14px_color-mix(in_oklab,var(--primary)_24%,transparent)] dark:shadow-[0_10px_30px_-14px_color-mix(in_oklab,var(--primary)_32%,transparent)]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/10 blur-3xl"
+          className="pointer-events-none absolute -left-12 -top-12 h-36 w-36 rounded-full bg-primary/15 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/3 -bottom-16 h-36 w-36 rounded-full bg-primary-glow/10 blur-3xl"
+          className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/12 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/3 -bottom-16 h-32 w-44 rounded-full bg-primary-glow/12 blur-3xl"
         />
 
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">

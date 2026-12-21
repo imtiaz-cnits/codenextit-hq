@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeroBanner } from "@/components/ui/page-banner";
 import { Progress } from "@/components/ui/progress";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -89,31 +90,32 @@ export function PortalHomeView({ data }: { data: PortalHomeData }) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">Welcome back, {data.userName}</p>
-          <h1 className="text-3xl font-bold tracking-tight mt-0.5">{data.companyName}</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/portal/invoices">
-              <Receipt className="h-4 w-4 mr-1.5" />
-              Invoices &amp; Payments
-            </Link>
-          </Button>
-          <Button size="sm" className="shadow-elegant gradient-primary" asChild>
-            <Link href="/portal/tickets">
-              <LifeBuoy className="h-4 w-4 mr-1.5" />
-              Support Desk
-            </Link>
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<Briefcase className="h-5 w-5" />}
+        title={data.companyName}
+        description={`Welcome back, ${data.userName}`}
+        actions={
+          <>
+            <Button variant="outline" asChild className="h-10 px-3.5 rounded-xl border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary font-medium">
+              <Link href="/portal/invoices">
+                <Receipt className="h-4 w-4 mr-1.5" />
+                Invoices &amp; Payments
+              </Link>
+            </Button>
+            <Button asChild className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 h-10 px-4 rounded-xl font-semibold">
+              <Link href="/portal/tickets">
+                <LifeBuoy className="h-4 w-4 mr-1.5" />
+                Support Desk
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       {/* KPI Row (v1 icon-boxed cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <p className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
@@ -128,7 +130,7 @@ export function PortalHomeView({ data }: { data: PortalHomeData }) {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <p className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
@@ -156,7 +158,7 @@ export function PortalHomeView({ data }: { data: PortalHomeData }) {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <p className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
@@ -171,7 +173,7 @@ export function PortalHomeView({ data }: { data: PortalHomeData }) {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <p className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
@@ -193,7 +195,7 @@ export function PortalHomeView({ data }: { data: PortalHomeData }) {
 
       {/* Services & Software Licenses */}
       {data.services.length > 0 && (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base">Active Services & Software Licenses</CardTitle>
@@ -257,7 +259,7 @@ export function PortalHomeView({ data }: { data: PortalHomeData }) {
       )}
 
       {/* Projects Progress */}
-      <Card className="bg-card/45 border-border/50 shadow-sm">
+      <Card className="bg-card/60 border-border/60 shadow-sm">
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Your Projects</CardTitle>
           <CardDescription>Live progress across every active engagement.</CardDescription>

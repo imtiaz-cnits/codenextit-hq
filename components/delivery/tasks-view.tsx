@@ -33,6 +33,9 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   addTimeLog,
   deleteTask,
@@ -285,53 +288,53 @@ export function TasksView({ initialData, initialProjectId = null }: TasksViewPro
     }
   };
 
+  const pager = usePagination(filtered, 20);
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Tasks &amp; Time Logs</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Kanban workflow, sprint work items, and billable time tracking across projects.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex rounded-lg border border-border/60 p-0.5 bg-muted/40">
+      <PageHeroBanner
+        icon={<ListTodo className="h-5 w-5" />}
+        title="Tasks & Time Logs"
+        description="Kanban workflow, sprint work items, and billable time tracking across projects."
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex rounded-xl border border-border/60 p-0.5 bg-background/70">
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "kanban" ? "secondary" : "ghost"}
+                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                onClick={() => setViewMode("kanban")}
+              >
+                <LayoutGrid className="h-4 w-4 mr-1.5" />
+                Kanban
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "table" ? "secondary" : "ghost"}
+                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                onClick={() => setViewMode("table")}
+              >
+                <TableIcon className="h-4 w-4 mr-1.5" />
+                Table
+              </Button>
+            </div>
             <Button
               type="button"
-              size="sm"
-              variant={viewMode === "kanban" ? "secondary" : "ghost"}
-              className="h-8 px-2.5 cursor-pointer"
-              onClick={() => setViewMode("kanban")}
+              className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+              disabled={data.projects.length === 0}
+              onClick={() => {
+                setEditing(null);
+                setSheetOpen(true);
+              }}
             >
-              <LayoutGrid className="h-4 w-4 mr-1.5" />
-              Kanban
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "table" ? "secondary" : "ghost"}
-              className="h-8 px-2.5 cursor-pointer"
-              onClick={() => setViewMode("table")}
-            >
-              <TableIcon className="h-4 w-4 mr-1.5" />
-              Table
+              <Plus className="h-4 w-4 mr-1.5" />
+              New Task
             </Button>
           </div>
-          <Button
-            type="button"
-            className="shadow-elegant gradient-primary cursor-pointer"
-            disabled={data.projects.length === 0}
-            onClick={() => {
-              setEditing(null);
-              setSheetOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            New Task
-          </Button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Live Timer Banner (v1 signature) */}
       {timerTask && (
@@ -372,31 +375,31 @@ export function TasksView({ initialData, initialProjectId = null }: TasksViewPro
           onValueChange={(v) => setScopeTab(v as "ALL" | "MINE" | "OPEN" | "DONE")}
         >
           <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
-            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[680px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap md:grid-cols-4">
+            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[680px] p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap md:grid-cols-4">
               <TabsTrigger
                 value="ALL"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Layers className="h-4 w-4" />
                 All ({data.tasks.length})
               </TabsTrigger>
               <TabsTrigger
                 value="MINE"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <User className="h-4 w-4" />
                 My Tasks ({myCount})
               </TabsTrigger>
               <TabsTrigger
                 value="OPEN"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <ListTodo className="h-4 w-4" />
                 Open ({openCount})
               </TabsTrigger>
               <TabsTrigger
                 value="DONE"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 Done ({doneCount})
@@ -405,15 +408,16 @@ export function TasksView({ initialData, initialProjectId = null }: TasksViewPro
           </div>
         </Tabs>
 
-        <div className="bg-card/45 backdrop-blur-sm border border-border/40 p-3.5 rounded-2xl flex flex-col sm:flex-row gap-2.5">
+        <div className="bg-card/70 backdrop-blur-sm border border-primary/12 cnit-glow-surface p-3.5 rounded-2xl flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">
             <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search task title, project, assignee, tag..."
-              className="pl-9 h-9 bg-background/60"
+              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
             />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
           </div>
           <Select value={projectFilter} onValueChange={setProjectFilter}>
             <SelectTrigger className="h-9 w-full sm:w-52 bg-background/60">
@@ -445,7 +449,7 @@ export function TasksView({ initialData, initialProjectId = null }: TasksViewPro
 
       {/* Board / Table Views */}
       {data.projects.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="py-14 text-center text-sm text-muted-foreground">
             Create a project first before adding tasks.
           </CardContent>
@@ -482,7 +486,7 @@ export function TasksView({ initialData, initialProjectId = null }: TasksViewPro
           </DragOverlay>
         </DndContext>
       ) : filtered.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="py-14 text-center text-sm text-muted-foreground">
             No tasks match the current filters.
           </CardContent>
@@ -490,7 +494,7 @@ export function TasksView({ initialData, initialProjectId = null }: TasksViewPro
       ) : (
         <>
           <div className="hidden md:block">
-            <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+            <Card className="bg-card/75 border-primary/12 shadow-sm overflow-hidden">
               <CardHeader className="py-3.5 px-5 border-b border-border/40 flex flex-row items-center justify-between">
                 <CardTitle className="text-sm font-semibold">
                   Tasks List ({filtered.length})
@@ -526,7 +530,7 @@ export function TasksView({ initialData, initialProjectId = null }: TasksViewPro
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((t) => (
+                  {pager.pageItems.map((t) => (
                     <TableRow
                       key={t.id}
                       onClick={() => setDetailTaskId(t.id)}
@@ -630,11 +634,11 @@ export function TasksView({ initialData, initialProjectId = null }: TasksViewPro
           </div>
 
           <div className="md:hidden space-y-3">
-            {filtered.map((t) => (
+            {pager.pageItems.map((t) => (
               <Card
                 key={t.id}
                 onClick={() => setDetailTaskId(t.id)}
-                className="bg-card/65 border border-border/50 shadow-sm overflow-hidden cursor-pointer"
+                className="bg-card/75 border border-primary/12 shadow-sm overflow-hidden cursor-pointer"
               >
                 <CardContent className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
@@ -698,6 +702,16 @@ export function TasksView({ initialData, initialProjectId = null }: TasksViewPro
           </div>
         </>
       )}
+
+      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+        className="mt-3"
+      />
 
       <TaskFormSheet
         open={sheetOpen}
@@ -773,7 +787,7 @@ function KanbanColumn({
     <div
       ref={setNodeRef}
       className={cn(
-        "rounded-xl border border-border/50 bg-card/45 p-3 transition-all duration-200",
+        "rounded-2xl border border-primary/12 bg-card/70 cnit-glow-surface p-3 transition-all duration-200",
         isOver && "bg-accent/40 ring-2 ring-primary/40 shadow-inner"
       )}
     >
@@ -833,7 +847,7 @@ function KanbanTaskCard({
       style={style}
       onClick={onClick}
       className={cn(
-        "cursor-pointer bg-card/65 border-border/50 shadow-sm hover:shadow-md transition-all group active:scale-[0.98]",
+        "cursor-pointer bg-card/75 border-primary/12 shadow-sm hover:shadow-md transition-all group active:scale-[0.98]",
         isDragging && "opacity-30 pointer-events-none",
         dragging && "rotate-2 shadow-elegant z-50"
       )}

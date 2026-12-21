@@ -1,6 +1,7 @@
 "use client";
 
 import type { InvoiceStudioDraft } from "@/lib/invoice-templates";
+import { CodeNextIconMark, CodeNextInvoiceLogo } from "./codenext-logo";
 import { EditableArea, EditableLine } from "./editable-field";
 
 interface ReceiptPaperProps {
@@ -8,30 +9,46 @@ interface ReceiptPaperProps {
   onChange: (patch: Partial<InvoiceStudioDraft>) => void;
 }
 
+function isBrightHex(hex: string): boolean {
+  const clean = hex.replace("#", "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return false;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.72;
+}
+
 export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
-  const accent = draft.accentColor || "#6366F1";
+  const accent = draft.accentColor || "#4F46E5";
+  const bright = isBrightHex(accent);
 
   return (
     <div
       className="a4-paper-sheet relative flex flex-col bg-white text-slate-900 shadow-[0_24px_80px_-20px_rgba(15,23,42,0.35)] border border-slate-200 overflow-hidden select-text"
       style={{
         width: "210mm",
-        minHeight: "297mm",
+        minHeight: "296mm",
         fontFamily: "var(--font-secondary), var(--font-bengali), sans-serif",
       }}
     >
       {/* Full-Width Top Banner */}
       <div
-        className="flex items-start justify-between px-[16mm] py-[10mm] text-white"
-        style={{ backgroundColor: accent }}
+        className="flex items-center justify-between px-[16mm] py-[10mm]"
+        style={{
+          backgroundColor: accent,
+          color: bright ? "#0F172A" : "#FFFFFF",
+          borderBottom: bright ? "2px solid #E2E8F0" : undefined,
+        }}
       >
-        <div className="pt-1">
-          <EditableLine
-            value={draft.companyDisplayName}
-            onChange={(v) => onChange({ companyDisplayName: v })}
-            ariaLabel="Company name"
-            className="text-[22px] font-bold tracking-tight text-white py-0 focus:bg-white/15 focus:border-white/50 hover:border-white/40"
-          />
+        <div className="pt-0.5">
+          <CodeNextInvoiceLogo headerHex={accent} className="h-[40px] w-auto shrink-0" />
         </div>
         <div className="text-right space-y-0.5 min-w-[200px]">
           <EditableLine
@@ -39,7 +56,11 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
             onChange={(v) => onChange({ docHeading: v })}
             align="right"
             ariaLabel="Document heading"
-            className="text-[28px] font-extrabold tracking-wide text-white py-0 leading-none focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            className={
+              bright
+                ? "text-[28px] font-extrabold tracking-wide text-slate-900 py-0 leading-none"
+                : "text-[28px] font-extrabold tracking-wide text-white py-0 leading-none focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            }
           />
           <EditableLine
             value={draft.receiptNumber}
@@ -47,14 +68,22 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
             placeholder="RCP-2026-0001"
             align="right"
             ariaLabel="Receipt number"
-            className="text-[12px] font-medium text-white/95 py-0 placeholder:text-white/50 print:placeholder:text-transparent focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            className={
+              bright
+                ? "text-[12px] font-medium text-slate-600 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
+                : "text-[12px] font-medium text-white/95 py-0 placeholder:text-white/50 print:placeholder:text-transparent focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            }
           />
           <EditableLine
             value={draft.receiptStatus}
             onChange={(v) => onChange({ receiptStatus: v })}
             align="right"
             ariaLabel="Receipt status"
-            className="text-[11px] font-semibold uppercase tracking-wider text-white/90 py-0 focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            className={
+              bright
+                ? "text-[11px] font-semibold uppercase tracking-wider text-slate-500 py-0"
+                : "text-[11px] font-semibold uppercase tracking-wider text-white/90 py-0 focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            }
           />
         </div>
       </div>
@@ -172,32 +201,48 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
 
         {/* Hero AMOUNT RECEIVED Card */}
         <div
-          className="rounded-xl px-[9mm] py-[7mm] text-white space-y-1.5 mb-[10mm]"
-          style={{ backgroundColor: accent }}
+          className="rounded-xl px-[9mm] py-[7mm] space-y-1.5 mb-[10mm]"
+          style={{
+            backgroundColor: bright ? "#F8FAFC" : accent,
+            color: bright ? "#0F172A" : "#FFFFFF",
+            border: bright ? "1.5px solid #CBD5E1" : undefined,
+          }}
         >
           <EditableLine
             value={draft.amountReceivedLabel}
             onChange={(v) => onChange({ amountReceivedLabel: v })}
             ariaLabel="Amount received label"
-            className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/90 py-0 focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            className={
+              bright
+                ? "text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 py-0"
+                : "text-[11px] font-semibold uppercase tracking-[0.08em] text-white/90 py-0 focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            }
           />
           <EditableLine
             value={draft.amountReceivedValue}
             onChange={(v) => onChange({ amountReceivedValue: v })}
             placeholder="BDT 0.00"
             ariaLabel="Amount received value"
-            className="text-[32px] font-extrabold tracking-tight text-white tabular-nums py-0 leading-tight placeholder:text-white/50 print:placeholder:text-transparent focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            className={
+              bright
+                ? "text-[32px] font-extrabold tracking-tight text-slate-900 tabular-nums py-0 leading-tight placeholder:text-slate-300 print:placeholder:text-transparent"
+                : "text-[32px] font-extrabold tracking-tight text-white tabular-nums py-0 leading-tight placeholder:text-white/50 print:placeholder:text-transparent focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            }
           />
           <EditableLine
             value={draft.amountReceivedFor}
             onChange={(v) => onChange({ amountReceivedFor: v })}
             placeholder="for service / invoice title"
             ariaLabel="Amount received description"
-            className="text-[12.5px] font-medium text-white/90 py-0 placeholder:text-white/50 print:placeholder:text-transparent focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            className={
+              bright
+                ? "text-[12.5px] font-medium text-slate-600 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
+                : "text-[12.5px] font-medium text-white/90 py-0 placeholder:text-white/50 print:placeholder:text-transparent focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+            }
           />
         </div>
 
-        {/* Summary & Acknowledgement Zone with Diagonal Watermark */}
+        {/* Summary & Acknowledgement Zone with Watermark */}
         <div className="relative">
           {draft.showWatermark && (
             <div
@@ -213,6 +258,16 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
                   style={{
                     opacity: draft.watermarkOpacity,
                     width: `${draft.watermarkSize * 0.55}%`,
+                  }}
+                />
+              ) : draft.watermarkMode === "logo" ? (
+                <CodeNextIconMark
+                  accentColor={accent}
+                  className="select-none"
+                  style={{
+                    opacity: draft.watermarkOpacity,
+                    width: `${Math.round(250 * (draft.watermarkSize / 100))}px`,
+                    height: `${Math.round(250 * (draft.watermarkSize / 100))}px`,
                   }}
                 />
               ) : draft.watermarkText.trim() ? (

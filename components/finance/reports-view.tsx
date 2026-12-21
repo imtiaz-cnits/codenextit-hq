@@ -24,6 +24,7 @@ import {
   YAxis,
 } from "recharts";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
 import {
   getFinancialReport,
   type FinancialReportData,
@@ -82,37 +83,35 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Financial Reports</h1>
-          <p className="text-muted-foreground mt-1">
-            Real-time P&amp;L analytics, category spend, outstanding client dues, and founder equity.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <div className="w-full sm:w-44">
-            <FlatDatePicker date={startDate} onChange={setStartDate} placeholder="From date" />
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<BarChart3 className="h-5 w-5" />}
+        title="Financial Reports"
+        description="Real-time P&L analytics, category spend, outstanding client dues, and founder equity."
+        actions={
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            <div className="w-full sm:w-[205px] shrink-0">
+              <FlatDatePicker date={startDate} onChange={setStartDate} placeholder="From date" />
+            </div>
+            <div className="w-full sm:w-[205px] shrink-0">
+              <FlatDatePicker date={endDate} onChange={setEndDate} placeholder="To date" />
+            </div>
+            <Button
+              type="button"
+              onClick={() => void refreshReport(startDate, endDate)}
+              disabled={loading}
+              className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 h-10 px-4 rounded-xl font-semibold cursor-pointer shrink-0"
+            >
+              <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? "animate-spin" : ""}`} />
+              Apply Range
+            </Button>
           </div>
-          <div className="w-full sm:w-44">
-            <FlatDatePicker date={endDate} onChange={setEndDate} placeholder="To date" />
-          </div>
-          <Button
-            type="button"
-            onClick={() => void refreshReport(startDate, endDate)}
-            disabled={loading}
-            className="cursor-pointer shrink-0"
-          >
-            <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-            Apply Range
-          </Button>
-        </div>
-      </div>
+        }
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -135,7 +134,7 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -155,7 +154,7 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -174,7 +173,7 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -198,7 +197,7 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
 
       {/* Charts Row (v1 Gradient AreaChart + Donut PieChart) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 bg-card/45 border-border/50 shadow-sm">
+        <Card className="lg:col-span-2 bg-card/75 border-primary/12 shadow-sm">
           <CardHeader className="pb-4">
             <CardTitle className="text-base font-bold">Income vs Operating Expenses</CardTitle>
             <CardDescription>Monthly cashflow trends over the last 12 months (BDT)</CardDescription>
@@ -261,7 +260,7 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm flex flex-col">
+        <Card className="bg-card/75 border-primary/12 shadow-sm flex flex-col">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-bold">Expenses by Category</CardTitle>
             <CardDescription>
@@ -329,22 +328,22 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
       {/* Detailed Tabular Reports */}
       <Tabs defaultValue="dues" className="space-y-4">
         <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
-          <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[650px] md:grid-cols-3 p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap">
+          <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[650px] md:grid-cols-3 p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap">
             <TabsTrigger
               value="dues"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <AlertTriangle className="h-4 w-4" /> Client Dues ({report.clientDues.length})
             </TabsTrigger>
             <TabsTrigger
               value="expenses"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <PieChartIcon className="h-4 w-4" /> Expense Categories ({report.expenseBreakdown.length})
             </TabsTrigger>
             <TabsTrigger
               value="founders"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <BarChart3 className="h-4 w-4" /> Founder Equity ({report.founderEquity.length})
             </TabsTrigger>
@@ -353,14 +352,14 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
 
         <TabsContent value="dues" className="outline-none space-y-3">
           {report.clientDues.length === 0 ? (
-            <Card className="bg-card/45 border-border/50 shadow-sm">
+            <Card className="bg-card/75 border-primary/12 shadow-sm">
               <CardContent className="py-12 text-center text-sm text-muted-foreground">
                 All clients are currently caught up with zero outstanding invoice dues.
               </CardContent>
             </Card>
           ) : (
             <>
-              <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+              <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
                 <CardHeader className="py-3.5 px-5 border-b border-border/40 flex flex-row items-center justify-between gap-2 bg-muted/10">
                   <div>
                     <CardTitle className="text-base font-bold">Client Outstanding Dues</CardTitle>
@@ -417,7 +416,7 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
                 {report.clientDues.map((c) => (
                   <Card
                     key={`${c.clientId}-${c.currency}`}
-                    className="bg-card/65 border border-border/50"
+                    className="bg-card/75 border border-primary/12"
                   >
                     <CardContent className="p-4 space-y-2">
                       <div className="flex justify-between items-center">
@@ -440,14 +439,14 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
 
         <TabsContent value="expenses" className="outline-none space-y-3">
           {report.expenseBreakdown.length === 0 ? (
-            <Card className="bg-card/45 border-border/50 shadow-sm">
+            <Card className="bg-card/75 border-primary/12 shadow-sm">
               <CardContent className="py-12 text-center text-sm text-muted-foreground">
                 No expenses recorded in this date range.
               </CardContent>
             </Card>
           ) : (
             <>
-              <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+              <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -477,7 +476,7 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
                 {report.expenseBreakdown.map((row) => (
                   <Card
                     key={`${row.category}-${row.currency}`}
-                    className="bg-card/65 border border-border/50"
+                    className="bg-card/75 border border-primary/12"
                   >
                     <CardContent className="p-4 flex justify-between items-center">
                       <div>
@@ -501,14 +500,14 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
 
         <TabsContent value="founders" className="outline-none space-y-3">
           {report.founderEquity.length === 0 ? (
-            <Card className="bg-card/45 border-border/50 shadow-sm">
+            <Card className="bg-card/75 border-primary/12 shadow-sm">
               <CardContent className="py-12 text-center text-sm text-muted-foreground">
                 No founder investment or repayment entries recorded yet.
               </CardContent>
             </Card>
           ) : (
             <>
-              <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+              <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -545,7 +544,7 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
                 {report.founderEquity.map((f) => (
                   <Card
                     key={f.founderUserId ?? f.founderName}
-                    className="bg-card/65 border border-border/50"
+                    className="bg-card/75 border border-primary/12"
                   >
                     <CardContent className="p-4 space-y-2">
                       <div className="flex justify-between items-center">

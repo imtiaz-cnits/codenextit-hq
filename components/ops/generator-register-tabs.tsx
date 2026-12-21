@@ -108,7 +108,7 @@ export function GeneratorRefuelingTab({
   const paged = filteredRefuels.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+    <Card className="bg-card/60 border-border/60 shadow-sm overflow-hidden">
       <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-4">
         <div>
           <CardTitle className="text-base font-semibold">
@@ -421,7 +421,7 @@ export function GeneratorServiceTab({
   const paged = filteredMaint.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+    <Card className="bg-card/60 border-border/60 shadow-sm overflow-hidden">
       <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-4">
         <div>
           <CardTitle className="text-base font-semibold">
@@ -722,7 +722,7 @@ export function GeneratorEquipmentTab({
   onViewItem,
 }: EquipmentTabProps) {
   return (
-    <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+    <Card className="bg-card/60 border-border/60 shadow-sm overflow-hidden">
       <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/40 pb-4">
         <div>
           <CardTitle className="text-base font-semibold">

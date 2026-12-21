@@ -14,6 +14,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   listSoftwareInstances,
   rotateLicenseKey,
@@ -150,28 +152,27 @@ export function LicensesView({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Software Licenses &amp; Kill-Switch</h1>
-          <p className="text-muted-foreground mt-1">
-            Control service-level access locks, grace overrides, heartbeats, and API keys.
-          </p>
-        </div>
-        <Button
-          className="cursor-pointer"
-          onClick={() => {
-            setEditingInstance(null);
-            setSheetOpen(true);
-          }}
-        >
-          <Plus className="mr-1.5 h-4 w-4" />
-          Provision License
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<KeyRound className="h-5 w-5" />}
+        title="Software Licenses & Kill-Switch"
+        description="Control service-level access locks, grace overrides, heartbeats, and API keys."
+        actions={
+          <Button
+            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+            onClick={() => {
+              setEditingInstance(null);
+              setSheetOpen(true);
+            }}
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            Provision License
+          </Button>
+        }
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -184,7 +185,7 @@ export function LicensesView({
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -197,7 +198,7 @@ export function LicensesView({
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -210,7 +211,7 @@ export function LicensesView({
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -232,28 +233,28 @@ export function LicensesView({
           className="w-full md:w-auto"
         >
           <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
-            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[620px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap md:grid-cols-4">
+            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[620px] p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap md:grid-cols-4">
               <TabsTrigger
                 value="all"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <KeyRound className="h-4 w-4" /> All
               </TabsTrigger>
               <TabsTrigger
                 value="ACTIVE"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <CheckCircle2 className="h-4 w-4" /> Active
               </TabsTrigger>
               <TabsTrigger
                 value="ATTENTION"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <AlertTriangle className="h-4 w-4" /> Warning &amp; Grace
               </TabsTrigger>
               <TabsTrigger
                 value="SUSPENDED"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Lock className="h-4 w-4" /> Suspended
               </TabsTrigger>
@@ -267,13 +268,14 @@ export function LicensesView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search app, domain, prefix..."
-            className="pl-9"
+            className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
           />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="py-12 text-center space-y-2">
             <KeyRound className="h-8 w-8 mx-auto text-muted-foreground/60" />
             <p className="text-sm font-medium">No software licenses found</p>

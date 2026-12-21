@@ -90,7 +90,7 @@ export const INVOICE_TEMPLATES: readonly InvoiceTemplateMeta[] = [
     shortLabel: "Receipt",
     description: "Banner header, hero Amount Received card & PAID watermark (RCP style)",
     referencePdf: "RCP-ANSINV-001.pdf",
-    defaultColor: "#6366F1",
+    defaultColor: "#4F46E5",
     kind: "receipt",
     slColumnLabel: "SL.",
     subtotalLabel: "Invoice total",
@@ -116,12 +116,10 @@ export interface StudioColorPreset {
 
 export const STUDIO_COLOR_PRESETS: readonly StudioColorPreset[] = [
   { name: "Tech Cyan", hex: "#06B6D4" },
-  { name: "HQ Violet", hex: "#6366F1" },
   { name: "Royal Indigo", hex: "#4F46E5" },
-  { name: "Emerald", hex: "#059669" },
   { name: "Ocean Blue", hex: "#0284C7" },
-  { name: "Crimson Red", hex: "#C81018" },
-  { name: "Amber Gold", hex: "#B45309" },
+  { name: "Red", hex: "#FF001F" },
+  { name: "White", hex: "#FFFFFF" },
 ] as const;
 
 export interface WorkspaceBrandingInfo {
@@ -148,7 +146,7 @@ export interface InvoiceStudioDraft {
   templateId: InvoiceTemplateId;
   accentColor: string;
   showWatermark: boolean;
-  watermarkMode: "text" | "image";
+  watermarkMode: "logo" | "text" | "image";
   watermarkText: string;
   watermarkImageUrl: string | null;
   watermarkOpacity: number;
@@ -188,6 +186,7 @@ export interface InvoiceStudioDraft {
   discountTaxValue: number;
   paidAmountValue: number;
   paymentModeText: string;
+  showQrCode: boolean;
   verifyLabel: string;
   thankYouText: string;
   stampText: string;
@@ -210,6 +209,8 @@ export interface InvoiceStudioDraft {
   highlightBarValue: number;
   inWordsLabel: string;
   inWordsValue: string;
+  paidDateValue: string;
+  footerNote: string;
   customerSignLabel: string;
   authorizedSignLabel: string;
 
@@ -493,7 +494,7 @@ export function applyTemplateMeta(
     accentColor: meta.defaultColor,
     docHeading: meta.kind === "receipt" ? "RECEIPT" : "INVOICE",
     watermarkText: draft.watermarkMode === "text" ? meta.defaultWatermark : draft.watermarkText,
-    watermarkOpacity: meta.kind === "receipt" ? 0.14 : 0.05,
+    watermarkOpacity: meta.kind === "receipt" ? 0.14 : 0.08,
     slColumnLabel: meta.slColumnLabel,
     subtotalLabel: meta.subtotalLabel,
     dateValue: dotDate,
@@ -529,10 +530,10 @@ export function buildBlankStudioDraft(
     templateId,
     accentColor: meta.defaultColor,
     showWatermark: true,
-    watermarkMode: "text",
+    watermarkMode: meta.kind === "receipt" ? "text" : "logo",
     watermarkText: meta.defaultWatermark,
     watermarkImageUrl: null,
-    watermarkOpacity: meta.kind === "receipt" ? 0.14 : 0.05,
+    watermarkOpacity: meta.kind === "receipt" ? 0.14 : 0.08,
     watermarkSize: 100,
 
     companyLead: "CODE",
@@ -566,6 +567,7 @@ export function buildBlankStudioDraft(
     discountTaxValue: 0,
     paidAmountValue: 0,
     paymentModeText: "Bank Transfer / bKash / Digital Pay",
+    showQrCode: true,
     verifyLabel: "SCAN TO VERIFY RECEIPT",
     thankYouText: "Thank you for choosing CodeNext IT!",
     stampText: "CodeNext IT",
@@ -596,6 +598,8 @@ export function buildBlankStudioDraft(
     highlightBarValue: 0,
     inWordsLabel: "In Words:",
     inWordsValue: "",
+    paidDateValue: "",
+    footerNote: "This invoice generated from software, doesn't need any sign or authorization.",
     customerSignLabel: "Customer Signature",
     authorizedSignLabel: "Authorized Signature",
 
@@ -690,10 +694,10 @@ export function buildInitialStudioDraft(
     templateId,
     accentColor: meta.defaultColor,
     showWatermark: true,
-    watermarkMode: "text",
+    watermarkMode: meta.kind === "receipt" ? "text" : "logo",
     watermarkText: meta.defaultWatermark,
     watermarkImageUrl: null,
-    watermarkOpacity: meta.kind === "receipt" ? 0.14 : 0.05,
+    watermarkOpacity: meta.kind === "receipt" ? 0.14 : 0.08,
     watermarkSize: 100,
 
     companyLead: "CODE",
@@ -735,6 +739,7 @@ export function buildInitialStudioDraft(
     paymentModeText: latestVerified
       ? `${latestVerified.method.replace(/_/g, " ")} (Verified)`
       : "Bank Transfer / bKash / Digital Pay",
+    showQrCode: true,
     verifyLabel: "SCAN TO VERIFY RECEIPT",
     thankYouText: "Thank you for choosing CodeNext IT!",
     stampText: branding.companyName || "CodeNext IT",
@@ -761,6 +766,11 @@ export function buildInitialStudioDraft(
       meta.highlightBarMode === "due" ? barValue || rowsTotal : rowsTotal,
       detail.currency
     ),
+    paidDateValue:
+      detail.status === "PAID" || latestVerified?.paidAt || detail.paidAt
+        ? formatDotDate(latestVerified?.paidAt ?? detail.paidAt ?? detail.issueDate)
+        : "",
+    footerNote: "This invoice generated from software, doesn't need any sign or authorization.",
     customerSignLabel: "Customer Signature",
     authorizedSignLabel: "Authorized Signature",
 

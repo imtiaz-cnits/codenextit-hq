@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency, formatDate, initials } from "@/lib/format";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import { cn } from "@/lib/utils";
 import type { RecordPaymentTarget } from "./record-payment-dialog";
 
@@ -71,11 +72,12 @@ export function InvoicesList({
   onDownloadInvoicePdf,
   onDownloadReceiptPdf,
 }: InvoicesListProps) {
+  const pager = usePagination(invoices, 20);
   return (
-    <>
+    <div className="space-y-3">
       {/* Mobile Stacked Cards */}
       <div className="md:hidden space-y-3">
-        {invoices.map((inv) => {
+        {pager.pageItems.map((inv) => {
           const paidPct =
             inv.totalAmount > 0
               ? Math.min(100, Math.round((inv.paidAmount / inv.totalAmount) * 100))
@@ -301,7 +303,7 @@ export function InvoicesList({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {invoices.map((inv) => {
+            {pager.pageItems.map((inv) => {
               const paidPct =
                 inv.totalAmount > 0
                   ? Math.min(100, Math.round((inv.paidAmount / inv.totalAmount) * 100))
@@ -481,6 +483,15 @@ export function InvoicesList({
           </TableBody>
         </Table>
       </Card>
-    </>
+
+      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+      />
+    </div>
   );
 }

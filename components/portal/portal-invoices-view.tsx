@@ -20,6 +20,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import {
   Table,
   TableBody,
@@ -155,18 +157,18 @@ export function PortalInvoicesView({
     );
   };
 
+  const pager = usePagination(invoices, 20);
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">My Invoices</h1>
-        <p className="text-muted-foreground mt-1">
-          Review billing history, download invoices/receipts, and submit payment proofs.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<Receipt className="h-5 w-5" />}
+        title="My Invoices"
+        description="Review billing history, download invoices/receipts, and submit payment proofs."
+      />
 
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -181,7 +183,7 @@ export function PortalInvoicesView({
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -196,7 +198,7 @@ export function PortalInvoicesView({
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -216,7 +218,7 @@ export function PortalInvoicesView({
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -234,7 +236,7 @@ export function PortalInvoicesView({
       </div>
 
       {invoices.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="py-12 text-center space-y-2">
             <CheckCircle2 className="h-8 w-8 mx-auto text-emerald-500" />
             <p className="text-sm font-medium">No invoices yet</p>
@@ -247,7 +249,7 @@ export function PortalInvoicesView({
         <>
           {/* Mobile Cards */}
           <div className="md:hidden space-y-3">
-            {invoices.map((inv) => (
+            {pager.pageItems.map((inv) => (
               <Card
                 key={inv.id}
                 className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50"
@@ -344,7 +346,7 @@ export function PortalInvoicesView({
           </div>
 
           {/* Desktop Table */}
-          <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+          <Card className="hidden md:block bg-card/60 border-border/60 shadow-sm overflow-hidden">
             <CardHeader className="py-3.5 px-5 border-b border-border/40">
               <CardTitle className="text-sm font-semibold">
                 All Invoices ({invoices.length})
@@ -383,7 +385,7 @@ export function PortalInvoicesView({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {invoices.map((inv) => (
+                {pager.pageItems.map((inv) => (
                   <TableRow
                     key={inv.id}
                     onClick={() => setViewing(inv)}
@@ -484,6 +486,16 @@ export function PortalInvoicesView({
           </Card>
         </>
       )}
+
+      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+        className="mt-3"
+      />
 
       {/* Invoice Details Modal */}
       <Dialog

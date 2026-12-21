@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import { cn } from "@/lib/utils";
 
 function statusBadgeStyle(status: string): string {
@@ -57,14 +58,15 @@ export function LicensesList({
   onConfigure,
   onRotate,
 }: LicensesListProps) {
+  const pager = usePagination(instances, 20);
   return (
-    <>
+    <div className="space-y-3">
       {/* Mobile Stacked Cards */}
       <div className="md:hidden space-y-3">
-        {instances.map((inst) => (
+        {pager.pageItems.map((inst) => (
           <Card
             key={inst.id}
-            className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50"
+            className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12"
           >
             <CardContent className="p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -160,7 +162,7 @@ export function LicensesList({
       </div>
 
       {/* Desktop Table */}
-      <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+      <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
         <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
           <CardTitle className="text-base">Software Licenses ({instances.length})</CardTitle>
         </CardHeader>
@@ -191,7 +193,7 @@ export function LicensesList({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {instances.map((inst) => (
+            {pager.pageItems.map((inst) => (
               <TableRow key={inst.id} className="hover:bg-muted/20 transition-colors">
                 <TableCell>
                   <div className="font-medium text-sm">{inst.appName}</div>
@@ -305,6 +307,14 @@ export function LicensesList({
           </TableBody>
         </Table>
       </Card>
-    </>
+      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+      />
+    </div>
   );
 }

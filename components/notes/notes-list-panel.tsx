@@ -65,7 +65,7 @@ export function NotesDocumentGrid({
                 onOpenNote(note);
               }
             }}
-            className="group relative flex flex-col justify-between p-3.5 rounded-2xl border border-border/60 hover:border-primary/30 bg-card hover:bg-muted/10 hover:shadow-elegant transition-all duration-200 cursor-pointer min-h-[135px]"
+            className="group relative flex flex-col justify-between p-3.5 rounded-2xl border border-primary/12 hover:border-primary/35 bg-card/75 cnit-glow-surface hover:shadow-elegant transition-all duration-200 cursor-pointer min-h-[135px]"
           >
             {/* Top Row: Document Icon + Quick Pin/Star + Menu */}
             <div className="flex items-center justify-between gap-1.5">

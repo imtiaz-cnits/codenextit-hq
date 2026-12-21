@@ -25,6 +25,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -139,27 +141,32 @@ export function ClientsView({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Clients</h1>
-          <p className="text-muted-foreground mt-1">
-            {kpis.activeCount} active accounts · {formatCurrency(kpis.totalLtvBdt, "BDT")}
-            {kpis.totalLtvUsd > 0 ? ` + ${formatCurrency(kpis.totalLtvUsd, "USD")}` : ""} lifetime
-            value
-          </p>
-        </div>
-        <Button
-          className="cursor-pointer"
-          onClick={() => {
-            setEditingClient(null);
-            setSheetOpen(true);
-          }}
-        >
-          <Plus className="mr-1.5 h-4 w-4" />
-          New client
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<Users className="h-5 w-5" />}
+        title="Clients"
+        badge={
+          <Badge
+            variant="outline"
+            className="rounded-full bg-primary/10 text-primary border-primary/20 text-[11px] font-medium px-2.5 py-0.5"
+          >
+            {kpis.activeCount} Active
+          </Badge>
+        }
+        description={`${kpis.activeCount} active accounts · ${formatCurrency(kpis.totalLtvBdt, "BDT")}${kpis.totalLtvUsd > 0 ? ` + ${formatCurrency(kpis.totalLtvUsd, "USD")}` : ""} lifetime value`}
+        actions={
+          <Button
+            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+            onClick={() => {
+              setEditingClient(null);
+              setSheetOpen(true);
+            }}
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            New client
+          </Button>
+        }
+      />
 
       {/* v1 Active Clients Gradient Highlights Strip */}
       {highlightClients.length > 0 && (
@@ -209,7 +216,7 @@ export function ClientsView({
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Clients</p>
@@ -220,7 +227,7 @@ export function ClientsView({
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Active</p>
@@ -231,7 +238,7 @@ export function ClientsView({
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">
@@ -244,7 +251,7 @@ export function ClientsView({
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">
@@ -268,28 +275,28 @@ export function ClientsView({
           className="w-full md:w-auto"
         >
           <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
-            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[540px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap md:grid-cols-4">
+            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[540px] p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap md:grid-cols-4">
               <TabsTrigger
                 value="all"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Building2 className="h-4 w-4" /> All
               </TabsTrigger>
               <TabsTrigger
                 value="active"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <CheckCircle2 className="h-4 w-4" /> Active
               </TabsTrigger>
               <TabsTrigger
                 value="inactive"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <PauseCircle className="h-4 w-4" /> Inactive
               </TabsTrigger>
               <TabsTrigger
                 value="archived"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Archive className="h-4 w-4" /> Archived
               </TabsTrigger>
@@ -304,8 +311,9 @@ export function ClientsView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search company, contact, phone..."
-              className="pl-9"
+              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
             />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
           </div>
           <div className="hidden md:flex items-center gap-1 bg-muted/30 p-1 rounded-xl border border-border/40 shrink-0">
             <Button
@@ -331,7 +339,7 @@ export function ClientsView({
       </div>
 
       {filteredClients.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="py-12 text-center space-y-2">
             <Building2 className="h-8 w-8 mx-auto text-muted-foreground/60" />
             <p className="text-sm font-medium">No matching clients found</p>

@@ -15,6 +15,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -98,11 +99,12 @@ export function ClientList({
   onEdit,
   onArchive,
 }: ClientListProps) {
+  const pager = usePagination(clients, 20);
   const renderCard = (client: SerializedClientSummary) => (
     <Card
       key={client.id}
       onClick={() => onView(client.id)}
-      className="group relative overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50 hover:border-primary/20 cursor-pointer"
+      className="group relative overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12 hover:border-primary/20 cursor-pointer"
     >
       <CardHeader className="pb-3">
         <div className="flex items-start gap-3">
@@ -213,15 +215,15 @@ export function ClientList({
   return (
     <>
       {/* Mobile Stacked Card Layout */}
-      <div className="md:hidden space-y-3">{clients.map(renderCard)}</div>
+      <div className="md:hidden space-y-3">{pager.pageItems.map(renderCard)}</div>
 
       {/* Desktop View: Card Grid or Table */}
       {viewMode === "card" ? (
         <div className="hidden md:grid md:grid-cols-2 xl:grid-cols-4 gap-4">
-          {clients.map(renderCard)}
+          {pager.pageItems.map(renderCard)}
         </div>
       ) : (
-        <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+        <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
@@ -236,7 +238,7 @@ export function ClientList({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {clients.map((client) => (
+              {pager.pageItems.map((client) => (
                 <TableRow
                   key={client.id}
                   onClick={() => onView(client.id)}
@@ -332,6 +334,15 @@ export function ClientList({
           </Table>
         </Card>
       )}
+      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+        className="mt-3"
+      />
     </>
   );
 }

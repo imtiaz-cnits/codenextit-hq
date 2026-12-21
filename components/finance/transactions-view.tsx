@@ -16,6 +16,9 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   deleteTransaction,
   listTransactions,
@@ -170,30 +173,29 @@ export function TransactionsView({
     await refreshLedger();
   }
 
+  const pager = usePagination(filtered, 20);
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Ledger Transactions</h1>
-          <p className="text-muted-foreground mt-1">
-            General accounting ledger recording cash flow, salaries, business expenses, and dynamic
-            founder equity.
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setSheetOpen(true);
-          }}
-          className="cursor-pointer"
-        >
-          <Plus className="h-4 w-4 mr-1.5" /> Record Transaction
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<Wallet className="h-5 w-5" />}
+        title="Ledger Transactions"
+        description="General accounting ledger recording cash flow, salaries, business expenses, and dynamic founder equity."
+        actions={
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setSheetOpen(true);
+            }}
+            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+          >
+            <Plus className="h-4 w-4 mr-1.5" /> Record Transaction
+          </Button>
+        }
+      />
 
       {/* Primary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -214,7 +216,7 @@ export function TransactionsView({
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -235,7 +237,7 @@ export function TransactionsView({
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -260,7 +262,7 @@ export function TransactionsView({
           </CardContent>
         </Card>
 
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -288,28 +290,28 @@ export function TransactionsView({
         className="space-y-4"
       >
         <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
-          <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[750px] md:grid-cols-4 p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap">
+          <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[750px] md:grid-cols-4 p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap">
             <TabsTrigger
               value="all"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <FileText className="h-4 w-4" /> All Entries ({data.transactions.length})
             </TabsTrigger>
             <TabsTrigger
               value="INCOME"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <ArrowUpRight className="h-4 w-4" /> Income
             </TabsTrigger>
             <TabsTrigger
               value="EXPENSE"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <ArrowDownRight className="h-4 w-4" /> Expenses
             </TabsTrigger>
             <TabsTrigger
               value="founders"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <User className="h-4 w-4" /> Founders Equity
             </TabsTrigger>
@@ -322,7 +324,7 @@ export function TransactionsView({
             {data.founderEquity.map((f: FounderEquityRow) => (
               <Card
                 key={f.founderUserId ?? f.founderName}
-                className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50"
+                className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12"
               >
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-semibold flex items-center justify-between">
@@ -371,8 +373,9 @@ export function TransactionsView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search description, category, client, or founder..."
-              className="pl-9"
+              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
             />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
           </div>
 
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
@@ -414,7 +417,7 @@ export function TransactionsView({
 
         <TabsContent value={activeTab} className="outline-none space-y-3">
           {filtered.length === 0 ? (
-            <Card className="bg-card/45 border-border/50 shadow-sm">
+            <Card className="bg-card/75 border-primary/12 shadow-sm">
               <CardContent className="py-14 text-center text-sm text-muted-foreground">
                 No transactions match your current filter.
               </CardContent>
@@ -422,7 +425,7 @@ export function TransactionsView({
           ) : (
             <>
               {/* Desktop Table */}
-              <Card className="hidden md:block bg-card/45 border-border/50 shadow-sm overflow-hidden">
+              <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
                 <Table>
                   <TableHeader className="bg-muted/30">
                     <TableRow className="hover:bg-muted/30">
@@ -447,7 +450,7 @@ export function TransactionsView({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filtered.map((tx) => (
+                    {pager.pageItems.map((tx) => (
                       <TableRow key={tx.id} className="hover:bg-muted/20 transition-colors">
                         <TableCell className="text-xs whitespace-nowrap">
                           {formatDate(tx.date)}
@@ -544,10 +547,10 @@ export function TransactionsView({
 
               {/* Mobile Stacked Cards */}
               <div className="md:hidden space-y-3">
-                {filtered.map((tx) => (
+                {pager.pageItems.map((tx) => (
                   <Card
                     key={tx.id}
-                    className="group overflow-hidden transition-all duration-300 bg-card/65 border border-border/50"
+                    className="group overflow-hidden transition-all duration-300 bg-card/75 border border-primary/12"
                   >
                     <CardContent className="p-4 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
@@ -613,6 +616,15 @@ export function TransactionsView({
               </div>
             </>
           )}
+          <DataPagination
+            page={pager.page}
+            totalPages={pager.totalPages}
+            totalItems={pager.totalItems}
+            startIndex={pager.startIndex}
+            endIndex={pager.endIndex}
+            onPageChange={pager.setPage}
+            className="mt-3"
+          />
         </TabsContent>
       </Tabs>
 

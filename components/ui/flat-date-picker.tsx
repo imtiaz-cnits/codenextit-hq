@@ -96,13 +96,15 @@ export function FlatDatePicker({ date, onChange, placeholder = "Pick a date", cl
           variant={"outline"}
           onClick={() => setOpen(true)}
           className={cn(
-            "w-full justify-start text-left font-normal h-10 px-3",
+            "w-full min-w-0 justify-start text-left font-normal h-10 px-3 overflow-hidden",
             !date && "text-muted-foreground",
             className
           )}
         >
-          <CalendarIcon className="mr-2 h-4 w-4" />
-          {selectedDate && isValid(selectedDate) ? format(selectedDate, "PPP") : <span>{placeholder}</span>}
+          <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+          <span className="truncate">
+            {selectedDate && isValid(selectedDate) ? format(selectedDate, "PPP") : placeholder}
+          </span>
         </Button>
       </PopoverPrimitive.Trigger>
       

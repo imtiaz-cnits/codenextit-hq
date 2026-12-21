@@ -14,6 +14,7 @@ import {
   CreditCard,
   ExternalLink,
   KeyRound,
+  LayoutDashboard,
   ListTodo,
   Plus,
   Receipt,
@@ -30,6 +31,7 @@ import {
 } from "../../../components/dashboard/daily-ayat-widget";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
+import { PageHeroBanner } from "../../../components/ui/page-banner";
 import {
   Card,
   CardContent,
@@ -523,43 +525,128 @@ export function DashboardView({
       recentInvoices.length > 0);
 
   return (
-    <div className="space-y-6">
-      {/* Header matching exact v1 Command Center */}
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Command Center</h1>
-          <p className="text-muted-foreground mt-1">
-            Welcome back, {userName}. Here&apos;s what&apos;s happening.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {canViewLeads && (
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/leads">
-                <Plus className="h-4 w-4 mr-1.5" /> New lead
-              </Link>
-            </Button>
-          )}
-          {canViewFinance && (
-            <Button size="sm" asChild>
-              <Link href="/finance/invoices">
-                <Receipt className="h-4 w-4 mr-1.5" /> Create invoice
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* BD Time & Date Widget */}
-      <BdClockWidget
-        userName={userName}
-        ongoingHoliday={ongoingHoliday}
-        upcomingHoliday={upcomingHoliday}
-        daysUntilHoliday={daysUntilHoliday}
+    <div className="space-y-3.5">
+      {/* Row 1: Invoice-Theme Hero Banner */}
+      <PageHeroBanner
+        icon={<LayoutDashboard className="h-5 w-5" />}
+        title="Command Center"
+        description={`Welcome back, ${userName}. Here's what's happening.`}
+        actions={
+          <>
+            {canViewLeads && (
+              <Button
+                variant="outline"
+                asChild
+                className="h-10 px-3.5 rounded-xl border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary font-medium"
+              >
+                <Link href="/leads">
+                  <Plus className="h-4 w-4 mr-1.5" /> New lead
+                </Link>
+              </Button>
+            )}
+            {canViewFinance && (
+              <Button
+                asChild
+                className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold"
+              >
+                <Link href="/finance/invoices">
+                  <Receipt className="h-4 w-4 mr-1.5" /> Create invoice
+                </Link>
+              </Button>
+            )}
+          </>
+        }
       />
 
-      {/* Exact v1 5-Column KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+      {/* Row 2: Compact Command Deck — Live Clock (7 cols) + Staff Hours Panel (5 cols) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-stretch">
+        <div className={cn(currentEmployee || isSuperAdmin ? "xl:col-span-7" : "xl:col-span-12")}>
+          <BdClockWidget
+            userName={userName}
+            ongoingHoliday={ongoingHoliday}
+            upcomingHoliday={upcomingHoliday}
+            daysUntilHoliday={daysUntilHoliday}
+          />
+        </div>
+
+        {(currentEmployee || isSuperAdmin) && (
+          <div className="xl:col-span-5 flex flex-col gap-3">
+            {isSuperAdmin && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.06] via-card/85 to-card/70 px-3.5 py-2 shadow-sm">
+                <p className="text-[11px] font-bold text-primary uppercase tracking-wider whitespace-nowrap shrink-0">
+                  Inspect Staff Hours
+                </p>
+                <Select
+                  value={selectedEmployeeId || currentEmployee?.id || "me"}
+                  onValueChange={(v) =>
+                    setSelectedEmployeeId(v === (currentEmployee?.id || "me") ? "" : v)
+                  }
+                >
+                  <SelectTrigger className="w-full max-w-[230px] bg-background/85 border border-border/60 rounded-xl cursor-pointer h-8 text-xs shadow-none">
+                    <SelectValue placeholder="Select staff member..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem
+                      value={currentEmployee?.id || "me"}
+                      className="text-xs cursor-pointer"
+                    >
+                      Me ({userName})
+                    </SelectItem>
+                    {employees
+                      .filter((e) => e.id !== currentEmployee?.id)
+                      .map((e) => (
+                        <SelectItem key={e.id} value={e.id} className="text-xs cursor-pointer">
+                          {e.fullName} ({e.designation || e.department || "Staff"})
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+              <HoursCard
+                label="Today's Hours"
+                workedMin={todayWorkedMin}
+                leaveCreditMin={todayLeaveCreditMin}
+                targetMin={DAILY_TARGET_MIN}
+                progress={dailyProgress}
+                officeRange="11 AM – 7 PM (8h)"
+                isActive={Boolean(todayAttendance?.clockIn && !todayAttendance?.clockOut)}
+                isOnLeave={Boolean(isOnLeaveToday)}
+                isHalfDayLeave={Boolean(isOnLeaveToday?.isHalfDay)}
+                subtitle={
+                  todayAttendance?.clockIn
+                    ? todayAttendance.clockOut
+                      ? `${formatDhakaTime(todayAttendance.clockIn, true)} → ${formatDhakaTime(todayAttendance.clockOut, true)}`
+                      : `Started ${formatDhakaTime(todayAttendance.clockIn, true)} · still clocked in`
+                    : isOnLeaveToday
+                      ? isOnLeaveToday.isHalfDay
+                        ? "½ day approved leave (4h credited)"
+                        : "Full day approved leave (8h credited)"
+                      : "Not clocked in yet"
+                }
+              />
+
+              <HoursCard
+                label="This Week's Hours"
+                workedMin={weeklyWorkedMin}
+                leaveCreditMin={weeklyLeaveCreditMin}
+                targetMin={WEEKLY_TARGET_MIN}
+                progress={weeklyProgress}
+                officeRange="Sat–Thu · 48h target"
+                subtitle={`${weeklyDaysClocked} day${weeklyDaysClocked !== 1 ? "s" : ""} clocked${
+                  weeklyLeaveDays > 0 ? ` · ${weeklyLeaveDays} on leave` : ""
+                } · ${formatHrMin(weeklyWorkedMin)} worked`}
+                onClick={() => setIsWeeklyPopupOpen(true)}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Row 3: Unified Invoice-Theme KPI Bento Grid (All KPIs Together Above the Fold) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {isSuperAdmin && (
           <>
             <KpiCard
@@ -668,6 +755,45 @@ export function DashboardView({
           onClick={() => router.push("/attendance")}
         />
 
+        {showBillingPulse && canViewServices && (
+          <KpiCard
+            label="Active Services"
+            value={String(metrics.activeServices)}
+            delta="Recurring & installment plans"
+            icon={CreditCard}
+            accent="primary"
+            onClick={() => router.push("/billing/services")}
+          />
+        )}
+        {showBillingPulse && canViewLicenses && (
+          <KpiCard
+            label="Software Licenses"
+            value={String(metrics.activeLicenses)}
+            delta={
+              metrics.alertLicenses > 0
+                ? `${metrics.alertLicenses} warning / grace / suspended`
+                : "All active instances healthy"
+            }
+            icon={KeyRound}
+            accent={metrics.alertLicenses > 0 ? "danger" : "success"}
+            onClick={() => router.push("/billing/licenses")}
+          />
+        )}
+        {showBillingPulse && canViewFinance && (
+          <KpiCard
+            label="Pending Proofs"
+            value={String(metrics.pendingPaymentsCount)}
+            delta={
+              metrics.pendingPaymentsCount > 0
+                ? `${formatCurrency(metrics.pendingPaymentsAmountBdt, "BDT")} awaiting review`
+                : "All client proofs verified"
+            }
+            icon={ShieldAlert}
+            accent={metrics.pendingPaymentsCount > 0 ? "warning" : "success"}
+            onClick={() => router.push("/finance/invoices")}
+          />
+        )}
+
         {!isSuperAdmin && (
           <>
             <KpiCard
@@ -698,316 +824,237 @@ export function DashboardView({
         )}
       </div>
 
-      {/* Exact v1 3-Column Bento Grid: Daily Ayat + Hadith (2 cols) & Live Hours Sidebar (1 col) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-4">
-          <DailyAyatWidget
-            verse={dailyInspiration.verse}
-            totalVerses={dailyInspiration.totalVerses}
-          />
-          <DailyHadithWidget
-            hadith={dailyInspiration.hadith}
-            totalHadiths={dailyInspiration.totalHadiths}
-          />
-        </div>
-
-        {(currentEmployee || isSuperAdmin) && (
-          <div className="space-y-4">
-            {isSuperAdmin && (
-              <Card className="shadow-card border border-primary/20 bg-primary/[0.02] dark:bg-primary/[0.01]">
-                <CardContent className="p-4 space-y-2">
-                  <p className="text-xs font-semibold text-primary uppercase tracking-wider">
-                    Inspect Staff Hours
-                  </p>
-                  <Select
-                    value={selectedEmployeeId || currentEmployee?.id || "me"}
-                    onValueChange={(v) =>
-                      setSelectedEmployeeId(v === (currentEmployee?.id || "me") ? "" : v)
-                    }
-                  >
-                    <SelectTrigger className="w-full bg-background border border-border/40 rounded-xl cursor-pointer h-10 text-xs shadow-none">
-                      <SelectValue placeholder="Select staff member..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem
-                        value={currentEmployee?.id || "me"}
-                        className="text-xs cursor-pointer"
-                      >
-                        Me ({userName})
-                      </SelectItem>
-                      {employees
-                        .filter((e) => e.id !== currentEmployee?.id)
-                        .map((e) => (
-                          <SelectItem key={e.id} value={e.id} className="text-xs cursor-pointer">
-                            {e.fullName} ({e.designation || e.department || "Staff"})
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                </CardContent>
-              </Card>
-            )}
-
-            <HoursCard
-              label="Today's Hours"
-              workedMin={todayWorkedMin}
-              leaveCreditMin={todayLeaveCreditMin}
-              targetMin={DAILY_TARGET_MIN}
-              progress={dailyProgress}
-              officeRange="11 AM – 7 PM (8h)"
-              isActive={Boolean(todayAttendance?.clockIn && !todayAttendance?.clockOut)}
-              isOnLeave={Boolean(isOnLeaveToday)}
-              isHalfDayLeave={Boolean(isOnLeaveToday?.isHalfDay)}
-              subtitle={
-                todayAttendance?.clockIn
-                  ? todayAttendance.clockOut
-                    ? `${formatDhakaTime(todayAttendance.clockIn, true)} → ${formatDhakaTime(todayAttendance.clockOut, true)}`
-                    : `Started ${formatDhakaTime(todayAttendance.clockIn, true)} · still clocked in`
-                  : isOnLeaveToday
-                    ? isOnLeaveToday.isHalfDay
-                      ? "½ day approved leave (4h credited)"
-                      : "Full day approved leave (8h credited)"
-                    : "Not clocked in yet"
-              }
-            />
-
-            <HoursCard
-              label="This Week's Hours"
-              workedMin={weeklyWorkedMin}
-              leaveCreditMin={weeklyLeaveCreditMin}
-              targetMin={WEEKLY_TARGET_MIN}
-              progress={weeklyProgress}
-              officeRange="Sat–Thu · 48h target"
-              subtitle={`${weeklyDaysClocked} day${weeklyDaysClocked !== 1 ? "s" : ""} clocked${
-                weeklyLeaveDays > 0 ? ` · ${weeklyLeaveDays} on leave` : ""
-              } · ${formatHrMin(weeklyWorkedMin)} worked`}
-              onClick={() => setIsWeeklyPopupOpen(true)}
-            />
-          </div>
-        )}
+      {/* Row 4: Side-by-Side Daily Ayat & Hadith (Compact Dual Bento) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
+        <DailyAyatWidget
+          verse={dailyInspiration.verse}
+          totalVerses={dailyInspiration.totalVerses}
+        />
+        <DailyHadithWidget
+          hadith={dailyInspiration.hadith}
+          totalHadiths={dailyInspiration.totalHadiths}
+        />
       </div>
 
-      {/* v2 Billing, Software Licenses & Pending Proofs Strip (below v1 fold, v1 shadow-card aesthetic) */}
-      {showBillingPulse && (
-        <div className="space-y-4 pt-2">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {canViewServices && (
-              <KpiCard
-                label="Active Services"
-                value={String(metrics.activeServices)}
-                delta="Recurring & installment plans"
-                icon={CreditCard}
-                accent="primary"
-                onClick={() => router.push("/billing/services")}
-              />
-            )}
-            {canViewLicenses && (
-              <KpiCard
-                label="Software Licenses"
-                value={String(metrics.activeLicenses)}
-                delta={
-                  metrics.alertLicenses > 0
-                    ? `${metrics.alertLicenses} warning / grace / suspended`
-                    : "All active instances healthy"
-                }
-                icon={KeyRound}
-                accent={metrics.alertLicenses > 0 ? "danger" : "success"}
-                onClick={() => router.push("/billing/licenses")}
-              />
-            )}
-            {canViewFinance && (
-              <KpiCard
-                label="Pending Proofs"
-                value={String(metrics.pendingPaymentsCount)}
-                delta={
-                  metrics.pendingPaymentsCount > 0
-                    ? `${formatCurrency(metrics.pendingPaymentsAmountBdt, "BDT")} awaiting review`
-                    : "All client proofs verified"
-                }
-                icon={ShieldAlert}
-                accent={metrics.pendingPaymentsCount > 0 ? "warning" : "success"}
-                onClick={() => router.push("/finance/invoices")}
-              />
-            )}
-          </div>
-
-          {canViewFinance && (recentInvoices.length > 0 || pendingPayments.length > 0) && (
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-              <Card className="shadow-card bg-card/45 border-border/50 overflow-hidden">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                  <div>
-                    <CardTitle className="text-base font-semibold">Recent Invoices</CardTitle>
-                    <CardDescription className="text-xs">
-                      Latest 5 invoices issued across clients
-                    </CardDescription>
-                  </div>
-                  <Button variant="ghost" size="sm" asChild className="h-8 text-xs">
-                    <Link href="/finance/invoices">
-                      View all <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </CardHeader>
-                <CardContent className="p-0">
-                  {recentInvoices.length === 0 ? (
-                    <div className="px-6 py-8 text-center text-sm text-muted-foreground">
-                      No invoices recorded yet.
-                    </div>
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-muted/40 hover:bg-muted/40">
-                          <TableHead>Invoice</TableHead>
-                          <TableHead>Client</TableHead>
-                          <TableHead>Due</TableHead>
-                          <TableHead className="text-right">Amount</TableHead>
-                          <TableHead className="text-right">Status</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {recentInvoices.map((inv) => (
-                          <TableRow key={inv.id}>
-                            <TableCell className="font-mono text-xs font-medium">
-                              {inv.invoiceNumber}
-                            </TableCell>
-                            <TableCell className="max-w-[160px] truncate text-xs">
-                              {inv.clientName}
-                            </TableCell>
-                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                              {formatDate(inv.dueDate)}
-                            </TableCell>
-                            <TableCell className="text-right font-mono text-xs whitespace-nowrap">
-                              {formatCurrency(inv.totalAmount, inv.currency)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  "text-[10px] font-semibold",
-                                  getInvoiceBadgeClass(inv.status)
-                                )}
-                              >
-                                {inv.status}
-                              </Badge>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card className="shadow-card bg-card/45 border-border/50 overflow-hidden">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                  <div>
-                    <CardTitle className="text-base font-semibold">
-                      {pendingPayments.length > 0
-                        ? "Pending Payment Verifications"
-                        : "Upcoming Renewals"}
+      {/* Row 5: Invoice-Styled Recent Invoices & Pending Verifications / Renewals */}
+      {showBillingPulse && canViewFinance && (recentInvoices.length > 0 || pendingPayments.length > 0) && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+          <Card className="rounded-2xl bg-card/70 border-border/60 shadow-sm overflow-hidden">
+            <CardHeader className="py-3 px-5 border-b border-border/50 bg-muted/20 flex flex-row items-center justify-between space-y-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Receipt className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-sm font-semibold tracking-tight">
+                      Recent Invoices
                     </CardTitle>
-                    <CardDescription className="text-xs">
-                      {pendingPayments.length > 0
-                        ? "Client payment proofs awaiting admin approval"
-                        : "Domains & recurring reminders within 30 days"}
-                    </CardDescription>
+                    <Badge
+                      variant="outline"
+                      className="rounded-full bg-background/80 border-border/60 text-[10px] font-mono tabular-nums px-2 py-0"
+                    >
+                      {recentInvoices.length}
+                    </Badge>
                   </div>
-                  <Button variant="ghost" size="sm" asChild className="h-8 text-xs">
-                    <Link href={pendingPayments.length > 0 ? "/finance/invoices" : "/reminders"}>
-                      {pendingPayments.length > 0 ? "Review queue" : "View all"}{" "}
-                      <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </CardHeader>
-                <CardContent className={pendingPayments.length > 0 ? "p-0" : "space-y-2.5"}>
+                  <CardDescription className="text-[11px]">
+                    Latest 5 invoices issued across clients
+                  </CardDescription>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="h-8 rounded-lg px-2.5 text-xs border-primary/20 bg-primary/[0.05] text-primary hover:bg-primary/12 hover:text-primary shrink-0"
+              >
+                <Link href="/finance/invoices">
+                  View all <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="p-0">
+              {recentInvoices.length === 0 ? (
+                <div className="px-6 py-8 text-center text-sm text-muted-foreground">
+                  No invoices recorded yet.
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
+                      <TableHead>Invoice</TableHead>
+                      <TableHead>Client</TableHead>
+                      <TableHead>Due</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-right">Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {recentInvoices.map((inv) => (
+                      <TableRow key={inv.id}>
+                        <TableCell>
+                          <span className="inline-flex items-center rounded-lg bg-muted/60 border border-border/50 px-2 py-0.5 font-mono text-[11px] font-semibold">
+                            {inv.invoiceNumber}
+                          </span>
+                        </TableCell>
+                        <TableCell className="max-w-[160px] truncate text-xs font-medium">
+                          {inv.clientName}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          {formatDate(inv.dueDate)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-xs font-semibold whitespace-nowrap">
+                          {formatCurrency(inv.totalAmount, inv.currency)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "rounded-full text-[10px] font-semibold px-2.5 py-0.5",
+                              getInvoiceBadgeClass(inv.status)
+                            )}
+                          >
+                            {inv.status}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl bg-card/70 border-border/60 shadow-sm overflow-hidden">
+            <CardHeader className="py-3 px-5 border-b border-border/50 bg-muted/20 flex flex-row items-center justify-between space-y-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   {pendingPayments.length > 0 ? (
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-muted/40 hover:bg-muted/40">
-                          <TableHead>Invoice</TableHead>
-                          <TableHead>Client</TableHead>
-                          <TableHead>Method</TableHead>
-                          <TableHead className="text-right">Amount</TableHead>
-                          <TableHead className="text-right">Proof</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {pendingPayments.map((pay) => (
-                          <TableRow key={pay.id}>
-                            <TableCell className="font-mono text-xs font-medium">
-                              {pay.invoiceNumber}
-                            </TableCell>
-                            <TableCell className="max-w-[140px] truncate text-xs">
-                              {pay.clientName}
-                            </TableCell>
-                            <TableCell className="text-xs">
-                              {pay.method.replace(/_/g, " ")}
-                            </TableCell>
-                            <TableCell className="text-right font-mono text-xs whitespace-nowrap">
-                              {formatCurrency(pay.amount, pay.currency)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {pay.proofFileId ? (
-                                <Button variant="ghost" size="sm" asChild className="h-7 px-2 text-xs">
-                                  <a
-                                    href={`/api/files/${pay.proofFileId}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                  >
-                                    View <ExternalLink className="ml-1 h-3 w-3" />
-                                  </a>
-                                </Button>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">—</span>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  ) : upcomingRenewals.length === 0 ? (
-                    <div className="py-8 flex flex-col items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
-                      <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                      <span>All payments verified &amp; no urgent renewals due.</span>
-                    </div>
+                    <ShieldAlert className="h-4 w-4" />
                   ) : (
-                    upcomingRenewals.slice(0, 5).map((item) => (
-                      <div
-                        key={`${item.source}-${item.id}`}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-background/50 p-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold truncate">{item.name}</p>
-                          <p className="text-[11px] text-muted-foreground truncate">
-                            {item.clientName ? `${item.clientName} · ` : ""}
-                            <span className="capitalize">{item.category}</span> ·{" "}
-                            {formatDate(item.dueDate)}
-                          </p>
-                        </div>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "shrink-0 text-[10px] font-mono",
-                            item.daysLeft < 0
-                              ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
-                              : item.daysLeft <= 15
-                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                                : "bg-muted text-muted-foreground"
-                          )}
-                        >
-                          <CalendarClock className="mr-1 h-2.5 w-2.5" />
-                          {item.daysLeft < 0
-                            ? `${Math.abs(item.daysLeft)}d overdue`
-                            : item.daysLeft === 0
-                              ? "Today"
-                              : `in ${item.daysLeft}d`}
-                        </Badge>
-                      </div>
-                    ))
+                    <CalendarClock className="h-4 w-4" />
                   )}
-                </CardContent>
-              </Card>
-            </div>
-          )}
+                </div>
+                <div className="min-w-0">
+                  <CardTitle className="text-sm font-semibold tracking-tight">
+                    {pendingPayments.length > 0
+                      ? "Pending Payment Verifications"
+                      : "Upcoming Renewals"}
+                  </CardTitle>
+                  <CardDescription className="text-[11px]">
+                    {pendingPayments.length > 0
+                      ? "Client payment proofs awaiting admin approval"
+                      : "Domains & recurring reminders within 30 days"}
+                  </CardDescription>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="h-8 rounded-lg px-2.5 text-xs border-primary/20 bg-primary/[0.05] text-primary hover:bg-primary/12 hover:text-primary shrink-0"
+              >
+                <Link href={pendingPayments.length > 0 ? "/finance/invoices" : "/reminders"}>
+                  {pendingPayments.length > 0 ? "Review queue" : "View all"}{" "}
+                  <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </CardHeader>
+            <CardContent className={pendingPayments.length > 0 ? "p-0" : "p-4 space-y-2"}>
+              {pendingPayments.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
+                      <TableHead>Invoice</TableHead>
+                      <TableHead>Client</TableHead>
+                      <TableHead>Method</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-right">Proof</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pendingPayments.map((pay) => (
+                      <TableRow key={pay.id}>
+                        <TableCell>
+                          <span className="inline-flex items-center rounded-lg bg-muted/60 border border-border/50 px-2 py-0.5 font-mono text-[11px] font-semibold">
+                            {pay.invoiceNumber}
+                          </span>
+                        </TableCell>
+                        <TableCell className="max-w-[140px] truncate text-xs font-medium">
+                          {pay.clientName}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {pay.method.replace(/_/g, " ")}
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-xs font-semibold whitespace-nowrap">
+                          {formatCurrency(pay.amount, pay.currency)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {pay.proofFileId ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              asChild
+                              className="h-7 px-2 text-xs rounded-lg hover:bg-primary/10 hover:text-primary"
+                            >
+                              <a
+                                href={`/api/files/${pay.proofFileId}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                View <ExternalLink className="ml-1 h-3 w-3" />
+                              </a>
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : upcomingRenewals.length === 0 ? (
+                <div className="py-8 flex flex-col items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                  <span>All payments verified &amp; no urgent renewals due.</span>
+                </div>
+              ) : (
+                upcomingRenewals.slice(0, 5).map((item) => (
+                  <div
+                    key={`${item.source}-${item.id}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-background/60 px-3.5 py-2.5 hover:border-primary/25 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold truncate">{item.name}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">
+                        {item.clientName ? `${item.clientName} · ` : ""}
+                        <span className="capitalize">{item.category}</span> ·{" "}
+                        {formatDate(item.dueDate)}
+                      </p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "shrink-0 rounded-full text-[10px] font-mono px-2.5 py-0.5",
+                        item.daysLeft < 0
+                          ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                          : item.daysLeft <= 15
+                            ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                            : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      <CalendarClock className="mr-1 h-2.5 w-2.5" />
+                      {item.daysLeft < 0
+                        ? `${Math.abs(item.daysLeft)}d overdue`
+                        : item.daysLeft === 0
+                          ? "Today"
+                          : `in ${item.daysLeft}d`}
+                    </Badge>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
         </div>
       )}
 
@@ -1171,41 +1218,67 @@ function KpiCard({
   accent: "primary" | "success" | "warning" | "info" | "danger" | "muted";
   onClick?: () => void;
 }) {
-  const accentClass: Record<typeof accent, string> = {
-    primary: "bg-primary/10 text-primary",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/15 text-warning-foreground",
-    danger: "bg-rose-500/10 text-rose-600 border-rose-500/20",
-    info: "bg-info/10 text-info",
-    muted: "bg-slate-500/10 text-slate-500/70 border-slate-500/10",
+  const cardTone: Record<typeof accent, string> = {
+    primary: "border-primary/20 bg-gradient-to-br from-primary/[0.07] via-card/80 to-card/60",
+    success: "border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.07] via-card/80 to-card/60",
+    warning: "border-amber-500/30 bg-gradient-to-br from-amber-500/[0.08] via-card/80 to-card/60",
+    danger: "border-rose-500/30 bg-gradient-to-br from-rose-500/[0.08] via-card/80 to-card/60",
+    info: "border-sky-500/20 bg-gradient-to-br from-sky-500/[0.06] via-card/80 to-card/60",
+    muted: "border-border/60 bg-card/65",
+  };
+
+  const iconTone: Record<typeof accent, string> = {
+    primary: "bg-primary/12 text-primary",
+    success: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+    warning: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    danger: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
+    info: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+    muted: "bg-muted text-muted-foreground/75",
+  };
+
+  const valueTone: Record<typeof accent, string> = {
+    primary: "text-foreground",
+    success: "text-emerald-600 dark:text-emerald-400",
+    warning: "text-amber-600 dark:text-amber-400",
+    danger: "text-rose-600 dark:text-rose-400",
+    info: "text-foreground",
+    muted: "text-foreground",
   };
 
   return (
     <Card
       className={cn(
-        "shadow-card transition-all duration-300",
-        onClick &&
-          "cursor-pointer hover:shadow-md hover:-translate-y-0.5 hover:border-muted-foreground/20",
-        accent === "danger" &&
-          "border-rose-500/40 bg-rose-500/10 dark:bg-rose-500/5 shadow-md shadow-rose-500/10",
-        accent === "warning" &&
-          "border-amber-500/30 bg-amber-500/[0.02] dark:bg-amber-500/[0.01] shadow-sm shadow-amber-500/5"
+        "group relative overflow-hidden rounded-2xl border shadow-sm transition-all duration-300",
+        cardTone[accent],
+        onClick && "cursor-pointer hover:shadow-md hover:-translate-y-0.5"
       )}
       onClick={onClick}
     >
-      <CardContent className="p-5">
-        <div className="flex items-start justify-between">
-          <div className="space-y-1 min-w-0">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+      <CardContent className="p-3.5 sm:p-4 flex h-full flex-col justify-between gap-2">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-[10.5px] font-semibold text-muted-foreground uppercase tracking-wider truncate">
               {label}
             </p>
-            <p className="text-2xl font-bold">{value}</p>
-            <p className="text-xs text-muted-foreground">{delta}</p>
+            <p
+              className={cn(
+                "text-xl sm:text-[22px] font-bold font-mono tabular-nums tracking-tight leading-snug truncate",
+                valueTone[accent]
+              )}
+            >
+              {value}
+            </p>
           </div>
-          <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", accentClass[accent])}>
-            <Icon className="h-5 w-5" />
+          <div
+            className={cn(
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105",
+              iconTone[accent]
+            )}
+          >
+            <Icon className="h-4 w-4" />
           </div>
         </div>
+        <p className="text-[11px] text-muted-foreground truncate">{delta}</p>
       </CardContent>
     </Card>
   );
@@ -1269,80 +1342,77 @@ function HoursCard({
   return (
     <Card
       className={cn(
-        "shadow-card overflow-hidden transition-all duration-300",
+        "rounded-2xl border-border/60 bg-card/75 shadow-sm overflow-hidden transition-all duration-300 h-full",
         onClick &&
-          "cursor-pointer hover:shadow-md hover:-translate-y-0.5 hover:border-primary/20"
+          "cursor-pointer hover:shadow-md hover:-translate-y-0.5 hover:border-primary/25"
       )}
       onClick={onClick}
     >
-      <CardContent className="p-5 space-y-3">
-        <div className="flex items-start justify-between">
+      <CardContent className="p-3.5 flex h-full flex-col justify-between gap-2.5">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                {label}
-                {isActive && (
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                  </span>
-                )}
-              </p>
-              {officeRange && (
-                <span className="text-[10px] text-muted-foreground/70 font-medium">
-                  · {officeRange}
-                </span>
-              )}
-            </div>
-            <p className="text-3xl font-bold mt-1.5 font-mono tabular-nums">
-              {h}
-              <span className="text-muted-foreground text-xl">h</span> {m}
-              <span className="text-muted-foreground text-xl">m</span>
-              {leaveCreditMin > 0 && (
-                <span className="text-xs font-normal text-muted-foreground ml-2">
-                  (worked {formatHrMinInline(workedMin)} + leave{" "}
-                  {formatHrMinInline(leaveCreditMin)})
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+              {label}
+              {isActive && (
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                 </span>
               )}
             </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            {officeRange && (
+              <p className="text-[10px] text-muted-foreground/75 truncate mt-0.5">
+                {officeRange}
+              </p>
+            )}
+            <p className="text-xl font-bold mt-1.5 font-mono tabular-nums leading-none">
+              {h}
+              <span className="text-muted-foreground text-sm font-medium">h</span> {m}
+              <span className="text-muted-foreground text-sm font-medium">m</span>
+            </p>
+            {leaveCreditMin > 0 && (
+              <p className="text-[9.5px] text-muted-foreground mt-0.5 truncate">
+                worked {formatHrMinInline(workedMin)} + leave {formatHrMinInline(leaveCreditMin)}
+              </p>
+            )}
+            <p className="text-[10px] text-muted-foreground mt-1 truncate">
               of {targetH}h target
               {!isComplete && remainingMin > 0 && (
-                <span className={cn("ml-1.5 font-semibold", tone.text)}>
-                  · {remH}h {remM}m to go
+                <span className={cn("ml-1 font-semibold", tone.text)}>
+                  · {remH}h {remM}m left
                 </span>
               )}
               {isComplete && (
-                <span className="ml-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
-                  · target met ✓
+                <span className="ml-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                  · met ✓
                 </span>
               )}
             </p>
           </div>
           <div
             className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-lg shrink-0",
+              "flex h-8 w-8 items-center justify-center rounded-xl shrink-0",
               tone.bg,
               tone.text
             )}
           >
-            <Clock className="h-5 w-5" />
+            <Clock className="h-4 w-4" />
           </div>
         </div>
 
         {(isOnLeave || isHalfDayLeave) && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {isHalfDayLeave ? (
               <Badge
                 variant="outline"
-                className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px] font-bold"
+                className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[9px] font-bold px-2 py-0"
               >
                 ½ DAY LEAVE · 4h credited
               </Badge>
             ) : isOnLeave ? (
               <Badge
                 variant="outline"
-                className="bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20 text-[10px] font-bold"
+                className="bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20 text-[9px] font-bold px-2 py-0"
               >
                 FULL DAY LEAVE · 8h credited
               </Badge>
@@ -1350,16 +1420,16 @@ function HoursCard({
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <div className={cn("h-2 rounded-full overflow-hidden border", tone.bg, tone.border)}>
+        <div className="space-y-1">
+          <div className={cn("h-1.5 rounded-full overflow-hidden border", tone.bg, tone.border)}>
             <div
               className={cn("h-full bg-gradient-to-r transition-all duration-500", tone.bar)}
               style={{ width: `${progress}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-            <span className="italic truncate flex-1 mr-2">{subtitle}</span>
-            <span className={cn("font-mono font-bold", tone.text)}>
+          <div className="flex items-center justify-between text-[9.5px] text-muted-foreground gap-1.5">
+            <span className="italic truncate flex-1">{subtitle}</span>
+            <span className={cn("font-mono font-bold shrink-0", tone.text)}>
               {progress >= 100
                 ? "100%"
                 : `${Math.min(99.9, Number(progress.toFixed(1)))}%`}

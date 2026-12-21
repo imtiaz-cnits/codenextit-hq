@@ -112,7 +112,7 @@ export function GeneratorLogsTabs({
   onDeleteMaintenance,
 }: GeneratorLogsTabsProps) {
   const [search, setSearch] = React.useState("");
-  const [pageSize, setPageSize] = React.useState(10);
+  const [pageSize, setPageSize] = React.useState(20);
   const [runPage, setRunPage] = React.useState(1);
 
   const generatorNameById = React.useMemo(() => {
@@ -339,34 +339,34 @@ export function GeneratorLogsTabs({
     <Tabs defaultValue="overview" className="space-y-6">
       {/* Exact v1 5-Tab Bar (the reference template in .agents/rules/cnit.md) */}
       <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
-        <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[750px] p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap md:grid-cols-5">
+        <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[750px] p-1 h-auto bg-card/75 border border-primary/12 rounded-2xl cnit-glow-surface gap-1 whitespace-nowrap md:grid-cols-5">
           <TabsTrigger
             value="overview"
-            className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+            className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
           >
             <Activity className="h-4 w-4" /> Overview
           </TabsTrigger>
           <TabsTrigger
             value="runs"
-            className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+            className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
           >
             <Clock className="h-4 w-4" /> Run Logs
           </TabsTrigger>
           <TabsTrigger
             value="refuels"
-            className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+            className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
           >
             <Fuel className="h-4 w-4" /> Refueling
           </TabsTrigger>
           <TabsTrigger
             value="maintenance"
-            className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+            className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
           >
             <Wrench className="h-4 w-4" /> Service
           </TabsTrigger>
           <TabsTrigger
             value="inventory"
-            className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+            className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
           >
             <Settings className="h-4 w-4" /> Equipment
           </TabsTrigger>
@@ -387,7 +387,7 @@ export function GeneratorLogsTabs({
 
       {/* TAB 2: RUN LOGS */}
       <TabsContent value="runs" className="outline-none space-y-4 mt-0">
-        <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+        <Card className="bg-card/60 border-border/60 shadow-sm overflow-hidden">
           <CardHeader className="flex flex-col gap-4 border-b border-border/40 pb-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>

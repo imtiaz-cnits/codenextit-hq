@@ -12,6 +12,7 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
 import {
   deleteMaintenanceLog,
   deleteRefuelingLog,
@@ -144,90 +145,87 @@ export function GeneratorView({ initialData }: GeneratorViewProps) {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Exact v1 Header */}
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Generator Log System</h1>
-          <p className="text-muted-foreground mt-1">
-            Track grid outage runtimes, operator signatures, and petrol/mobil purchases.
-          </p>
-        </div>
+    <div className="space-y-4 animate-fade-in">
+      <PageHeroBanner
+        icon={<Zap className="h-5 w-5" />}
+        title="Generator Log System"
+        description="Track grid outage runtimes, operator signatures, and petrol/mobil purchases."
+        actions={
+          selectedGenerator ? (
+            <>
+              {data.generators.length > 1 && (
+                <Select
+                  value={selectedGenerator.id}
+                  onValueChange={(id) => void refreshDashboard({ generatorId: id })}
+                >
+                  <SelectTrigger className="h-10 min-w-[180px] rounded-xl bg-background/80 cursor-pointer">
+                    <SelectValue placeholder="Select generator" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {data.generators.map((g) => (
+                      <SelectItem key={g.id} value={g.id}>
+                        {g.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
 
-        {selectedGenerator && (
-          <div className="flex items-center gap-2 flex-wrap">
-            {data.generators.length > 1 && (
-              <Select
-                value={selectedGenerator.id}
-                onValueChange={(id) => void refreshDashboard({ generatorId: id })}
-              >
-                <SelectTrigger className="h-9 min-w-[180px] cursor-pointer">
-                  <SelectValue placeholder="Select generator" />
-                </SelectTrigger>
-                <SelectContent>
-                  {data.generators.map((g) => (
-                    <SelectItem key={g.id} value={g.id}>
-                      {g.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+              {!data.activeRun && (
+                <Button
+                  type="button"
+                  onClick={() => setStartRunOpen(true)}
+                  className="gap-1.5 gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 h-10 px-4 rounded-xl font-semibold cursor-pointer"
+                >
+                  <Play className="h-4 w-4 fill-current" /> Start Run
+                </Button>
+              )}
 
-            {!data.activeRun && (
               <Button
                 type="button"
-                onClick={() => setStartRunOpen(true)}
-                className="gap-1.5 cursor-pointer"
+                variant="outline"
+                onClick={() => {
+                  setEditingRun(null);
+                  setManualRunOpen(true);
+                }}
+                className="gap-1.5 h-10 px-3.5 rounded-xl bg-background/70 cursor-pointer"
               >
-                <Play className="h-4 w-4 fill-current" /> Start Run
+                <Clock className="h-4 w-4" /> Manual Run
               </Button>
-            )}
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setEditingRun(null);
-                setManualRunOpen(true);
-              }}
-              className="gap-1.5 cursor-pointer"
-            >
-              <Clock className="h-4 w-4" /> Manual Run
-            </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRefuelOpen(true)}
+                className="gap-1.5 h-10 px-3.5 rounded-xl bg-background/70 cursor-pointer"
+              >
+                <Fuel className="h-4 w-4" /> Log Refueling
+              </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setRefuelOpen(true)}
-              className="gap-1.5 cursor-pointer"
-            >
-              <Fuel className="h-4 w-4" /> Log Refueling
-            </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMaintOpen(true)}
+                className="gap-1.5 h-10 px-3.5 rounded-xl bg-background/70 cursor-pointer"
+              >
+                <Wrench className="h-4 w-4" /> Log Service
+              </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setMaintOpen(true)}
-              className="gap-1.5 cursor-pointer"
-            >
-              <Wrench className="h-4 w-4" /> Log Service
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => void refreshDashboard()}
-              disabled={isRefreshing}
-              className="h-9 w-9 cursor-pointer"
-              title="Refresh logs"
-            >
-              <RefreshCw className={cn("h-4 w-4", isRefreshing && "animate-spin")} />
-            </Button>
-          </div>
-        )}
-      </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => void refreshDashboard()}
+                disabled={isRefreshing}
+                className="h-10 w-10 rounded-xl cursor-pointer"
+                title="Refresh logs"
+              >
+                <RefreshCw className={cn("h-4 w-4", isRefreshing && "animate-spin")} />
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
 
       {/* Live Active Run Banner + Start/Stop Dialogs + 30s Polling */}
       <GeneratorRunPanel

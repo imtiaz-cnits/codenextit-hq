@@ -59,10 +59,10 @@ export function NotesFolderGrid({
           <Card
             key={folder.id}
             className={cn(
-              "group relative flex items-center justify-between p-3 rounded-xl border transition-all duration-200 overflow-hidden",
+              "group relative flex items-center justify-between p-3 rounded-2xl border transition-all duration-200 overflow-hidden cnit-glow-surface",
               highlightCardStyle
-                ? "bg-card/65 border-border/50 hover:shadow-md hover:border-primary/40"
-                : "border-border/60 hover:border-primary/40 bg-card hover:bg-muted/10 shadow-none"
+                ? "bg-card/75 border-primary/15 hover:shadow-md hover:border-primary/40"
+                : "border-primary/12 hover:border-primary/40 bg-card/75 hover:bg-muted/10"
             )}
           >
             <div

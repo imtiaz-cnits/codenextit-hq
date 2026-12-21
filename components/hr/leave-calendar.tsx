@@ -65,7 +65,7 @@ export function TeamLeaveCalendar({ leaves }: TeamLeaveCalendarProps) {
   }
 
   return (
-    <Card className="bg-card/45 border-border/50 shadow-md overflow-hidden">
+    <Card className="bg-card/60 border-border/60 shadow-md overflow-hidden">
       <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b bg-muted/5 p-4 sm:p-6">
         <div>
           <CardTitle className="text-lg sm:text-xl font-bold flex items-center gap-2 text-primary">

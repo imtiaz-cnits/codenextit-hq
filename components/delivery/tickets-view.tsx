@@ -30,6 +30,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -223,25 +226,25 @@ export function TicketsView({ initialData }: TicketsViewProps) {
     }
   };
 
+  const pager = usePagination(filtered, 20);
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Support Tickets</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Client-reported issues, inbound webhooks, and internal engineering threads.
-          </p>
-        </div>
-        <Button
-          type="button"
-          className="shadow-elegant gradient-primary cursor-pointer"
-          onClick={() => setCreateOpen(true)}
-        >
-          <Plus className="h-4 w-4 mr-1.5" />
-          New Ticket
-        </Button>
-      </div>
+      <PageHeroBanner
+        icon={<MessageSquare className="h-5 w-5" />}
+        title="Support Tickets"
+        description="Client-reported issues, inbound webhooks, and internal engineering threads."
+        actions={
+          <Button
+            type="button"
+            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+            onClick={() => setCreateOpen(true)}
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            New Ticket
+          </Button>
+        }
+      />
 
       {/* Signature v1 Clickable Status Filter Pill Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -256,7 +259,7 @@ export function TicketsView({ initialData }: TicketsViewProps) {
                 "rounded-xl border p-3.5 text-left transition-all duration-200 cursor-pointer",
                 active
                   ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                  : "bg-card/45 border-border/50 hover:bg-accent/50 hover:border-border"
+                  : "bg-card/70 border-primary/12 cnit-glow-surface hover:bg-accent/50 hover:border-primary/30"
               )}
             >
               <div
@@ -274,15 +277,16 @@ export function TicketsView({ initialData }: TicketsViewProps) {
       </div>
 
       {/* Glassmorphic Filter Bar */}
-      <div className="bg-card/45 backdrop-blur-sm border border-border/40 p-3.5 rounded-2xl flex flex-col sm:flex-row gap-2.5">
+      <div className="bg-card/70 backdrop-blur-sm border border-primary/12 cnit-glow-surface p-3.5 rounded-2xl flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
           <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search subject, client, project, description..."
-            className="pl-9 h-9 bg-background/60"
+            className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
           />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
         </div>
         <Select value={priorityFilter} onValueChange={setPriorityFilter}>
           <SelectTrigger className="h-9 w-full sm:w-44 bg-background/60">
@@ -299,7 +303,7 @@ export function TicketsView({ initialData }: TicketsViewProps) {
       </div>
 
       {filtered.length === 0 ? (
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="py-14 text-center text-sm text-muted-foreground">
             No support tickets match the current view.
           </CardContent>
@@ -307,7 +311,7 @@ export function TicketsView({ initialData }: TicketsViewProps) {
       ) : (
         <>
           <div className="hidden md:block">
-            <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+            <Card className="bg-card/75 border-primary/12 shadow-sm overflow-hidden">
               <CardHeader className="py-3.5 px-5 border-b border-border/40 flex flex-row items-center justify-between">
                 <CardTitle className="text-sm font-semibold">
                   Support Queue ({filtered.length})
@@ -340,7 +344,7 @@ export function TicketsView({ initialData }: TicketsViewProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((t) => (
+                  {pager.pageItems.map((t) => (
                     <TableRow
                       key={t.id}
                       onClick={() => setActiveTicketId(t.id)}
@@ -424,11 +428,11 @@ export function TicketsView({ initialData }: TicketsViewProps) {
           </div>
 
           <div className="md:hidden space-y-3">
-            {filtered.map((t) => (
+            {pager.pageItems.map((t) => (
               <Card
                 key={t.id}
                 onClick={() => setActiveTicketId(t.id)}
-                className="group overflow-hidden transition-all duration-300 bg-card/65 border border-border/50 cursor-pointer"
+                className="group overflow-hidden transition-all duration-300 bg-card/75 border border-primary/12 cursor-pointer"
               >
                 <CardContent className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
@@ -492,6 +496,16 @@ export function TicketsView({ initialData }: TicketsViewProps) {
           </div>
         </>
       )}
+
+      <DataPagination
+        page={pager.page}
+        totalPages={pager.totalPages}
+        totalItems={pager.totalItems}
+        startIndex={pager.startIndex}
+        endIndex={pager.endIndex}
+        onPageChange={pager.setPage}
+        className="mt-3"
+      />
 
       {/* Create Ticket Sheet */}
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>

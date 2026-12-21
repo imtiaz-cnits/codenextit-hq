@@ -18,6 +18,9 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
+import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
+import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   deleteAgreement,
   listAgreements,
@@ -155,61 +158,69 @@ export function AgreementsView({
     await refreshAgreements();
   }
 
+  const pager = usePagination(filtered, 20);
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Client Agreements</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage client contracts, setup fees, recurring maintenance retainers, and custom milestones.
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setSheetOpen(true);
-          }}
-          className="cursor-pointer"
-        >
-          <Plus className="h-4 w-4 mr-1.5" /> New Agreement
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<FileSpreadsheet className="h-5 w-5" />}
+        title="Client Agreements"
+        badge={
+          <Badge
+            variant="outline"
+            className="rounded-full bg-primary/10 text-primary border-primary/20 text-[11px] font-medium px-2.5 py-0.5"
+          >
+            {agreements.length} Total
+          </Badge>
+        }
+        description="Manage client contracts, setup fees, recurring maintenance retainers, and custom milestones."
+        actions={
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setSheetOpen(true);
+            }}
+            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+          >
+            <Plus className="h-4 w-4 mr-1.5" /> New Agreement
+          </Button>
+        }
+      />
 
       <Tabs
         value={statusTab}
         onValueChange={(v) => setStatusTab(v as "ALL" | AgreementStatus)}
         className="space-y-4"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-card/45 backdrop-blur-sm border border-border/40 p-3.5 rounded-2xl">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-card/70 backdrop-blur-sm border border-primary/12 cnit-glow-surface p-3.5 rounded-2xl">
           <div className="overflow-x-auto pb-1 lg:pb-0 -mx-1 px-1 scrollbar-hide bg-transparent border-none">
-            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[750px] md:grid-cols-5 p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap">
+            <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[750px] md:grid-cols-5 p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap">
               <TabsTrigger
                 value="ALL"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <FileSpreadsheet className="h-4 w-4" /> All ({agreements.length})
               </TabsTrigger>
               <TabsTrigger
                 value="ACTIVE"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <CheckCircle2 className="h-4 w-4" /> Active
               </TabsTrigger>
               <TabsTrigger
                 value="DRAFT"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <Clock className="h-4 w-4" /> Draft
               </TabsTrigger>
               <TabsTrigger
                 value="COMPLETED"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <FileText className="h-4 w-4" /> Completed
               </TabsTrigger>
               <TabsTrigger
                 value="TERMINATED"
-                className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+                className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
               >
                 <XCircle className="h-4 w-4" /> Terminated
               </TabsTrigger>
@@ -223,8 +234,9 @@ export function AgreementsView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search agreements..."
-                className="pl-9"
+                className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
               />
+            {search && <SearchClearButton onClick={() => setSearch("")} />}
             </div>
             <Select value={clientFilter} onValueChange={setClientFilter}>
               <SelectTrigger className="w-full sm:w-44 cursor-pointer">
@@ -244,7 +256,7 @@ export function AgreementsView({
 
         <TabsContent value={statusTab} className="outline-none">
           {filtered.length === 0 ? (
-            <Card className="bg-card/45 border-border/50 shadow-sm">
+            <Card className="bg-card/75 border-primary/12 shadow-sm">
               <CardContent className="py-16 text-center space-y-2 text-muted-foreground">
                 <FileText className="h-10 w-10 mx-auto opacity-50" />
                 <p className="font-semibold text-foreground">No Agreements Found</p>
@@ -255,13 +267,13 @@ export function AgreementsView({
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filtered.map((ag) => {
+              {pager.pageItems.map((ag) => {
                 const paidInst = ag.customInstallments.filter((i) => i.status === "paid").length;
                 return (
                   <Card
                     key={ag.id}
                     onClick={() => setSelectedId(ag.id)}
-                    className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50 cursor-pointer"
+                    className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12 cursor-pointer"
                   >
                     <CardHeader className="pb-3 flex flex-row items-start justify-between space-y-0 gap-2">
                       <div className="space-y-1 min-w-0">
@@ -327,6 +339,15 @@ export function AgreementsView({
               })}
             </div>
           )}
+          <DataPagination
+            page={pager.page}
+            totalPages={pager.totalPages}
+            totalItems={pager.totalItems}
+            startIndex={pager.startIndex}
+            endIndex={pager.endIndex}
+            onPageChange={pager.setPage}
+            className="mt-3"
+          />
         </TabsContent>
       </Tabs>
 

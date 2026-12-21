@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeroBanner } from "@/components/ui/page-banner";
 import {
   adminDeleteAttendanceLog,
   clockIn,
@@ -188,7 +189,7 @@ function renderRosterStatusPills(
 export function AttendanceView({ initialData }: AttendanceViewProps) {
   const [data, setData] = useState<AttendanceDashboardPayload>(initialData);
   const [loadingRange, setLoadingRange] = useState(false);
-  const [punching, setPunching] = useState(false);
+  const [punchingEmpId, setPunchingEmpId] = useState<string | null>(null);
   const [overrideHoliday, setOverrideHoliday] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -224,10 +225,11 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
     setData(res.data);
   }
 
-  async function handleClockIn() {
-    setPunching(true);
-    const res = await clockIn({ overrideHoliday });
-    setPunching(false);
+  async function handleClockIn(employeeId?: string) {
+    const key = employeeId ?? myRoster?.employee.id ?? "__self";
+    setPunchingEmpId(key);
+    const res = await clockIn({ employeeId, overrideHoliday });
+    setPunchingEmpId(null);
     if (!res.ok) {
       toast.error(res.error);
       return;
@@ -236,10 +238,11 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
     await refreshDashboard();
   }
 
-  async function handleClockOut() {
-    setPunching(true);
-    const res = await clockOut();
-    setPunching(false);
+  async function handleClockOut(employeeId?: string) {
+    const key = employeeId ?? myRoster?.employee.id ?? "__self";
+    setPunchingEmpId(key);
+    const res = await clockOut(employeeId ? { employeeId } : undefined);
+    setPunchingEmpId(null);
     if (!res.ok) {
       toast.error(res.error);
       return;
@@ -286,6 +289,7 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
 
   const myRoster = data.myTodayRoster;
   const myLog = myRoster?.log ?? null;
+  const punchingSelf = Boolean(myRoster && punchingEmpId === myRoster.employee.id);
   const cooldownRemainingMin =
     myLog?.clockIn && !myLog.clockOut
       ? Math.max(0, Math.ceil((new Date(myLog.clockIn).getTime() + 30 * 60000 - nowMs) / 60000))
@@ -317,39 +321,37 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
   }, [data.today]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Attendance Management</h1>
-          <p className="text-muted-foreground mt-1">
-            Monitor and report employee presence · Asia/Dhaka ({data.officeSettings.officeStart} –{" "}
-            {data.officeSettings.officeEnd})
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setLatePermOpen(true)}
-            className="border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 font-semibold cursor-pointer"
-          >
-            <Timer className="h-4 w-4 mr-1.5" />
-            {data.isAdmin ? "Late Permission" : "Request Late Permission"}
-          </Button>
-          {data.isAdmin && (
+    <div className="space-y-4">
+      <PageHeroBanner
+        icon={<Clock className="h-5 w-5" />}
+        title="Attendance Management"
+        description={`Monitor and report employee presence · Asia/Dhaka (${data.officeSettings.officeStart} – ${data.officeSettings.officeEnd})`}
+        actions={
+          <>
             <Button
               type="button"
-              onClick={() => {
-                setEditingLog(null);
-                setManualOpen(true);
-              }}
-              className="cursor-pointer"
+              variant="outline"
+              onClick={() => setLatePermOpen(true)}
+              className="h-10 px-3.5 rounded-xl border-blue-500/30 bg-blue-500/[0.06] text-blue-600 dark:text-blue-400 hover:bg-blue-500/15 font-medium cursor-pointer"
             >
-              <Plus className="h-4 w-4 mr-1.5" /> Manual Entry
+              <Timer className="h-4 w-4 mr-1.5" />
+              {data.isAdmin ? "Late Permission" : "Request Late Permission"}
             </Button>
-          )}
-        </div>
-      </div>
+            {data.isAdmin && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setEditingLog(null);
+                  setManualOpen(true);
+                }}
+                className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+              >
+                <Plus className="h-4 w-4 mr-1.5" /> Manual Entry
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* Self Clock-In / Clock-Out Gradient Hero Card */}
       {myRoster && (
@@ -409,11 +411,11 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
               {!myLog?.clockIn ? (
                 <Button
                   type="button"
-                  disabled={!canClockIn || punching}
-                  onClick={() => void handleClockIn()}
+                  disabled={!canClockIn || punchingSelf}
+                  onClick={() => void handleClockIn(myRoster?.employee.id)}
                   className="font-bold shadow-sm cursor-pointer"
                 >
-                  {punching ? (
+                  {punchingSelf ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
                   ) : (
                     <LogIn className="h-4 w-4 mr-1.5" />
@@ -424,11 +426,11 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={punching || cooldownRemainingMin > 0}
-                  onClick={() => void handleClockOut()}
+                  disabled={punchingSelf || cooldownRemainingMin > 0}
+                  onClick={() => void handleClockOut(myRoster?.employee.id)}
                   className="border-primary text-primary hover:bg-primary/5 font-bold cursor-pointer"
                 >
-                  {punching ? (
+                  {punchingSelf ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
                   ) : cooldownRemainingMin > 0 ? (
                     <Lock className="h-4 w-4 mr-1.5 shrink-0 animate-pulse text-amber-500" />
@@ -454,7 +456,7 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-4">
             <div className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
               Present Today
@@ -464,7 +466,7 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-4">
             <div className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
               Late Today
@@ -472,7 +474,7 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
             <div className="text-2xl font-bold mt-1 text-rose-500">{lateTodayCount}</div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-4">
             <div className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
               On Leave Today
@@ -480,7 +482,7 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
             <div className="text-2xl font-bold mt-1 text-amber-500">{leaveTodayCount}</div>
           </CardContent>
         </Card>
-        <Card className="bg-card/45 border-border/50 shadow-sm">
+        <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-4">
             <div className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
               Holidays Scheduled
@@ -493,28 +495,28 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
       {/* Main Responsive Tabs */}
       <Tabs defaultValue="roster" className="space-y-5">
         <div className="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide bg-transparent border-none">
-          <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[750px] md:grid-cols-4 p-1 h-auto bg-muted/50 rounded-xl whitespace-nowrap">
+          <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[750px] md:grid-cols-4 p-1 h-auto bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap">
             <TabsTrigger
               value="roster"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <Clock className="h-4 w-4" /> Today&apos;s Roster
             </TabsTrigger>
             <TabsTrigger
               value="reports"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <FileSpreadsheet className="h-4 w-4" /> Reports
             </TabsTrigger>
             <TabsTrigger
               value="late_permissions"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <Timer className="h-4 w-4" /> Late Permissions ({data.latePermissions.length})
             </TabsTrigger>
             <TabsTrigger
               value="holidays"
-              className="gap-2 px-4 py-[8px] rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm cursor-pointer transition-all"
+              className="gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
             >
               <CalendarDays className="h-4 w-4" /> Holidays ({data.holidays.length})
             </TabsTrigger>
@@ -571,6 +573,17 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                   <TableBody>
                     {data.roster.map((item) => {
                       const isSelf = myRoster?.employee.id === item.employee.id;
+                      const canManageRow = isSelf || data.isAdmin;
+                      const rowPunching = punchingEmpId === item.employee.id;
+                      const rowCooldownMin =
+                        item.log?.clockIn && !item.log.clockOut
+                          ? Math.max(
+                              0,
+                              Math.ceil(
+                                (new Date(item.log.clockIn).getTime() + 30 * 60000 - nowMs) / 60000
+                              )
+                            )
+                          : 0;
                       const empStart = item.employee.officeStart ?? data.officeSettings.officeStart;
                       const empBeforeStart = isBeforeDhakaTime(nowMs, empStart);
                       return (
@@ -626,30 +639,45 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                             )}
                           </TableCell>
                           <TableCell className="text-right">
-                            {isSelf ? (
-                              !item.log?.clockIn ? (
+                            {canManageRow ? (
+                              !item.log?.clockIn && item.leaveType === "FULL_DAY" ? (
+                                <Badge variant="outline" className="bg-muted/50 border-dashed">
+                                  On Leave
+                                </Badge>
+                              ) : !item.log?.clockIn && isNonWorkingDay && !overrideHoliday ? (
+                                <Badge variant="outline" className="bg-muted/50 border-dashed">
+                                  Holiday
+                                </Badge>
+                              ) : !item.log?.clockIn ? (
                                 <Button
                                   type="button"
                                   size="sm"
-                                  disabled={!canClockIn || punching}
-                                  onClick={() => void handleClockIn()}
-                                  className="h-8 text-xs font-bold cursor-pointer"
+                                  disabled={rowPunching}
+                                  onClick={() => void handleClockIn(item.employee.id)}
+                                  className="h-8 text-xs font-bold bg-primary hover:bg-primary/90 shadow-sm cursor-pointer"
                                 >
-                                  <LogIn className="h-3.5 w-3.5 mr-1" /> Clock in
+                                  {rowPunching ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                                  ) : (
+                                    <LogIn className="h-3.5 w-3.5 mr-1" />
+                                  )}
+                                  Clock in
                                 </Button>
                               ) : !item.log.clockOut ? (
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  disabled={punching || cooldownRemainingMin > 0}
-                                  onClick={() => void handleClockOut()}
+                                  disabled={rowPunching || rowCooldownMin > 0}
+                                  onClick={() => void handleClockOut(item.employee.id)}
                                   className="h-8 text-xs font-bold border-primary text-primary hover:bg-primary/5 cursor-pointer"
                                 >
-                                  {cooldownRemainingMin > 0 ? (
+                                  {rowPunching ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                                  ) : rowCooldownMin > 0 ? (
                                     <>
                                       <Lock className="h-3 w-3 mr-1 animate-pulse text-amber-500" />
-                                      Locked ({cooldownRemainingMin}m)
+                                      Locked ({rowCooldownMin}m)
                                     </>
                                   ) : (
                                     <>
@@ -658,8 +686,8 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                                   )}
                                 </Button>
                               ) : (
-                                <span className="text-xs text-emerald-600 font-semibold">
-                                  Completed
+                                <span className="text-[10px] font-bold text-muted-foreground bg-muted/30 px-2 py-1 rounded">
+                                  COMPLETED
                                 </span>
                               )
                             ) : (
@@ -680,6 +708,17 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
               <div className="md:hidden space-y-3 p-1">
                 {data.roster.map((item) => {
                   const isSelf = myRoster?.employee.id === item.employee.id;
+                  const canManageRow = isSelf || data.isAdmin;
+                  const rowPunching = punchingEmpId === item.employee.id;
+                  const rowCooldownMin =
+                    item.log?.clockIn && !item.log.clockOut
+                      ? Math.max(
+                          0,
+                          Math.ceil(
+                            (new Date(item.log.clockIn).getTime() + 30 * 60000 - nowMs) / 60000
+                          )
+                        )
+                      : 0;
                   const empStart = item.employee.officeStart ?? data.officeSettings.officeStart;
                   const empBeforeStart = isBeforeDhakaTime(nowMs, empStart);
                   return (
@@ -745,30 +784,56 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                           overrideHoliday,
                           empBeforeStart
                         )}
-                        {isSelf && !item.log?.clockIn && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={!canClockIn || punching}
-                            onClick={() => void handleClockIn()}
-                            className="h-8 text-[11px] font-bold shrink-0 cursor-pointer"
-                          >
-                            <LogIn className="h-3 w-3 mr-1" /> Clock in
-                          </Button>
-                        )}
-                        {isSelf && item.log?.clockIn && !item.log.clockOut && (
+                        {canManageRow &&
+                          !item.log?.clockIn &&
+                          item.leaveType === "FULL_DAY" && (
+                            <Badge variant="outline" className="bg-muted/50 border-dashed shrink-0">
+                              On Leave
+                            </Badge>
+                          )}
+                        {canManageRow &&
+                          !item.log?.clockIn &&
+                          item.leaveType !== "FULL_DAY" &&
+                          isNonWorkingDay &&
+                          !overrideHoliday && (
+                            <Badge variant="outline" className="bg-muted/50 border-dashed shrink-0">
+                              Holiday
+                            </Badge>
+                          )}
+                        {canManageRow &&
+                          !item.log?.clockIn &&
+                          item.leaveType !== "FULL_DAY" &&
+                          (!isNonWorkingDay || overrideHoliday) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={rowPunching}
+                              onClick={() => void handleClockIn(item.employee.id)}
+                              className="h-8 text-[11px] font-bold shrink-0 cursor-pointer"
+                            >
+                              {rowPunching ? (
+                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                              ) : (
+                                <LogIn className="h-3 w-3 mr-1" />
+                              )}
+                              Clock in
+                            </Button>
+                          )}
+                        {canManageRow && item.log?.clockIn && !item.log.clockOut && (
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={punching || cooldownRemainingMin > 0}
-                            onClick={() => void handleClockOut()}
+                            disabled={rowPunching || rowCooldownMin > 0}
+                            onClick={() => void handleClockOut(item.employee.id)}
                             className="border-primary text-primary hover:bg-primary/5 h-8 text-[11px] font-bold shrink-0 cursor-pointer"
                           >
-                            {cooldownRemainingMin > 0 ? (
+                            {rowPunching ? (
+                              <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                            ) : rowCooldownMin > 0 ? (
                               <>
                                 <Lock className="h-3 w-3 mr-1 shrink-0 animate-pulse text-amber-500" />
-                                Locked ({cooldownRemainingMin}m)
+                                Locked ({rowCooldownMin}m)
                               </>
                             ) : (
                               <>
@@ -776,6 +841,11 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                               </>
                             )}
                           </Button>
+                        )}
+                        {canManageRow && item.log?.clockIn && item.log.clockOut && (
+                          <span className="text-[10px] font-bold text-muted-foreground bg-muted/30 px-2 py-1 rounded shrink-0">
+                            COMPLETED
+                          </span>
                         )}
                       </div>
                     </div>
@@ -813,13 +883,13 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
         {/* Tab 3: Late Permissions */}
         <TabsContent value="late_permissions" className="outline-none space-y-3">
           {data.latePermissions.length === 0 ? (
-            <Card className="bg-card/45 border-border/50 shadow-sm">
+            <Card className="bg-card/75 border-primary/12 shadow-sm">
               <CardContent className="py-12 text-center text-sm text-muted-foreground">
                 No late arrival permissions recorded.
               </CardContent>
             </Card>
           ) : (
-            <Card className="bg-card/45 border-border/50 shadow-sm overflow-hidden">
+            <Card className="bg-card/75 border-primary/12 shadow-sm overflow-hidden">
               <Table>
                 <TableHeader className="bg-muted/30">
                   <TableRow>
@@ -905,7 +975,7 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
           />
 
           {data.holidays.length === 0 ? (
-            <Card className="bg-card/45 border-border/50 shadow-sm">
+            <Card className="bg-card/75 border-primary/12 shadow-sm">
               <CardContent className="py-12 text-center text-sm text-muted-foreground">
                 No company holidays configured yet.
               </CardContent>
@@ -915,7 +985,7 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
               {data.holidays.map((h) => (
                 <Card
                   key={h.id}
-                  className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/65 border border-border/50 flex items-center justify-between p-4"
+                  className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12 flex items-center justify-between p-4"
                 >
                   <div className="flex items-start gap-3 min-w-0">
                     <div className="h-9 w-9 rounded-lg bg-orange-500/10 text-orange-600 flex items-center justify-center shrink-0">
