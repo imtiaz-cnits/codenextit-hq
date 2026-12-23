@@ -450,7 +450,7 @@ export function GeneratorLogsTabs({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search operator, date, notes..."
-                  className="pl-8 h-9 text-xs"
+                  className="pl-8 h-10 rounded-xl text-xs"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">

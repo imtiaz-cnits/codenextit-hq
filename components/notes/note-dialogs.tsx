@@ -700,7 +700,7 @@ export function VaultEmbedDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search vault credentials..."
-              className="pl-9 h-9 rounded-xl"
+              className="pl-9 h-10 rounded-xl"
             />
           </div>
 

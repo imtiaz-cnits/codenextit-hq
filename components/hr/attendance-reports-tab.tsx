@@ -231,7 +231,7 @@ export function AttendanceReportsTab({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="flex-1 sm:flex-none h-9 font-semibold border-primary/50 text-primary hover:bg-primary/5 cursor-pointer"
+                className="flex-1 sm:flex-none h-10 font-semibold border-primary/50 text-primary hover:bg-primary/5 cursor-pointer"
                 onClick={onOpenManualEntry}
               >
                 <Plus className="h-4 w-4 mr-1.5" /> Manual Entry
@@ -243,7 +243,7 @@ export function AttendanceReportsTab({
               size="sm"
               disabled={exportingPdf}
               onClick={() => void handleExportPdf()}
-              className="flex-1 sm:flex-none h-9 font-semibold cursor-pointer"
+              className="flex-1 sm:flex-none h-10 font-semibold cursor-pointer"
             >
               {exportingPdf ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
@@ -267,7 +267,7 @@ export function AttendanceReportsTab({
               value={rangeType}
               onValueChange={(v) => void handlePresetChange(v as RangePreset)}
             >
-              <SelectTrigger className="w-full sm:w-[150px] py-[6px] h-9 rounded-lg shadow-sm cursor-pointer">
+              <SelectTrigger className="w-full sm:w-[150px] py-[6px] h-10 rounded-xl shadow-sm cursor-pointer">
                 <SelectValue placeholder="Date range" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -328,7 +328,7 @@ export function AttendanceReportsTab({
                 value={employeeFilter}
                 onValueChange={(v) => void handleEmployeeChange(v)}
               >
-                <SelectTrigger className="w-full sm:w-[180px] py-[6px] h-9 rounded-lg shadow-sm cursor-pointer">
+                <SelectTrigger className="w-full sm:w-[180px] py-[6px] h-10 rounded-xl shadow-sm cursor-pointer">
                   <SelectValue placeholder="All Employees" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -354,7 +354,7 @@ export function AttendanceReportsTab({
                 setCurrentPage(1);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[150px] py-[6px] h-9 rounded-lg shadow-sm cursor-pointer">
+              <SelectTrigger className="w-full sm:w-[150px] py-[6px] h-10 rounded-xl shadow-sm cursor-pointer">
                 <SelectValue placeholder="All Status" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth-context";
 import { avatarColor, initials } from "@/lib/format";
@@ -295,9 +296,8 @@ export function ProfileTab({ initialProfile }: ProfileTabProps) {
             {hasCredPassword && (
               <div className="space-y-1.5">
                 <Label htmlFor="current-password">Current Password</Label>
-                <Input
+                <PasswordInput
                   id="current-password"
-                  type="password"
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
@@ -307,9 +307,8 @@ export function ProfileTab({ initialProfile }: ProfileTabProps) {
             )}
             <div className="space-y-1.5">
               <Label htmlFor="new-password">New Password</Label>
-              <Input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 required
                 minLength={8}
                 value={newPassword}
@@ -319,9 +318,8 @@ export function ProfileTab({ initialProfile }: ProfileTabProps) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="confirm-password">Confirm New Password</Label>
-              <Input
+              <PasswordInput
                 id="confirm-password"
-                type="password"
                 required
                 minLength={8}
                 value={confirmPassword}

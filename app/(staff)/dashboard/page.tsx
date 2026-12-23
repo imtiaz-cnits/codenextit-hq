@@ -85,7 +85,6 @@ export default async function DashboardPage() {
   const isSuperAdmin = ctx.access.isSuperAdmin;
   const canViewFinance =
     ctx.access.isAdmin || hasPerm("finance_invoices") || hasPerm("billing_services");
-  const canViewLeads = ctx.access.isAdmin || hasPerm("leads_pipeline");
   const canViewClients = ctx.access.isAdmin || hasPerm("clients");
   const canViewServices = ctx.access.isAdmin || hasPerm("billing_services");
   const canViewLicenses = ctx.access.isAdmin || hasPerm("billing_licenses");
@@ -116,7 +115,6 @@ export default async function DashboardPage() {
     overdueInvoicesCount,
     pendingPaymentsAgg,
     activeProjectsList,
-    myTasksRaw,
     employeesRaw,
     weekAttendanceRaw,
     yearLeavesRaw,
@@ -189,10 +187,6 @@ export default async function DashboardPage() {
           select: { id: true, teamMembers: true },
         })
       : Promise.resolve([]),
-    prisma.task.findMany({
-      where: { assigneeId: ctx.userId, status: { not: "DONE" } },
-      select: { id: true, dueDate: true },
-    }),
     prisma.employee.findMany({
       where: isSuperAdmin
         ? { status: { notIn: ["DISABLED", "TERMINATED"] } }
@@ -424,10 +418,6 @@ export default async function DashboardPage() {
     );
   }).length;
 
-  const myTasksDueTodayCount = myTasksRaw.filter(
-    (tk) => tk.dueDate && toIsoDateOnly(tk.dueDate) === todayIso
-  ).length;
-
   const totalOpenAmount = Number(openInvoicesAgg._sum.totalAmount ?? 0);
   const totalOpenPaid = Number(openInvoicesAgg._sum.paidAmount ?? 0);
   const openInvoicesOutstandingBdt = Math.max(0, totalOpenAmount - totalOpenPaid);
@@ -443,7 +433,6 @@ export default async function DashboardPage() {
       officeStart={workspaceSetting?.officeStart || "11:00"}
       weekendDay={workspaceSetting?.weekendDay ?? 5}
       isSuperAdmin={isSuperAdmin}
-      canViewLeads={canViewLeads}
       canViewFinance={canViewFinance}
       canViewClients={canViewClients}
       canViewServices={canViewServices}
@@ -462,8 +451,6 @@ export default async function DashboardPage() {
         pendingPaymentsCount: pendingPaymentsAgg._count._all,
         pendingPaymentsAmountBdt: Number(pendingPaymentsAgg._sum.amount ?? 0),
         activeProjects: myActiveProjectsCount,
-        myPendingTasksCount: myTasksRaw.length,
-        myTasksDueTodayCount,
         upcomingRenewalsCount: upcomingRenewals.length,
         criticalRenewalsCount,
       }}

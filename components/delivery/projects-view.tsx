@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { ProjectCategory, ProjectStatus } from "@prisma/client";
 import {
   Calendar,
@@ -11,8 +10,6 @@ import {
   FolderKanban,
   Layers,
   LayoutGrid,
-  ListChecks,
-  ListTodo,
   PauseCircle,
   PlayCircle,
   Plus,
@@ -199,12 +196,12 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
         description="Client deliveries across MERN, Laravel, WordPress, UI/UX, and SEO/GEO."
         actions={
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="hidden md:flex rounded-xl border border-border/60 p-0.5 bg-background/70">
+            <div className="hidden md:flex items-center h-10 gap-1 rounded-xl border border-border/60 p-1 bg-background/70 shrink-0">
               <Button
                 type="button"
                 size="sm"
                 variant={viewMode === "cards" ? "secondary" : "ghost"}
-                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                className="h-full px-2.5 rounded-lg cursor-pointer"
                 onClick={() => setViewMode("cards")}
               >
                 <LayoutGrid className="h-4 w-4 mr-1.5" />
@@ -214,7 +211,7 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                 type="button"
                 size="sm"
                 variant={viewMode === "table" ? "secondary" : "ghost"}
-                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                className="h-full px-2.5 rounded-lg cursor-pointer"
                 onClick={() => setViewMode("table")}
               >
                 <TableIcon className="h-4 w-4 mr-1.5" />
@@ -427,18 +424,6 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      asChild
-                    >
-                      <Link href={`/tasks?project=${p.id}`}>
-                        <ListChecks className="h-3.5 w-3.5 mr-1" />
-                        Tasks
-                      </Link>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
                       size="icon"
                       className="h-7 w-7"
                       onClick={() => {
@@ -566,18 +551,6 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                         className="text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          asChild
-                          title="View project tasks"
-                        >
-                          <Link href={`/tasks?project=${p.id}`}>
-                            <ListTodo className="h-4 w-4" />
-                          </Link>
-                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
@@ -786,15 +759,6 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                     </div>
                   </div>
                 )}
-
-                <div className="pt-2">
-                  <Button asChild className="w-full shadow-elegant gradient-primary">
-                    <Link href={`/tasks?project=${selectedProject.id}`}>
-                      <ListChecks className="h-4 w-4 mr-2" />
-                      Open Project Tasks Board
-                    </Link>
-                  </Button>
-                </div>
               </div>
             </>
           )}

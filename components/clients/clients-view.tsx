@@ -315,12 +315,12 @@ export function ClientsView({
             />
             {search && <SearchClearButton onClick={() => setSearch("")} />}
           </div>
-          <div className="hidden md:flex items-center gap-1 bg-muted/30 p-1 rounded-xl border border-border/40 shrink-0">
+          <div className="hidden md:flex items-center h-10 gap-1 bg-background/70 p-1 rounded-xl border border-border/60 shrink-0">
             <Button
               type="button"
               variant={viewMode === "card" ? "secondary" : "ghost"}
               size="sm"
-              className="h-8 px-3 rounded-lg cursor-pointer text-xs flex items-center gap-1.5"
+              className="h-full px-3 rounded-lg cursor-pointer text-xs flex items-center gap-1.5"
               onClick={() => setViewMode("card")}
             >
               <LayoutGrid className="h-3.5 w-3.5" /> Card View
@@ -329,7 +329,7 @@ export function ClientsView({
               type="button"
               variant={viewMode === "table" ? "secondary" : "ghost"}
               size="sm"
-              className="h-8 px-3 rounded-lg cursor-pointer text-xs flex items-center gap-1.5"
+              className="h-full px-3 rounded-lg cursor-pointer text-xs flex items-center gap-1.5"
               onClick={() => setViewMode("table")}
             >
               <List className="h-3.5 w-3.5" /> List View

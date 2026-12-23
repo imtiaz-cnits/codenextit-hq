@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Users, FolderKanban, ListTodo, UserCircle,
+  LayoutDashboard, Users, FolderKanban, UserCircle,
   Clock, CalendarDays, Wallet, FileText, Receipt, LifeBuoy, FolderLock,
   Settings, Search, Bell, Moon, Sun, LogOut, Sparkles, ChevronLeft, Menu,
   Briefcase, TrendingUp, FileSpreadsheet, Globe, Zap, CreditCard, KeyRound,
@@ -30,6 +30,7 @@ import { toAuthProfile, type AuthMeResponse } from "../../lib/auth-types";
 import { initials } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { NotificationBell } from "../layout/notification-bell";
+import { TopbarClock } from "../layout/topbar-clock";
 
 interface NavItem {
   to: string;
@@ -70,7 +71,6 @@ export const STAFF_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Sales",
     items: [
-      { to: "/leads", label: "Leads Pipeline", icon: TrendingUp, module: "leads_pipeline" },
       { to: "/clients", label: "Clients", icon: Users, module: "clients" },
       { to: "/crm/agreements", label: "Agreements", icon: FileSpreadsheet, module: "agreements" },
     ],
@@ -79,8 +79,6 @@ export const STAFF_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Delivery",
     items: [
       { to: "/projects", label: "Projects", icon: FolderKanban, module: "projects" },
-      { to: "/tasks", label: "My Tasks", icon: ListTodo, module: "tasks" },
-      { to: "/tickets", label: "Support Tickets", icon: LifeBuoy, module: "support_tickets" },
     ],
   },
   {
@@ -262,10 +260,17 @@ function UserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className={cn("flex items-center gap-2 rounded-md transition-colors cursor-pointer hover:bg-sidebar-accent", collapsed ? "h-8 w-8 justify-center p-0" : "w-full p-2")}>
-          <Avatar className="h-8 w-8 shrink-0">
+        <button
+          className={cn(
+            "flex items-center gap-2 transition-colors cursor-pointer",
+            collapsed
+              ? "h-9 w-9 justify-center rounded-xl p-0.5 border-2 border-primary/65 dark:border-primary/75 ring-2 ring-primary/15 bg-primary/[0.06] hover:border-primary"
+              : "w-full rounded-md p-2 hover:bg-sidebar-accent"
+          )}
+        >
+          <Avatar className={cn("shrink-0", collapsed ? "h-full w-full rounded-[9px]" : "h-8 w-8")}>
             {resolvedProfile?.avatar_url && <AvatarImage src={resolvedProfile.avatar_url} className="object-cover" />}
-            <AvatarFallback className="bg-primary/15 text-primary text-xs">
+            <AvatarFallback className={cn("bg-primary/15 text-primary text-xs", collapsed && "rounded-[9px] font-semibold")}>
               {initials(name)}
             </AvatarFallback>
           </Avatar>
@@ -279,7 +284,10 @@ function UserMenu({
           )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent
+        align="end"
+        className="w-56 rounded-2xl border-2 border-primary/55 dark:border-primary/65 shadow-lg shadow-primary/15 bg-popover/95 backdrop-blur-md"
+      >
         <DropdownMenuLabel>{name}</DropdownMenuLabel>
         {canOpenSettings && (
           <>
@@ -349,9 +357,7 @@ function TopBar({
   const staffQuickActions =
     variant === "staff"
       ? [
-          { to: "/leads", label: "Add new lead", icon: TrendingUp, allowed: effectiveCanAccess("leads_pipeline") },
           { to: "/finance/invoices", label: "Create invoice", icon: Receipt, allowed: effectiveCanAccess("finance_invoices") },
-          { to: "/tickets", label: "Open ticket", icon: LifeBuoy, allowed: effectiveCanAccess("support_tickets") },
         ].filter((a) => a.allowed)
       : [];
 
@@ -381,15 +387,25 @@ function TopBar({
 
         <div className="flex-1 hidden sm:block" />
 
-        <Button variant="ghost" size="icon" onClick={toggle} aria-label="Toggle theme" className="cursor-pointer">
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <TopbarClock />
 
-        <NotificationBell />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggle}
+            aria-label="Toggle theme"
+            className="h-9 w-9 rounded-xl border border-primary/35 bg-primary/[0.04] hover:border-primary/65 hover:bg-primary/10 transition-colors cursor-pointer"
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
 
-        <div className="h-6 w-px bg-border mx-1" />
-        <div className="flex items-center">
-          <UserMenu collapsed={true} variant={variant} initialAuth={initialAuth} />
+          <NotificationBell />
+
+          <div className="h-6 w-px bg-primary/25 mx-0.5" />
+          <div className="flex items-center">
+            <UserMenu collapsed={true} variant={variant} initialAuth={initialAuth} />
+          </div>
         </div>
       </header>
 

@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   Select,
   SelectContent,
@@ -178,9 +179,8 @@ export function CreateUserSheet({
 
             <div className="space-y-1.5">
               <Label htmlFor="new-user-password">Initial Password</Label>
-              <Input
+              <PasswordInput
                 id="new-user-password"
-                type="password"
                 required
                 minLength={8}
                 value={password}

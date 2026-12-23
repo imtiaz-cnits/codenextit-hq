@@ -248,7 +248,6 @@ export async function deleteProject(id: string): Promise<ActionResult<{ id: stri
 
     await prisma.project.delete({ where: { id } });
     revalidatePath("/projects");
-    revalidatePath("/tasks");
     revalidatePath("/dashboard");
     revalidatePath("/portal");
     return ok({ id });

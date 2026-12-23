@@ -351,79 +351,80 @@ export function VaultView({ initialData }: VaultViewProps) {
         icon={<FolderLock className="h-5 w-5" />}
         title="Vault"
         description="Secure storage for credentials."
+        actions={
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-end items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            <div className="relative w-full sm:w-56 xl:w-64">
+              <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search across all folders..."
+                className="h-10 rounded-xl pl-9 pr-9 bg-background/80 border-border/60 shadow-sm text-sm"
+              />
+              {search && <SearchClearButton onClick={() => setSearch("")} />}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <Button
+                type="button"
+                onClick={() => {
+                  setEditingCred(null);
+                  setCredSheetOpen(true);
+                }}
+                className="flex items-center justify-center gap-1.5 flex-1 sm:flex-none h-10 px-3.5 rounded-xl text-xs sm:text-sm font-semibold gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="h-4 w-4" /> Add Credential
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setEditingFolder(null);
+                  setDefaultParentId(
+                    activeFolderObj?.permissionLevel === "EDIT" ? activeFolderObj.id : null
+                  );
+                  setFolderDialogOpen(true);
+                }}
+                className="flex items-center justify-center gap-1.5 flex-1 sm:flex-none h-10 px-3.5 rounded-xl text-xs sm:text-sm cursor-pointer whitespace-nowrap border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-700 dark:hover:text-emerald-300 hover:border-emerald-500/30 transition-colors"
+              >
+                <Folder className="h-4 w-4 text-emerald-500" /> Create Folder
+              </Button>
+              {data.isAdmin && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setAuditSheetOpen(true);
+                    void refreshWorkspace();
+                  }}
+                  className="flex items-center justify-center gap-1.5 w-full sm:w-auto h-10 px-3.5 rounded-xl text-xs sm:text-sm cursor-pointer whitespace-nowrap bg-background/70"
+                >
+                  <History className="h-4 w-4" /> Audit Logs
+                </Button>
+              )}
+            </div>
+          </div>
+        }
       />
 
-      {/* v1 Filter & Action Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-          <div className="relative w-full sm:w-64">
-            <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search across all folders..."
-              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
-            />
-            {search && <SearchClearButton onClick={() => setSearch("")} />}
-          </div>
-
-          {(activeFolder !== null || trimmedQuery.length > 0) && (
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-full sm:w-[160px] cursor-pointer">
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {allCategories.map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {getVaultCategoryInfo(cat).label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+      {/* Category Filter Bar (shown inside folder or search results) */}
+      {(activeFolder !== null || trimmedQuery.length > 0) && (
+        <div className="flex items-center justify-end">
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="w-full sm:w-[180px] h-10 rounded-xl bg-card/70 border-border/60 cursor-pointer">
+              <SelectValue placeholder="All Categories" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Categories</SelectItem>
+              {allCategories.map((cat) => (
+                <SelectItem key={cat} value={cat}>
+                  {getVaultCategoryInfo(cat).label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <Button
-            type="button"
-            onClick={() => {
-              setEditingCred(null);
-              setCredSheetOpen(true);
-            }}
-            className="flex items-center justify-center gap-1.5 w-full sm:w-auto cursor-pointer"
-          >
-            <Plus className="h-4 w-4" /> Add Credential
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setEditingFolder(null);
-              setDefaultParentId(
-                activeFolderObj?.permissionLevel === "EDIT" ? activeFolderObj.id : null
-              );
-              setFolderDialogOpen(true);
-            }}
-            className="flex items-center justify-center gap-1.5 w-full sm:w-auto cursor-pointer border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-700 dark:hover:text-emerald-300 hover:border-emerald-500/30 transition-colors"
-          >
-            <Folder className="h-4 w-4 text-emerald-500" /> Create Folder
-          </Button>
-          {data.isAdmin && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setAuditSheetOpen(true);
-                void refreshWorkspace();
-              }}
-              className="flex items-center justify-center gap-2 w-full sm:w-auto cursor-pointer"
-            >
-              <History className="h-4 w-4" /> Audit Logs
-            </Button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Main Content: Search Overlay vs Root Folders Grid vs Drill-Down */}
       {trimmedQuery.length > 0 ? (

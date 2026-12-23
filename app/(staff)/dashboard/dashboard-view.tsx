@@ -15,8 +15,6 @@ import {
   ExternalLink,
   KeyRound,
   LayoutDashboard,
-  ListTodo,
-  Plus,
   Receipt,
   Server,
   ShieldAlert,
@@ -151,8 +149,6 @@ export interface DashboardMetrics {
   pendingPaymentsCount: number;
   pendingPaymentsAmountBdt: number;
   activeProjects: number;
-  myPendingTasksCount: number;
-  myTasksDueTodayCount: number;
   upcomingRenewalsCount: number;
   criticalRenewalsCount: number;
 }
@@ -164,7 +160,6 @@ export interface DashboardViewProps {
   officeStart: string;
   weekendDay: number;
   isSuperAdmin: boolean;
-  canViewLeads: boolean;
   canViewFinance: boolean;
   canViewClients: boolean;
   canViewServices: boolean;
@@ -260,7 +255,6 @@ export function DashboardView({
   officeStart,
   weekendDay,
   isSuperAdmin,
-  canViewLeads,
   canViewFinance,
   canViewClients,
   canViewServices,
@@ -533,17 +527,6 @@ export function DashboardView({
         description={`Welcome back, ${userName}. Here's what's happening.`}
         actions={
           <>
-            {canViewLeads && (
-              <Button
-                variant="outline"
-                asChild
-                className="h-10 px-3.5 rounded-xl border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary font-medium"
-              >
-                <Link href="/leads">
-                  <Plus className="h-4 w-4 mr-1.5" /> New lead
-                </Link>
-              </Button>
-            )}
             {canViewFinance && (
               <Button
                 asChild
@@ -796,14 +779,6 @@ export function DashboardView({
 
         {!isSuperAdmin && (
           <>
-            <KpiCard
-              label="My Pending Tasks"
-              value={String(metrics.myPendingTasksCount)}
-              delta={`${metrics.myTasksDueTodayCount} due today`}
-              icon={ListTodo}
-              accent="warning"
-              onClick={() => router.push("/tasks")}
-            />
             <KpiCard
               label="Active Projects"
               value={String(metrics.activeProjects)}

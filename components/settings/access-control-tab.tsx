@@ -133,7 +133,7 @@ export function AccessControlTab({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search users by name, email, designation, or client..."
-                className="pl-9 h-9 bg-background/60"
+                className="pl-9 h-10 rounded-xl bg-background/60"
               />
             </div>
             <div className="text-xs text-muted-foreground font-medium">

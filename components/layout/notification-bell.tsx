@@ -77,7 +77,7 @@ export function NotificationBell() {
           type="button"
           variant="ghost"
           size="icon"
-          className="relative cursor-pointer"
+          className="relative h-9 w-9 rounded-xl border border-primary/35 bg-primary/[0.04] hover:border-primary/65 hover:bg-primary/10 transition-colors cursor-pointer"
           aria-label="Notifications"
         >
           <Bell className="h-4 w-4" />

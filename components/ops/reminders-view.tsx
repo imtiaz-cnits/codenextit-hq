@@ -12,6 +12,8 @@ import {
   Copy,
   Edit,
   FastForward,
+  LayoutGrid,
+  List,
   Loader2,
   Plus,
   Search,
@@ -90,6 +92,7 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
   const [reminders, setReminders] = useState<SerializedReminder[]>(initialReminders);
   const [tab, setTab] = useState<"all" | "overdue" | "due_soon" | "upcoming">("all");
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"card" | "list">("card");
 
   const [feedState, setFeedState] = useState<{
     loading: boolean;
@@ -373,15 +376,39 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
             </TabsList>
           </div>
 
-          <div className="relative w-full lg:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, category, provider..."
-              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
-            />
-            {search && <SearchClearButton onClick={() => setSearch("")} />}
+          <div className="flex items-center gap-2 w-full lg:w-auto">
+            <div className="hidden md:flex items-center h-10 gap-1 rounded-xl border border-border/60 p-1 bg-background/70 shrink-0">
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "card" ? "secondary" : "ghost"}
+                onClick={() => setViewMode("card")}
+                className="h-full px-2.5 rounded-lg cursor-pointer"
+                aria-label="Card grid view"
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "list" ? "secondary" : "ghost"}
+                onClick={() => setViewMode("list")}
+                className="h-full px-2.5 rounded-lg cursor-pointer"
+                aria-label="Table list view"
+              >
+                <List className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="relative flex-1 lg:w-72">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, category, provider..."
+                className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
+              />
+              {search && <SearchClearButton onClick={() => setSearch("")} />}
+            </div>
           </div>
         </div>
 
@@ -394,7 +421,13 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
             </Card>
           ) : (
             <>
-              <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
+              <Card
+                className={
+                  viewMode === "list"
+                    ? "hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden"
+                    : "hidden"
+                }
+              >
                 <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
                   <CardTitle className="text-base">Scheduled Reminders ({filtered.length})</CardTitle>
                 </CardHeader>
@@ -494,30 +527,55 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
                 </Table>
               </Card>
 
-              <div className="md:hidden space-y-3">
+              <div
+                className={
+                  viewMode === "card"
+                    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"
+                    : "grid grid-cols-1 gap-3 md:hidden"
+                }
+              >
                 {pager.pageItems.map((r) => {
                   const badge = dueBadge(r.daysUntilDue);
                   return (
-                    <Card key={r.id} className="bg-card/75 border border-primary/12">
-                      <CardContent className="p-4 space-y-2.5">
+                    <Card
+                      key={r.id}
+                      className="group bg-card/75 border border-primary/12 cnit-glow-surface transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 flex flex-col"
+                    >
+                      <CardContent className="p-4 space-y-3 flex-1 flex flex-col">
                         <div className="flex justify-between items-start gap-2">
-                          <div className="min-w-0">
-                            <div className="font-semibold text-sm truncate">{r.name}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {r.provider ?? "—"} · {r.billingCycle}
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/15">
+                              <Bell className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-semibold text-sm truncate">{r.name}</div>
+                              <div className="text-xs text-muted-foreground truncate">
+                                {r.provider ?? "—"} · {r.clientName ?? "Internal / Office"}
+                              </div>
                             </div>
                           </div>
                           <Badge variant="outline" className={`text-[10px] shrink-0 ${badge.cls}`}>
                             {badge.label}
                           </Badge>
                         </div>
-                        <div className="flex justify-between text-xs text-muted-foreground">
-                          <span>Due: {formatDate(r.dueDate)}</span>
-                          <span className="font-bold text-foreground">
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge variant="secondary" className="text-[10px] capitalize">
+                            {r.category.replace(/_/g, " ")}
+                          </Badge>
+                          <Badge variant="outline" className="text-[10px] capitalize">
+                            {r.billingCycle.replace(/_/g, " ")}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-muted-foreground mt-auto pt-1">
+                          <span>
+                            Due: {formatDate(r.dueDate)}
+                            {r.dueTime ? ` · ${r.dueTime}` : ""}
+                          </span>
+                          <span className="font-mono text-sm font-bold text-foreground">
                             {formatCurrency(r.cost, r.currency)}
                           </span>
                         </div>
-                        <div className="flex gap-2 pt-2 border-t border-border/40">
+                        <div className="flex gap-2 pt-2.5 border-t border-border/40">
                           <Button
                             size="sm"
                             variant="outline"
@@ -537,6 +595,7 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
                               setSheetOpen(true);
                             }}
                             className="h-8 px-2 cursor-pointer"
+                            title="Edit Reminder"
                           >
                             <Edit className="h-3.5 w-3.5" />
                           </Button>
@@ -545,6 +604,7 @@ export function RemindersView({ initialReminders, clients, domains }: RemindersV
                             variant="ghost"
                             onClick={() => setDeleteTarget(r)}
                             className="h-8 px-2 text-destructive cursor-pointer"
+                            title="Delete Reminder"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>

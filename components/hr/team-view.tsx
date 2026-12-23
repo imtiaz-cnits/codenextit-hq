@@ -197,13 +197,13 @@ export function TeamView({ initialData }: TeamViewProps) {
         description={`${data.employees.length} ${data.employees.length === 1 ? "person" : "people"} across ${deptCount} department${deptCount === 1 ? "" : "s"}.`}
         actions={
           <div className="flex items-center gap-2">
-            <div className="hidden md:flex items-center rounded-xl border border-border/60 p-0.5 bg-background/70">
+            <div className="hidden md:flex items-center h-10 gap-1 rounded-xl border border-border/60 p-1 bg-background/70 shrink-0">
               <Button
                 type="button"
                 size="sm"
                 variant={viewMode === "grid" ? "secondary" : "ghost"}
                 onClick={() => setViewMode("grid")}
-                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                className="h-full px-2.5 rounded-lg cursor-pointer"
                 aria-label="Card grid view"
               >
                 <LayoutGrid className="h-4 w-4" />
@@ -213,7 +213,7 @@ export function TeamView({ initialData }: TeamViewProps) {
                 size="sm"
                 variant={viewMode === "table" ? "secondary" : "ghost"}
                 onClick={() => setViewMode("table")}
-                className="h-8 px-2.5 rounded-lg cursor-pointer"
+                className="h-full px-2.5 rounded-lg cursor-pointer"
                 aria-label="Table list view"
               >
                 <List className="h-4 w-4" />

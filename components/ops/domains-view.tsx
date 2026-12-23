@@ -8,6 +8,8 @@ import {
   Clock,
   Edit,
   Globe,
+  LayoutGrid,
+  List,
   Loader2,
   Plus,
   RefreshCw,
@@ -112,6 +114,7 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
   const [domains, setDomains] = useState<SerializedDomain[]>(initialDomains);
   const [tab, setTab] = useState<"all" | "expiring" | "expired" | "healthy">("all");
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"card" | "list">("card");
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<SerializedDomain | null>(null);
@@ -334,15 +337,39 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
             </TabsList>
           </div>
 
-          <div className="relative w-full lg:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search domain, client, registrar..."
-              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
-            />
-            {search && <SearchClearButton onClick={() => setSearch("")} />}
+          <div className="flex items-center gap-2 w-full lg:w-auto">
+            <div className="hidden md:flex items-center h-10 gap-1 rounded-xl border border-border/60 p-1 bg-background/70 shrink-0">
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "card" ? "secondary" : "ghost"}
+                onClick={() => setViewMode("card")}
+                className="h-full px-2.5 rounded-lg cursor-pointer"
+                aria-label="Card grid view"
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "list" ? "secondary" : "ghost"}
+                onClick={() => setViewMode("list")}
+                className="h-full px-2.5 rounded-lg cursor-pointer"
+                aria-label="Table list view"
+              >
+                <List className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="relative flex-1 lg:w-72">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search domain, client, registrar..."
+                className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
+              />
+              {search && <SearchClearButton onClick={() => setSearch("")} />}
+            </div>
           </div>
         </div>
 
@@ -355,7 +382,13 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
             </Card>
           ) : (
             <>
-              <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
+              <Card
+                className={
+                  viewMode === "list"
+                    ? "hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden"
+                    : "hidden"
+                }
+              >
                 <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
                   <CardTitle className="text-base">Tracked Domains ({filtered.length})</CardTitle>
                 </CardHeader>
@@ -450,30 +483,53 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
                 </Table>
               </Card>
 
-              <div className="md:hidden space-y-3">
+              <div
+                className={
+                  viewMode === "card"
+                    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"
+                    : "grid grid-cols-1 gap-3 md:hidden"
+                }
+              >
                 {pager.pageItems.map((d) => {
                   const badge = urgencyBadge(d.urgency, d.daysRemaining);
                   return (
-                    <Card key={d.id} className="bg-card/75 border border-primary/12">
-                      <CardContent className="p-4 space-y-2.5">
+                    <Card
+                      key={d.id}
+                      className="group bg-card/75 border border-primary/12 cnit-glow-surface transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 flex flex-col"
+                    >
+                      <CardContent className="p-4 space-y-3 flex-1 flex flex-col">
                         <div className="flex justify-between items-start gap-2">
                           <div className="min-w-0">
-                            <div className="font-semibold text-sm truncate">{d.domainName}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {d.clientName ?? "Internal"} · {d.registrar ?? "—"}
+                            <div className="flex items-center gap-2">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/15">
+                                <Globe className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-sm truncate">{d.domainName}</div>
+                                <div className="text-xs text-muted-foreground truncate">
+                                  {d.clientName ?? "Internal / Office"} · {d.registrar ?? "—"}
+                                </div>
+                              </div>
                             </div>
                           </div>
                           <Badge variant="outline" className={`text-[10px] shrink-0 ${badge.cls}`}>
                             {badge.label}
                           </Badge>
                         </div>
-                        <div className="flex justify-between text-xs text-muted-foreground">
-                          <span>Expires: {formatDate(d.renewalDate)}</span>
-                          <span className="font-semibold text-foreground">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground mt-auto pt-1">
+                          <div className="flex flex-col gap-1">
+                            <span>Expires: {formatDate(d.renewalDate)}</span>
+                            {d.autoRenew && (
+                              <Badge variant="secondary" className="text-[10px] w-fit">
+                                Auto-Renew
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="font-mono text-sm font-semibold text-foreground">
                             {d.price !== null ? formatCurrency(d.price, d.currency) : "—"}
                           </span>
                         </div>
-                        <div className="flex gap-2 pt-2 border-t border-border/40">
+                        <div className="flex gap-2 pt-2.5 border-t border-border/40">
                           <Button
                             size="sm"
                             variant="outline"
@@ -490,6 +546,7 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
                               setSheetOpen(true);
                             }}
                             className="h-8 px-2 cursor-pointer"
+                            title="Edit Domain"
                           >
                             <Edit className="h-3.5 w-3.5" />
                           </Button>
@@ -498,6 +555,7 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
                             variant="ghost"
                             onClick={() => setDeleteTarget(d)}
                             className="h-8 px-2 text-destructive cursor-pointer"
+                            title="Delete Domain"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>

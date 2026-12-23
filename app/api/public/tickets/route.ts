@@ -165,7 +165,7 @@ export async function POST(request: NextRequest) {
             title: "Inbound Support Ticket",
             body: p.subject,
             type: "info",
-            link: "/tickets",
+            link: "/dashboard",
           })),
         })
         .catch(() => undefined);

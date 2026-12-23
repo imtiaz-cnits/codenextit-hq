@@ -751,7 +751,7 @@ export function LeaveView({ initialData }: LeaveViewProps) {
                   value={reportStatus}
                   onValueChange={(v) => setReportStatus(v as "ALL" | LeaveStatus)}
                 >
-                  <SelectTrigger className="w-full sm:w-32 h-9 cursor-pointer">
+                  <SelectTrigger className="w-full sm:w-32 h-10 rounded-xl cursor-pointer">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

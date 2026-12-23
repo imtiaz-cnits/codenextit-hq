@@ -10,9 +10,7 @@ import {
   ChevronLeft,
   LogOut,
   Settings,
-  TrendingUp,
   Receipt,
-  LifeBuoy,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { SidebarTrigger } from "../ui/sidebar";
@@ -32,6 +30,7 @@ import { toAuthProfile, type AuthMeResponse } from "../../lib/auth-types";
 import { initials } from "../../lib/format";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { NotificationBell } from "./notification-bell";
+import { TopbarClock } from "./topbar-clock";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,22 +75,10 @@ export function StaffHeader({ initialAuth = null }: { initialAuth?: AuthMeRespon
 
   const quickActions = [
     {
-      to: "/leads",
-      label: "Add new lead",
-      icon: TrendingUp,
-      allowed: effectiveCanAccess("leads_pipeline"),
-    },
-    {
       to: "/finance/invoices",
       label: "Create invoice",
       icon: Receipt,
       allowed: effectiveCanAccess("finance_invoices"),
-    },
-    {
-      to: "/tickets",
-      label: "Open ticket",
-      icon: LifeBuoy,
-      allowed: effectiveCanAccess("support_tickets"),
     },
   ].filter((a) => a.allowed);
 
@@ -124,60 +111,67 @@ export function StaffHeader({ initialAuth = null }: { initialAuth?: AuthMeRespon
 
         <div className="flex-1 hidden sm:block" />
 
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggle}
-          aria-label="Toggle theme"
-          className="cursor-pointer"
-        >
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <TopbarClock />
 
-        <NotificationBell />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggle}
+            aria-label="Toggle theme"
+            className="h-9 w-9 rounded-xl border border-primary/35 bg-primary/[0.04] hover:border-primary/65 hover:bg-primary/10 transition-colors cursor-pointer"
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
 
-        <div className="h-6 w-px bg-border mx-1" />
+          <NotificationBell />
 
-        <div className="flex items-center">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 rounded-md p-1 hover:bg-sidebar-accent transition-colors cursor-pointer">
-                <Avatar className="h-8 w-8 shrink-0">
-                  {userProfile?.avatar_url && (
-                    <AvatarImage src={userProfile.avatar_url} className="object-cover" />
-                  )}
-                  <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
-                    {initials(name)}
-                  </AvatarFallback>
-                </Avatar>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>{name}</DropdownMenuLabel>
-              {effectiveCanAccess("settings") && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => router.push("/settings")}
-                    className="cursor-pointer"
-                  >
-                    <Settings className="mr-2 h-4 w-4" /> Settings
-                  </DropdownMenuItem>
-                </>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={async () => {
-                  await signOut();
-                  router.refresh();
-                  router.push("/login");
-                }}
-                className="text-destructive focus:text-destructive cursor-pointer"
+          <div className="h-6 w-px bg-primary/25 mx-0.5" />
+
+          <div className="flex items-center">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex items-center justify-center h-9 w-9 rounded-xl p-0.5 border-2 border-primary/65 dark:border-primary/75 ring-2 ring-primary/15 bg-primary/[0.06] hover:border-primary transition-colors cursor-pointer">
+                  <Avatar className="h-full w-full rounded-[9px] shrink-0">
+                    {userProfile?.avatar_url && (
+                      <AvatarImage src={userProfile.avatar_url} className="object-cover" />
+                    )}
+                    <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold rounded-[9px]">
+                      {initials(name)}
+                    </AvatarFallback>
+                  </Avatar>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-56 rounded-2xl border-2 border-primary/55 dark:border-primary/65 shadow-lg shadow-primary/15 bg-popover/95 backdrop-blur-md"
               >
-                <LogOut className="mr-2 h-4 w-4" /> Sign out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuLabel>{name}</DropdownMenuLabel>
+                {effectiveCanAccess("settings") && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => router.push("/settings")}
+                      className="cursor-pointer"
+                    >
+                      <Settings className="mr-2 h-4 w-4" /> Settings
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={async () => {
+                    await signOut();
+                    router.refresh();
+                    router.push("/login");
+                  }}
+                  className="text-destructive focus:text-destructive cursor-pointer"
+                >
+                  <LogOut className="mr-2 h-4 w-4" /> Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </header>
 
