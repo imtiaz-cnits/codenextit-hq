@@ -42,7 +42,7 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
       <div
         className="flex items-center justify-between px-[16mm] py-[10mm]"
         style={{
-          backgroundColor: accent,
+          background: draft.customGradient?.trim() || accent,
           color: bright ? "#0F172A" : "#FFFFFF",
           borderBottom: bright ? "2px solid #E2E8F0" : undefined,
         }}

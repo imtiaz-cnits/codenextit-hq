@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import type { AuthMeResponse } from "@/lib/auth-types";
 import { cn } from "@/lib/utils";
+import { EmergencyAlertFab } from "./emergency-alert-fab";
 
 interface QuickActionItem {
   label: string;
@@ -141,6 +142,9 @@ export function QuickActionFab({
             );
           })}
         </div>
+
+        {/* Emergency Alert Floating Button (directly above Quick Action button) */}
+        <EmergencyAlertFab hidden={open} />
 
         {/* Main Floating Toggle Button */}
         <button

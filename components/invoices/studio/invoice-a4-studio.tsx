@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Check,
   Copy,
   Download,
@@ -79,11 +80,14 @@ import {
   TEMPLATE_MAP,
   applyTemplateMeta,
   buildBlankStudioDraft,
+  buildCssGradient,
   buildInitialStudioDraft,
   isValidTemplateId,
+  type GradientStop,
   type InvoiceStudioDraft,
   type InvoiceTemplateId,
   type StudioColorPreset,
+  type StudioGradientConfig,
   type WorkspaceBrandingInfo,
 } from "@/lib/invoice-templates";
 import { downloadV2InvoicePdf, downloadV2ReceiptPdf } from "@/lib/pdf/v2-helpers";
@@ -133,6 +137,58 @@ function isLightSwatch(hex: string): boolean {
   const g = parseInt(norm.slice(3, 5), 16);
   const b = parseInt(norm.slice(5, 7), 16);
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.72;
+}
+
+const DEFAULT_GRADIENT_STOPS: GradientStop[] = [
+  { color: "#06B6D4", position: 0 },
+  { color: "#4F46E5", position: 100 },
+];
+
+const QUICK_GRADIENT_STARTERS: ReadonlyArray<{
+  name: string;
+  config: StudioGradientConfig;
+}> = [
+  {
+    name: "Sunset",
+    config: {
+      kind: "linear",
+      angle: 135,
+      stops: [
+        { color: "#F43F5E", position: 0 },
+        { color: "#F59E0B", position: 100 },
+      ],
+    },
+  },
+  {
+    name: "Oceanic",
+    config: {
+      kind: "linear",
+      angle: 135,
+      stops: [
+        { color: "#06B6D4", position: 0 },
+        { color: "#2563EB", position: 100 },
+      ],
+    },
+  },
+  {
+    name: "Royal",
+    config: {
+      kind: "linear",
+      angle: 135,
+      stops: [
+        { color: "#4F46E5", position: 0 },
+        { color: "#9333EA", position: 100 },
+      ],
+    },
+  },
+];
+
+function isLightPreset(preset: StudioColorPreset): boolean {
+  if (preset.gradient && preset.gradient.stops.length > 0) {
+    const lightCount = preset.gradient.stops.filter((s) => isLightSwatch(s.color)).length;
+    return lightCount > preset.gradient.stops.length / 2;
+  }
+  return isLightSwatch(preset.hex);
 }
 
 const emptySubscribe = () => () => {};
@@ -238,6 +294,12 @@ export function InvoiceA4Studio({
   } | null>(null);
   const [newColorHex, setNewColorHex] = useState("#7C3AED");
   const [newColorName, setNewColorName] = useState("");
+  const [colorMode, setColorMode] = useState<"solid" | "gradient">("solid");
+  const [gradKind, setGradKind] = useState<"linear" | "radial">("linear");
+  const [gradAngle, setGradAngle] = useState<number>(135);
+  const [gradStops, setGradStops] = useState<GradientStop[]>(() => [
+    ...DEFAULT_GRADIENT_STOPS.map((s) => ({ ...s })),
+  ]);
 
   const canNativeShare = useSyncExternalStore(
     emptySubscribe,
@@ -400,13 +462,18 @@ export function InvoiceA4Studio({
 
   const activeMeta = TEMPLATE_MAP[draft.templateId];
   const currency = selectedDetail?.currency ?? "BDT";
-  const activeColorIndex = paletteColors.findIndex(
-    (p) => p.hex.toLowerCase() === draft.accentColor.toLowerCase()
-  );
+  const activeColorIndex = paletteColors.findIndex((p) => {
+    if (draft.customGradient) {
+      return Boolean(p.gradient && buildCssGradient(p.gradient) === draft.customGradient);
+    }
+    return !p.gradient && p.hex.toLowerCase() === draft.accentColor.toLowerCase();
+  });
   const activePresetName =
     activeColorIndex >= 0
       ? paletteColors[activeColorIndex].name
-      : draft.accentColor.toUpperCase();
+      : draft.customGradient
+        ? "Custom Gradient"
+        : draft.accentColor.toUpperCase();
   const isDefaultPalette =
     paletteColors.length === STUDIO_COLOR_PRESETS.length &&
     paletteColors.every(
@@ -432,10 +499,24 @@ export function InvoiceA4Studio({
     setDraft((prev) => ({ ...prev, ...patch }));
   };
 
+  const liveGradientConfig: StudioGradientConfig = {
+    kind: gradKind,
+    angle: gradAngle,
+    stops: gradStops.map((s) => ({
+      color: normalizeHex(s.color) ?? "#4F46E5",
+      position: s.position,
+    })),
+  };
+  const liveGradientCss = buildCssGradient(liveGradientConfig);
+
   const openAddColorPopover = () => {
     setEditingColorIndex(null);
+    setColorMode("solid");
     setNewColorHex("#7C3AED");
     setNewColorName("");
+    setGradKind("linear");
+    setGradAngle(135);
+    setGradStops(DEFAULT_GRADIENT_STOPS.map((s) => ({ ...s })));
     setColorPopoverOpen(true);
   };
 
@@ -445,10 +526,95 @@ export function InvoiceA4Studio({
     setEditingColorIndex(idx);
     setNewColorHex(target.hex.toUpperCase());
     setNewColorName(target.name);
+    if (target.gradient) {
+      setColorMode("gradient");
+      setGradKind(target.gradient.kind);
+      setGradAngle(target.gradient.angle);
+      setGradStops(target.gradient.stops.map((s) => ({ ...s })));
+    } else {
+      setColorMode("solid");
+      setGradKind("linear");
+      setGradAngle(135);
+      setGradStops([
+        { color: target.hex.toUpperCase(), position: 0 },
+        { color: "#4F46E5", position: 100 },
+      ]);
+    }
     setColorPopoverOpen(true);
   };
 
+  const updateGradStop = (idx: number, patch: Partial<GradientStop>) => {
+    setGradStops((prev) => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
+  };
+
+  const addGradStop = () => {
+    setGradStops((prev) => {
+      if (prev.length >= 5) return prev;
+      const last = prev[prev.length - 1];
+      return [
+        ...prev,
+        { color: last?.color === "#9333EA" ? "#EC4899" : "#9333EA", position: 50 },
+      ];
+    });
+  };
+
+  const removeGradStop = (idx: number) => {
+    setGradStops((prev) => (prev.length <= 2 ? prev : prev.filter((_, i) => i !== idx)));
+  };
+
+  const flipGradStops = () => {
+    setGradStops((prev) =>
+      prev.map((s) => ({
+        ...s,
+        position: Math.max(0, Math.min(100, 100 - s.position)),
+      }))
+    );
+  };
+
   const handleSavePaletteColor = () => {
+    if (colorMode === "gradient") {
+      const normalizedStops = gradStops.map((s) => ({
+        color: normalizeHex(s.color) ?? "",
+        position: Math.max(0, Math.min(100, Math.round(s.position))),
+      }));
+      if (normalizedStops.some((s) => !s.color)) {
+        toast.error("Please enter valid hex color codes for all gradient stops.");
+        return;
+      }
+      const nextGrad: StudioGradientConfig = {
+        kind: gradKind,
+        angle: ((Math.round(gradAngle) % 360) + 360) % 360,
+        stops: normalizedStops,
+      };
+      const cssGrad = buildCssGradient(nextGrad);
+      const repHex = normalizedStops[0].color;
+      const nextPreset: StudioColorPreset = {
+        name: newColorName.trim() || "Gradient",
+        hex: repHex,
+        gradient: nextGrad,
+      };
+
+      if (editingColorIndex !== null && paletteColors[editingColorIndex]) {
+        const nextList = paletteColors.map((c, idx) =>
+          idx === editingColorIndex ? nextPreset : c
+        );
+        persistPalette(nextList);
+        patchDraft({ accentColor: repHex, customGradient: cssGrad });
+        setEditingColorIndex(null);
+        setNewColorName("");
+        setColorPopoverOpen(false);
+        toast.success(`Updated gradient ${nextPreset.name}`);
+        return;
+      }
+
+      persistPalette([...paletteColors, nextPreset]);
+      patchDraft({ accentColor: repHex, customGradient: cssGrad });
+      setNewColorName("");
+      setColorPopoverOpen(false);
+      toast.success(`Added gradient ${nextPreset.name}`);
+      return;
+    }
+
     const normalized = normalizeHex(newColorHex);
     if (!normalized) {
       toast.error("Please enter a valid hex color code (e.g. #7C3AED).");
@@ -464,7 +630,7 @@ export function InvoiceA4Studio({
         idx === editingColorIndex ? updatedColor : c
       );
       persistPalette(nextList);
-      patchDraft({ accentColor: normalized });
+      patchDraft({ accentColor: normalized, customGradient: null });
       setEditingColorIndex(null);
       setNewColorName("");
       setColorPopoverOpen(false);
@@ -473,10 +639,10 @@ export function InvoiceA4Studio({
     }
 
     const alreadyExists = paletteColors.some(
-      (c) => c.hex.toLowerCase() === normalized.toLowerCase()
+      (c) => !c.gradient && c.hex.toLowerCase() === normalized.toLowerCase()
     );
     if (alreadyExists) {
-      patchDraft({ accentColor: normalized });
+      patchDraft({ accentColor: normalized, customGradient: null });
       setColorPopoverOpen(false);
       toast.info(`${normalized} is already in your palette and has been selected.`);
       return;
@@ -486,7 +652,7 @@ export function InvoiceA4Studio({
       hex: normalized,
     };
     persistPalette([...paletteColors, nextColor]);
-    patchDraft({ accentColor: normalized });
+    patchDraft({ accentColor: normalized, customGradient: null });
     setNewColorName("");
     setColorPopoverOpen(false);
     toast.success(`Added color ${nextColor.name} (${normalized})`);
@@ -512,15 +678,23 @@ export function InvoiceA4Studio({
     }
     const nextList = paletteColors.filter((_, i) => i !== idx);
     persistPalette(nextList);
-    if (draft.accentColor.toLowerCase() === target.hex.toLowerCase()) {
-      patchDraft({ accentColor: nextList[0].hex });
+    const removedMatchesActive = target.gradient
+      ? draft.customGradient === buildCssGradient(target.gradient)
+      : !draft.customGradient && draft.accentColor.toLowerCase() === target.hex.toLowerCase();
+    if (removedMatchesActive) {
+      const fallback = nextList[0];
+      patchDraft({
+        accentColor: fallback.hex,
+        customGradient: fallback.gradient ? buildCssGradient(fallback.gradient) : null,
+      });
     }
-    toast.success(`Removed color ${target.name}`);
+    toast.success(`Removed ${target.gradient ? "gradient" : "color"} ${target.name}`);
   };
 
   const handleRestoreDefaultPalette = () => {
     const defaults = [...STUDIO_COLOR_PRESETS];
     persistPalette(defaults);
+    patchDraft({ accentColor: defaults[0].hex, customGradient: null });
     try {
       window.localStorage.removeItem(COLOR_PALETTE_STORAGE_KEY);
       window.localStorage.removeItem(CUSTOM_COLORS_STORAGE_KEY);
@@ -1177,18 +1351,33 @@ export function InvoiceA4Studio({
 
               <div className="flex flex-wrap items-start gap-2.5 pt-0.5">
                 {paletteColors.map((preset, idx) => {
-                  const active = draft.accentColor.toLowerCase() === preset.hex.toLowerCase();
-                  const light = isLightSwatch(preset.hex);
+                  const presetGradCss = preset.gradient
+                    ? buildCssGradient(preset.gradient)
+                    : null;
+                  const active = presetGradCss
+                    ? draft.customGradient === presetGradCss
+                    : !draft.customGradient &&
+                      draft.accentColor.toLowerCase() === preset.hex.toLowerCase();
+                  const light = isLightPreset(preset);
                   return (
                     <div
-                      key={`${preset.hex}-${idx}`}
+                      key={`${preset.name}-${preset.hex}-${idx}`}
                       className="relative group flex flex-col items-center gap-1 w-[44px]"
                     >
                       <button
                         type="button"
-                        title={`${preset.name} (${preset.hex})`}
-                        aria-label={`Set color ${preset.name}`}
-                        onClick={() => patchDraft({ accentColor: preset.hex })}
+                        title={
+                          presetGradCss
+                            ? `${preset.name} (Gradient)`
+                            : `${preset.name} (${preset.hex})`
+                        }
+                        aria-label={`Set ${presetGradCss ? "gradient" : "color"} ${preset.name}`}
+                        onClick={() =>
+                          patchDraft({
+                            accentColor: preset.hex,
+                            customGradient: presetGradCss,
+                          })
+                        }
                         className="cursor-pointer focus:outline-none"
                       >
                         <span
@@ -1199,7 +1388,9 @@ export function InvoiceA4Studio({
                               ? "scale-105 ring-2 ring-offset-2 ring-offset-background ring-primary"
                               : "group-hover:scale-105"
                           )}
-                          style={{ backgroundColor: preset.hex }}
+                          style={{
+                            background: presetGradCss || preset.hex,
+                          }}
                         >
                           {active && (
                             <Check
@@ -1215,7 +1406,7 @@ export function InvoiceA4Studio({
                         type="button"
                         onClick={() => openEditColorPopover(idx)}
                         title={`Edit ${preset.name}`}
-                        aria-label={`Edit color ${preset.name}`}
+                        aria-label={`Edit ${preset.name}`}
                         className="absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-background border border-border text-foreground shadow-sm opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                       >
                         <Pencil className="h-2.5 w-2.5" />
@@ -1227,7 +1418,7 @@ export function InvoiceA4Studio({
                   );
                 })}
 
-                {/* + Add / Edit Color Popover */}
+                {/* + Add / Edit Solid Color or Figma-style Gradient Popover */}
                 <Popover
                   open={colorPopoverOpen}
                   onOpenChange={(open) => {
@@ -1239,8 +1430,8 @@ export function InvoiceA4Studio({
                     <button
                       type="button"
                       onClick={openAddColorPopover}
-                      title="Add custom color code"
-                      aria-label="Add custom color"
+                      title="Add custom color or gradient"
+                      aria-label="Add custom color or gradient"
                       className="group flex flex-col items-center gap-1 cursor-pointer focus:outline-none w-[44px]"
                     >
                       <span className="flex h-8 w-8 items-center justify-center rounded-full border border-dashed border-primary/50 bg-primary/[0.06] text-primary transition-all group-hover:scale-105 group-hover:bg-primary/15">
@@ -1251,42 +1442,275 @@ export function InvoiceA4Studio({
                       </span>
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" className="w-64 rounded-2xl p-3.5 space-y-3">
-                    <div>
-                      <p className="text-xs font-semibold">
-                        {editingColorIndex !== null ? "Edit Color Circle" : "Add Custom Color"}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Paste a hex code or pick visually to update your palette.
-                      </p>
+                  <PopoverContent align="start" className="w-[305px] rounded-2xl p-3.5 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold">
+                          {editingColorIndex !== null
+                            ? "Edit Theme Swatch"
+                            : "Add Color or Gradient"}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Create solid colors or Figma-style gradients.
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={normalizeHex(newColorHex) ?? "#7C3AED"}
-                        onChange={(e) => setNewColorHex(e.target.value.toUpperCase())}
-                        aria-label="Pick color"
-                        className="h-9 w-11 rounded-lg border border-border bg-transparent p-0.5 cursor-pointer shrink-0"
-                      />
-                      <Input
-                        value={newColorHex}
-                        onChange={(e) => setNewColorHex(e.target.value)}
-                        placeholder="#7C3AED"
-                        aria-label="Hex color code"
-                        className="h-9 rounded-xl font-mono text-xs uppercase"
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleSavePaletteColor();
-                          }
-                        }}
-                      />
+
+                    {/* Solid / Gradient Toggle */}
+                    <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
+                      <button
+                        type="button"
+                        onClick={() => setColorMode("solid")}
+                        className={cn(
+                          "rounded-lg py-1.5 text-[11px] font-semibold transition-all cursor-pointer",
+                          colorMode === "solid"
+                            ? "bg-background text-primary shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        Solid
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setColorMode("gradient")}
+                        className={cn(
+                          "rounded-lg py-1.5 text-[11px] font-semibold transition-all cursor-pointer",
+                          colorMode === "gradient"
+                            ? "bg-background text-primary shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        Gradient
+                      </button>
                     </div>
+
+                    {colorMode === "solid" ? (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={normalizeHex(newColorHex) ?? "#7C3AED"}
+                          onChange={(e) => setNewColorHex(e.target.value.toUpperCase())}
+                          aria-label="Pick color"
+                          className="h-9 w-11 rounded-lg border border-border bg-transparent p-0.5 cursor-pointer shrink-0"
+                        />
+                        <Input
+                          value={newColorHex}
+                          onChange={(e) => setNewColorHex(e.target.value)}
+                          placeholder="#7C3AED"
+                          aria-label="Hex color code"
+                          className="h-9 rounded-xl font-mono text-xs uppercase"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSavePaletteColor();
+                            }
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {/* Live Figma-style Gradient Preview Bar */}
+                        <div className="space-y-1.5">
+                          <div
+                            className="relative h-8 w-full rounded-xl border border-border/60 shadow-inner"
+                            style={{ background: liveGradientCss }}
+                          >
+                            {gradStops.map((stop, sIdx) => (
+                              <span
+                                key={`marker-${sIdx}`}
+                                style={{
+                                  left: `${Math.max(4, Math.min(96, stop.position))}%`,
+                                  backgroundColor: normalizeHex(stop.color) ?? "#4F46E5",
+                                }}
+                                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-4 w-4 rounded-full border-2 border-white shadow-md"
+                              />
+                            ))}
+                          </div>
+                          {/* Starter Presets */}
+                          <div className="flex items-center gap-1.5">
+                            {QUICK_GRADIENT_STARTERS.map((starter) => (
+                              <button
+                                key={starter.name}
+                                type="button"
+                                onClick={() => {
+                                  setGradKind(starter.config.kind);
+                                  setGradAngle(starter.config.angle);
+                                  setGradStops(starter.config.stops.map((s) => ({ ...s })));
+                                  if (!newColorName.trim()) setNewColorName(starter.name);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-1.5 py-0.5 text-[10px] font-medium hover:bg-muted cursor-pointer"
+                              >
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full"
+                                  style={{ background: buildCssGradient(starter.config) }}
+                                />
+                                {starter.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Type (Linear / Radial) & Flip */}
+                        <div className="flex items-center gap-1.5">
+                          <div className="grid flex-1 grid-cols-2 gap-1 rounded-lg bg-muted/50 p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => setGradKind("linear")}
+                              className={cn(
+                                "rounded-md py-1 text-[10.5px] font-semibold cursor-pointer",
+                                gradKind === "linear"
+                                  ? "bg-background text-foreground shadow-sm"
+                                  : "text-muted-foreground"
+                              )}
+                            >
+                              Linear
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setGradKind("radial")}
+                              className={cn(
+                                "rounded-md py-1 text-[10.5px] font-semibold cursor-pointer",
+                                gradKind === "radial"
+                                  ? "bg-background text-foreground shadow-sm"
+                                  : "text-muted-foreground"
+                              )}
+                            >
+                              Radial
+                            </button>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={flipGradStops}
+                            title="Reverse gradient stops"
+                            className="h-7 px-2 rounded-lg text-[10.5px] cursor-pointer"
+                          >
+                            <ArrowLeftRight className="h-3 w-3 mr-1" /> Flip
+                          </Button>
+                        </div>
+
+                        {/* Angle Slider (Linear only) */}
+                        {gradKind === "linear" && (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between text-[10.5px]">
+                              <span className="text-muted-foreground font-medium">Angle</span>
+                              <span className="font-mono font-semibold text-foreground">
+                                {gradAngle}°
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={360}
+                              value={gradAngle}
+                              onChange={(e) => setGradAngle(Number(e.target.value))}
+                              aria-label="Gradient angle"
+                              className="w-full accent-primary cursor-pointer"
+                            />
+                            <div className="flex items-center gap-1">
+                              {[0, 45, 90, 135, 180].map((deg) => (
+                                <button
+                                  key={deg}
+                                  type="button"
+                                  onClick={() => setGradAngle(deg)}
+                                  className={cn(
+                                    "flex-1 rounded-md border py-0.5 text-[10px] font-mono cursor-pointer transition-colors",
+                                    gradAngle === deg
+                                      ? "border-primary/40 bg-primary/10 text-primary font-semibold"
+                                      : "border-border/60 text-muted-foreground hover:bg-muted/60"
+                                  )}
+                                >
+                                  {deg}°
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Multi-Stop Editor (2–5 Stops) */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10.5px] font-medium text-muted-foreground">
+                              Color Stops ({gradStops.length}/5)
+                            </span>
+                            {gradStops.length < 5 && (
+                              <button
+                                type="button"
+                                onClick={addGradStop}
+                                className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-primary hover:underline cursor-pointer"
+                              >
+                                <Plus className="h-3 w-3" /> Add Stop
+                              </button>
+                            )}
+                          </div>
+                          <div className="space-y-2 max-h-36 overflow-y-auto pr-0.5">
+                            {gradStops.map((stop, sIdx) => (
+                              <div
+                                key={`stop-${sIdx}`}
+                                className="flex items-center gap-1.5 rounded-lg border border-border/50 bg-muted/25 p-1.5"
+                              >
+                                <input
+                                  type="color"
+                                  value={normalizeHex(stop.color) ?? "#4F46E5"}
+                                  onChange={(e) =>
+                                    updateGradStop(sIdx, {
+                                      color: e.target.value.toUpperCase(),
+                                    })
+                                  }
+                                  aria-label={`Stop ${sIdx + 1} color`}
+                                  className="h-7 w-7 rounded border border-border bg-transparent p-0 cursor-pointer shrink-0"
+                                />
+                                <input
+                                  type="text"
+                                  value={stop.color}
+                                  onChange={(e) =>
+                                    updateGradStop(sIdx, { color: e.target.value })
+                                  }
+                                  aria-label={`Stop ${sIdx + 1} hex`}
+                                  className="h-7 w-[68px] rounded-md border border-border/60 bg-background px-1.5 font-mono text-[10.5px] uppercase shrink-0"
+                                />
+                                <input
+                                  type="range"
+                                  min={0}
+                                  max={100}
+                                  value={stop.position}
+                                  onChange={(e) =>
+                                    updateGradStop(sIdx, {
+                                      position: Number(e.target.value),
+                                    })
+                                  }
+                                  aria-label={`Stop ${sIdx + 1} position`}
+                                  className="flex-1 min-w-[40px] accent-primary cursor-pointer"
+                                />
+                                <span className="w-7 text-right font-mono text-[9.5px] text-muted-foreground shrink-0">
+                                  {stop.position}%
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={gradStops.length <= 2}
+                                  onClick={() => removeGradStop(sIdx)}
+                                  aria-label={`Remove stop ${sIdx + 1}`}
+                                  className="p-1 text-muted-foreground hover:text-destructive disabled:opacity-30 disabled:pointer-events-none cursor-pointer shrink-0"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     <Input
                       value={newColorName}
                       onChange={(e) => setNewColorName(e.target.value)}
-                      placeholder="Label (optional, e.g. Emerald)"
-                      aria-label="Color name"
+                      placeholder={
+                        colorMode === "gradient"
+                          ? "Name (e.g. Sunset Pulse)"
+                          : "Label (optional, e.g. Emerald)"
+                      }
+                      aria-label="Color or gradient name"
                       className="h-9 rounded-xl text-xs"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -1304,6 +1728,10 @@ export function InvoiceA4Studio({
                       {editingColorIndex !== null ? (
                         <>
                           <Check className="mr-1 h-3.5 w-3.5" /> Save Changes
+                        </>
+                      ) : colorMode === "gradient" ? (
+                        <>
+                          <Plus className="mr-1 h-3.5 w-3.5" /> Add Gradient
                         </>
                       ) : (
                         <>

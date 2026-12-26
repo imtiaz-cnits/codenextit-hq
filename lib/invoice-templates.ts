@@ -109,9 +109,33 @@ export const TEMPLATE_MAP: Record<InvoiceTemplateId, InvoiceTemplateMeta> = {
   official_receipt: INVOICE_TEMPLATES[4],
 };
 
+export interface GradientStop {
+  color: string;
+  position: number;
+}
+
+export interface StudioGradientConfig {
+  kind: "linear" | "radial";
+  angle: number;
+  stops: GradientStop[];
+}
+
 export interface StudioColorPreset {
   name: string;
   hex: string;
+  gradient?: StudioGradientConfig;
+}
+
+export function buildCssGradient(gradient: StudioGradientConfig): string {
+  const sorted = [...gradient.stops].sort((a, b) => a.position - b.position);
+  const stopsStr = sorted
+    .map((s) => `${s.color} ${Math.max(0, Math.min(100, Math.round(s.position)))}%`)
+    .join(", ");
+  if (gradient.kind === "radial") {
+    return `radial-gradient(circle at center, ${stopsStr})`;
+  }
+  const safeAngle = ((Math.round(gradient.angle) % 360) + 360) % 360;
+  return `linear-gradient(${safeAngle}deg, ${stopsStr})`;
 }
 
 export const STUDIO_COLOR_PRESETS: readonly StudioColorPreset[] = [
@@ -145,6 +169,7 @@ export interface StudioLineRow {
 export interface InvoiceStudioDraft {
   templateId: InvoiceTemplateId;
   accentColor: string;
+  customGradient?: string | null;
   showWatermark: boolean;
   watermarkMode: "logo" | "text" | "image";
   watermarkText: string;

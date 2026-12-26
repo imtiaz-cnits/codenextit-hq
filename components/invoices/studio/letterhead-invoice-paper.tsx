@@ -150,15 +150,22 @@ export function LetterheadInvoicePaper({
   const uiAccent = bright ? "#0F172A" : accent;
   const onBannerText = bright ? "#0F172A" : "#FFFFFF";
 
-  const headerGradient = bright
-    ? "#FFFFFF"
-    : `linear-gradient(120deg, ${tintHex(accent, 0.06)} 0%, ${tintHex(accent, 0.2)} 56%, ${tintHex(accent, 0.34)} 100%)`;
-  const tableHeaderGradient = bright
-    ? "linear-gradient(90deg, #F1F5F9 0%, #E2E8F0 100%)"
-    : `linear-gradient(90deg, ${tintHex(accent, 0.05)} 0%, ${tintHex(accent, 0.2)} 100%)`;
-  const footerGradient = bright
-    ? "linear-gradient(90deg, #F8FAFC 0%, #F1F5F9 100%)"
-    : `linear-gradient(90deg, ${tintHex(accent, 0.06)} 0%, ${tintHex(accent, 0.22)} 100%)`;
+  const customGrad = draft.customGradient?.trim() || null;
+  const headerGradient = customGrad
+    ? customGrad
+    : bright
+      ? "#FFFFFF"
+      : `linear-gradient(120deg, ${tintHex(accent, 0.06)} 0%, ${tintHex(accent, 0.2)} 56%, ${tintHex(accent, 0.34)} 100%)`;
+  const tableHeaderGradient = customGrad
+    ? customGrad
+    : bright
+      ? "linear-gradient(90deg, #F1F5F9 0%, #E2E8F0 100%)"
+      : `linear-gradient(90deg, ${tintHex(accent, 0.05)} 0%, ${tintHex(accent, 0.2)} 100%)`;
+  const footerGradient = customGrad
+    ? customGrad
+    : bright
+      ? "linear-gradient(90deg, #F8FAFC 0%, #F1F5F9 100%)"
+      : `linear-gradient(90deg, ${tintHex(accent, 0.06)} 0%, ${tintHex(accent, 0.22)} 100%)`;
   const softCardBg = bright
     ? "rgba(248, 250, 252, 0.72)"
     : `linear-gradient(155deg, ${hexToRgba(accent, 0.08)} 0%, rgba(255,255,255,0.68) 100%)`;
