@@ -16,7 +16,7 @@ export default async function BillingLicensesPage() {
     redirect("/dashboard");
   }
 
-  const [instancesRes, unlinkedServicesRaw] = await Promise.all([
+  const [instancesRes, unlinkedServicesRaw, clientsRaw] = await Promise.all([
     listSoftwareInstances(),
     prisma.clientService.findMany({
       where: {
@@ -27,6 +27,7 @@ export default async function BillingLicensesPage() {
       select: {
         id: true,
         name: true,
+        clientId: true,
         client: {
           select: {
             name: true,
@@ -35,19 +36,33 @@ export default async function BillingLicensesPage() {
         },
       },
     }),
+    prisma.client.findMany({
+      orderBy: { companyName: "asc" },
+      select: {
+        id: true,
+        name: true,
+        companyName: true,
+      },
+    }),
   ]);
 
   const initialInstances = instancesRes.ok ? instancesRes.data : [];
   const unlinkedServices = unlinkedServicesRaw.map((s) => ({
     id: s.id,
     name: s.name,
+    clientId: s.clientId,
     clientName: s.client.companyName || s.client.name,
+  }));
+  const clients = clientsRaw.map((c) => ({
+    id: c.id,
+    label: c.companyName || c.name,
   }));
 
   return (
     <LicensesView
       initialInstances={initialInstances}
       unlinkedServices={unlinkedServices}
+      clients={clients}
     />
   );
 }

@@ -19,7 +19,6 @@ export default async function RemindersPage() {
   const [remindersRes, clients, domains] = await Promise.all([
     listReminders(),
     prisma.client.findMany({
-      where: { status: { not: "archived" } },
       orderBy: { companyName: "asc" },
       select: { id: true, companyName: true },
     }),

@@ -286,17 +286,19 @@ export function LetterheadInvoicePaper({
             </div>
 
             {/* Right Heading */}
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <EditableLine
                 value={draft.docHeading}
                 onChange={(v) => onChange({ docHeading: v })}
                 align="right"
                 ariaLabel="Document heading"
-                className={
+                className={`w-[320px] font-black tracking-[0.06em] py-0 leading-none ${
+                  draft.docHeading.trim().length > 8 ? "text-[30px]" : "text-[34px]"
+                } ${
                   bright
-                    ? "w-[200px] text-[34px] font-black tracking-[0.06em] text-slate-900 py-0 leading-none"
-                    : "w-[200px] text-[34px] font-black tracking-[0.06em] text-white py-0 leading-none focus:bg-white/20 hover:border-white/40"
-                }
+                    ? "text-slate-900"
+                    : "text-white focus:bg-white/20 hover:border-white/40"
+                }`}
               />
             </div>
           </div>
@@ -995,17 +997,18 @@ export function LetterheadInvoicePaper({
           className="relative z-10 border-t pt-2.5 pb-1 text-center"
           style={{ borderColor: lightBorder }}
         >
-          <div className="inline-flex items-center justify-center gap-1 text-[10.5px] italic text-slate-500">
-            <span className="select-none">-</span>
+          <div className="inline-flex items-center justify-center text-[10.5px] font-bold text-slate-900">
             <EditableLine
               value={
-                draft.footerNote ||
-                "This invoice generated from software, doesn't need any sign or authorization."
+                (
+                  draft.footerNote ||
+                  "This invoice generated from software, doesn't need any sign or authorization."
+                ).replace(/^-\s*/, "")
               }
-              onChange={(v) => onChange({ footerNote: v })}
+              onChange={(v) => onChange({ footerNote: v.replace(/^-\s*/, "") })}
               align="center"
               ariaLabel="Invoice footer disclaimer"
-              className="w-[460px] text-[10.5px] italic text-slate-500 py-0"
+              className="w-[500px] text-[10.5px] font-bold text-slate-900 py-0"
             />
           </div>
         </div>

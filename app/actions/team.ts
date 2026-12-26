@@ -271,7 +271,6 @@ export async function createEmployee(
 
     revalidatePath("/team");
     revalidatePath("/attendance");
-    revalidatePath("/payroll");
     revalidatePath("/dashboard");
     return ok(created);
   } catch (err: unknown) {
@@ -335,7 +334,6 @@ export async function updateEmployee(
 
     revalidatePath("/team");
     revalidatePath("/attendance");
-    revalidatePath("/payroll");
     return ok({ id: d.id });
   } catch (err: unknown) {
     return handleActionError(err, "Failed to update employee");
@@ -363,7 +361,6 @@ export async function toggleEmployeeStatus(
 
     revalidatePath("/team");
     revalidatePath("/attendance");
-    revalidatePath("/payroll");
     return ok(parsed.data);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to update employee status");
@@ -379,7 +376,6 @@ export async function deleteEmployee(id: string): Promise<ActionResult<{ deleted
 
     revalidatePath("/team");
     revalidatePath("/attendance");
-    revalidatePath("/payroll");
     revalidatePath("/dashboard");
     return ok({ deleted: true });
   } catch (err: unknown) {

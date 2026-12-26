@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { listDueInvoicesForStudio } from "@/app/actions/invoices";
-import { InvoiceA4Studio } from "@/components/invoices/studio/invoice-a4-studio";
+import {
+  InvoiceA4Studio,
+  type StudioClientOption,
+  type StudioClientWorkItem,
+} from "@/components/invoices/studio/invoice-a4-studio";
 import type { WorkspaceBrandingInfo } from "@/lib/invoice-templates";
 import { prisma } from "@/lib/prisma";
 import { AuthError, requireModule } from "@/lib/rbac";
@@ -21,22 +25,60 @@ export default async function InvoiceStudioPage({ searchParams }: InvoiceStudioP
     redirect("/dashboard");
   }
 
-  const [resolvedSearch, dueInvoices, ws] = await Promise.all([
-    searchParams,
-    listDueInvoicesForStudio(),
-    prisma.workspaceSetting.findUnique({
-      where: { singletonKey: "default" },
-      select: {
-        companyName: true,
-        tagline: true,
-        website: true,
-        email: true,
-        phone: true,
-        address: true,
-        logoUrl: true,
-      },
-    }),
-  ]);
+  const [resolvedSearch, dueInvoices, clientsRaw, projectsRaw, invoicesRaw, ws] =
+    await Promise.all([
+      searchParams,
+      listDueInvoicesForStudio(),
+      prisma.client.findMany({
+        orderBy: { companyName: "asc" },
+        select: {
+          id: true,
+          name: true,
+          companyName: true,
+          email: true,
+          phone: true,
+          address: true,
+          currency: true,
+        },
+      }),
+      prisma.project.findMany({
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          clientId: true,
+          name: true,
+          category: true,
+          status: true,
+          budget: true,
+          currency: true,
+        },
+      }),
+      prisma.invoice.findMany({
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          clientId: true,
+          invoiceNumber: true,
+          title: true,
+          totalAmount: true,
+          paidAmount: true,
+          currency: true,
+          status: true,
+        },
+      }),
+      prisma.workspaceSetting.findUnique({
+        where: { singletonKey: "default" },
+        select: {
+          companyName: true,
+          tagline: true,
+          website: true,
+          email: true,
+          phone: true,
+          address: true,
+          logoUrl: true,
+        },
+      }),
+    ]);
 
   const branding: WorkspaceBrandingInfo = {
     companyName: ws?.companyName || "CodeNext IT",
@@ -49,11 +91,49 @@ export default async function InvoiceStudioPage({ searchParams }: InvoiceStudioP
     logoUrl: ws?.logoUrl || null,
   };
 
+  const studioClients: StudioClientOption[] = clientsRaw.map((c) => ({
+    id: c.id,
+    name: c.name,
+    companyName: c.companyName,
+    email: c.email,
+    phone: c.phone,
+    address: c.address,
+    currency: c.currency,
+  }));
+
+  const clientWorkItems: StudioClientWorkItem[] = [
+    ...invoicesRaw.map((inv) => {
+      const due = Math.max(0, Number(inv.totalAmount) - Number(inv.paidAmount));
+      return {
+        id: inv.id,
+        clientId: inv.clientId,
+        kind: "invoice" as const,
+        label: `${inv.invoiceNumber} — ${inv.title}`,
+        badge: due > 0 ? `${inv.currency} ${due.toLocaleString()} due` : inv.status,
+        currency: inv.currency,
+        amount: Number(inv.totalAmount),
+      };
+    }),
+    ...projectsRaw
+      .filter((p): p is typeof p & { clientId: string } => Boolean(p.clientId))
+      .map((p) => ({
+        id: p.id,
+        clientId: p.clientId,
+        kind: "project" as const,
+        label: p.name,
+        badge: p.category.replace(/_/g, " "),
+        currency: p.currency,
+        amount: p.budget !== null ? Number(p.budget) : null,
+      })),
+  ];
+
   return (
     <InvoiceA4Studio
       detail={null}
       branding={branding}
       dueInvoices={dueInvoices}
+      studioClients={studioClients}
+      clientWorkItems={clientWorkItems}
       initialTemplate={resolvedSearch.template ?? null}
     />
   );

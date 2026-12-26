@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeroBanner } from "@/components/ui/page-banner";
+import { ViewModeToggle } from "@/components/ui/view-mode-toggle";
 import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   listSoftwareInstances,
@@ -43,7 +44,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { LicenseFormSheet, type UnlinkedServiceOption } from "./license-form-sheet";
+import {
+  LicenseFormSheet,
+  type LicenseClientOption,
+  type UnlinkedServiceOption,
+} from "./license-form-sheet";
 import {
   LicenseKeyRevealDialog,
   type RevealedLicenseKey,
@@ -56,14 +61,17 @@ type LicenseFilterTab = "all" | "ACTIVE" | "ATTENTION" | "SUSPENDED";
 export function LicensesView({
   initialInstances,
   unlinkedServices,
+  clients,
 }: {
   initialInstances: SerializedSoftwareInstance[];
   unlinkedServices: UnlinkedServiceOption[];
+  clients: LicenseClientOption[];
 }) {
   const router = useRouter();
   const [instances, setInstances] = useState<SerializedSoftwareInstance[]>(initialInstances);
   const [tab, setTab] = useState<LicenseFilterTab>("all");
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"card" | "list">("list");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingInstance, setEditingInstance] = useState<SerializedSoftwareInstance | null>(null);
   const [revealedKey, setRevealedKey] = useState<RevealedLicenseKey | null>(null);
@@ -262,15 +270,18 @@ export function LicensesView({
           </div>
         </Tabs>
 
-        <div className="relative md:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search app, domain, prefix..."
-            className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
-          />
+        <div className="flex items-center gap-2">
+          <ViewModeToggle value={viewMode} onChange={setViewMode} />
+          <div className="relative flex-1 md:w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search app, domain, prefix..."
+              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
+            />
             {search && <SearchClearButton onClick={() => setSearch("")} />}
+          </div>
         </div>
       </div>
 
@@ -287,6 +298,7 @@ export function LicensesView({
       ) : (
         <LicensesList
           instances={filtered}
+          viewMode={viewMode}
           syncingId={syncingId}
           onExtendGrace={(inst) => setOverrideTarget(inst)}
           onSync={(inst) => void handleSyncNow(inst)}
@@ -302,6 +314,7 @@ export function LicensesView({
       <LicenseFormSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
+        clients={clients}
         unlinkedServices={unlinkedServices}
         editingInstance={editingInstance}
         onSaved={(revealed) => {

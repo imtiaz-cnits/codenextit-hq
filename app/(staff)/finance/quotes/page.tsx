@@ -19,7 +19,6 @@ export default async function FinanceQuotesPage() {
   const [quotesRes, clients, projects] = await Promise.all([
     listQuotes(),
     prisma.client.findMany({
-      where: { status: { not: "archived" } },
       orderBy: { companyName: "asc" },
       select: { id: true, companyName: true, currency: true },
     }),

@@ -42,7 +42,6 @@ import {
 import { avatarColor, formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ClientFormSheet } from "./client-form-sheet";
-import { ClientDetailDialog } from "./client-detail-dialog";
 import { ClientList } from "./client-list";
 
 type StatusTab = "all" | "active" | "inactive" | "archived";
@@ -59,7 +58,6 @@ export function ClientsView({
   const [viewMode, setViewMode] = useState<"table" | "card">("card");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<SerializedClientSummary | null>(null);
-  const [detailClientId, setDetailClientId] = useState<string | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<SerializedClientSummary | null>(null);
   const [archiving, setArchiving] = useState(false);
 
@@ -176,7 +174,7 @@ export function ClientsView({
             {highlightClients.map((c) => (
               <Card
                 key={c.id}
-                onClick={() => setDetailClientId(c.id)}
+                onClick={() => router.push(`/clients/${c.id}`)}
                 className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-gradient-to-br from-primary/10 via-primary/5 to-card border border-primary/25 dark:from-primary/15 dark:via-primary/5 dark:to-card cursor-pointer relative shadow-sm"
               >
                 <CardHeader className="pb-2.5">
@@ -352,7 +350,7 @@ export function ClientsView({
         <ClientList
           clients={filteredClients}
           viewMode={viewMode}
-          onView={(id) => setDetailClientId(id)}
+          onView={(id) => router.push(`/clients/${id}`)}
           onEdit={(client) => {
             setEditingClient(client);
             setSheetOpen(true);
@@ -367,19 +365,6 @@ export function ClientsView({
         editingClient={editingClient}
         existingCategories={existingCategories}
         onSaved={() => void refreshClients()}
-      />
-
-      <ClientDetailDialog
-        clientId={detailClientId}
-        open={Boolean(detailClientId)}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setDetailClientId(null);
-        }}
-        onEdit={(client) => {
-          setEditingClient(client);
-          setSheetOpen(true);
-        }}
-        onArchived={() => void refreshClients()}
       />
 
       <AlertDialog

@@ -13,6 +13,7 @@ import {
   FileText,
   Loader2,
   Plus,
+  Printer,
   Search,
   Send,
   Trash2,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeroBanner } from "@/components/ui/page-banner";
+import { ViewModeToggle } from "@/components/ui/view-mode-toggle";
 import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
@@ -95,6 +97,7 @@ export function QuotesView({ initialQuotes, clients, projects }: QuotesViewProps
   const [quotes, setQuotes] = useState<SerializedQuote[]>(initialQuotes);
   const [tab, setTab] = useState<"all" | "DRAFT" | "SENT" | "ACCEPTED" | "CLOSED">("all");
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"card" | "list">("list");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<SerializedQuote | null>(null);
   const [previewQuote, setPreviewQuote] = useState<SerializedQuote | null>(null);
@@ -243,15 +246,26 @@ export function QuotesView({ initialQuotes, clients, projects }: QuotesViewProps
         }
         description="Create itemized proposals, export branded PDFs, and convert accepted quotes to invoices in 1 click."
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setSheetOpen(true);
-            }}
-            className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
-          >
-            <Plus className="h-4 w-4 mr-1.5" /> New Quotation
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              asChild
+              className="h-10 px-4 rounded-xl bg-background/80 border-border/60 font-medium cursor-pointer"
+            >
+              <Link href="/finance/quotes/studio" className="cursor-pointer">
+                <Printer className="h-4 w-4 mr-1.5" /> A4 Studio
+              </Link>
+            </Button>
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setSheetOpen(true);
+              }}
+              className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"
+            >
+              <Plus className="h-4 w-4 mr-1.5" /> New Quotation
+            </Button>
+          </div>
         }
       />
 
@@ -331,15 +345,18 @@ export function QuotesView({ initialQuotes, clients, projects }: QuotesViewProps
             </TabsList>
           </div>
 
-          <div className="relative w-full lg:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search quote #, title, or client..."
-              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
-            />
-            {search && <SearchClearButton onClick={() => setSearch("")} />}
+          <div className="flex items-center gap-2 w-full lg:w-auto">
+            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+            <div className="relative flex-1 lg:w-72">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search quote #, title, or client..."
+                className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
+              />
+              {search && <SearchClearButton onClick={() => setSearch("")} />}
+            </div>
           </div>
         </div>
 
@@ -353,7 +370,13 @@ export function QuotesView({ initialQuotes, clients, projects }: QuotesViewProps
           ) : (
             <>
               {/* Desktop Table */}
-              <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
+              <Card
+                className={
+                  viewMode === "list"
+                    ? "hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden"
+                    : "hidden"
+                }
+              >
                 <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
                   <CardTitle className="text-base">All quotations ({filtered.length})</CardTitle>
                 </CardHeader>
@@ -435,6 +458,18 @@ export function QuotesView({ initialQuotes, clients, projects }: QuotesViewProps
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              asChild
+                              className="h-8 w-8 cursor-pointer"
+                              title="Open A4 Quotation Studio"
+                            >
+                              <Link href={`/finance/quotes/${q.id}/print`} className="cursor-pointer">
+                                <Printer className="h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
                             {!q.convertedInvoiceId && (
                               <Button
                                 type="button"
@@ -488,8 +523,14 @@ export function QuotesView({ initialQuotes, clients, projects }: QuotesViewProps
                 </Table>
               </Card>
 
-              {/* Mobile Cards */}
-              <div className="md:hidden space-y-3">
+              {/* Mobile Cards / Desktop Grid */}
+              <div
+                className={
+                  viewMode === "card"
+                    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"
+                    : "grid grid-cols-1 gap-3 md:hidden"
+                }
+              >
                 {pager.pageItems.map((q) => (
                   <Card
                     key={q.id}
@@ -534,6 +575,17 @@ export function QuotesView({ initialQuotes, clients, projects }: QuotesViewProps
                           className="h-8 text-xs cursor-pointer"
                         >
                           <Download className="h-3.5 w-3.5 mr-1" /> PDF
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          asChild
+                          className="h-8 text-xs cursor-pointer"
+                          title="Open A4 Quotation Studio"
+                        >
+                          <Link href={`/finance/quotes/${q.id}/print`} className="cursor-pointer">
+                            <Printer className="h-3.5 w-3.5 mr-1" /> Studio
+                          </Link>
                         </Button>
                         <Button
                           size="sm"

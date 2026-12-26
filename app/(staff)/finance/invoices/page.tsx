@@ -25,7 +25,6 @@ export default async function FinanceInvoicesPage() {
     listInvoices(),
     listPendingPayments(),
     prisma.client.findMany({
-      where: { status: { not: "archived" } },
       orderBy: { companyName: "asc" },
       select: {
         id: true,

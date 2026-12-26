@@ -53,6 +53,7 @@ function invoiceStatusDotClass(status: string): string {
 
 interface InvoicesListProps {
   invoices: SerializedInvoiceListItem[];
+  viewMode?: "card" | "list";
   heading?: string;
   downloadingId: string | null;
   onView: (invoiceId: string) => void;
@@ -64,6 +65,7 @@ interface InvoicesListProps {
 
 export function InvoicesList({
   invoices,
+  viewMode = "list",
   heading = "All invoices",
   downloadingId,
   onView,
@@ -75,8 +77,14 @@ export function InvoicesList({
   const pager = usePagination(invoices, 20);
   return (
     <div className="space-y-3">
-      {/* Mobile Stacked Cards */}
-      <div className="md:hidden space-y-3">
+      {/* Mobile Stacked Cards / Desktop Card Grid */}
+      <div
+        className={
+          viewMode === "card"
+            ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"
+            : "grid grid-cols-1 gap-3 md:hidden"
+        }
+      >
         {pager.pageItems.map((inv) => {
           const paidPct =
             inv.totalAmount > 0
@@ -253,7 +261,13 @@ export function InvoicesList({
       </div>
 
       {/* Desktop Table */}
-      <Card className="hidden md:block rounded-2xl bg-card/60 border-border/60 shadow-sm overflow-hidden">
+      <Card
+        className={
+          viewMode === "list"
+            ? "hidden md:block rounded-2xl bg-card/60 border-border/60 shadow-sm overflow-hidden"
+            : "hidden"
+        }
+      >
         <CardHeader className="py-3.5 px-5 border-b border-border/50 bg-muted/20">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">

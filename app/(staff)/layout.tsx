@@ -6,6 +6,7 @@ import { SidebarProvider } from "../../components/ui/sidebar";
 import { StaffSidebar } from "../../components/layout/StaffSidebar";
 import { StaffHeader } from "../../components/layout/StaffHeader";
 import { StaffGuard } from "../../components/layout/StaffGuard";
+import { QuickActionFab } from "../../components/layout/quick-action-fab";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +81,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
             </main>
           </div>
         </div>
+        <QuickActionFab initialAuth={initialAuth} />
       </SidebarProvider>
     </StaffGuard>
   );

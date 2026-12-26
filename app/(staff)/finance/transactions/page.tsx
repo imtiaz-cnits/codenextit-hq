@@ -19,7 +19,6 @@ export default async function TransactionsPage() {
   const [ledgerRes, clients, invoices, employees, founders] = await Promise.all([
     listTransactions(),
     prisma.client.findMany({
-      where: { status: { not: "archived" } },
       orderBy: { companyName: "asc" },
       select: { id: true, companyName: true },
     }),

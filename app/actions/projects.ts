@@ -93,7 +93,6 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
         orderBy: [{ updatedAt: "desc" }],
       }),
       prisma.client.findMany({
-        where: { status: { not: "ARCHIVED" } },
         select: { id: true, companyName: true },
         orderBy: { companyName: "asc" },
       }),

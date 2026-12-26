@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeroBanner } from "@/components/ui/page-banner";
+import { ViewModeToggle } from "@/components/ui/view-mode-toggle";
 import {
   adminDeleteAttendanceLog,
   clockIn,
@@ -191,6 +192,7 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
   const [loadingRange, setLoadingRange] = useState(false);
   const [punchingEmpId, setPunchingEmpId] = useState<string | null>(null);
   const [overrideHoliday, setOverrideHoliday] = useState(false);
+  const [viewMode, setViewMode] = useState<"card" | "list">("list");
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Dialog states
@@ -540,25 +542,34 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                   )}
                 </CardDescription>
               </div>
-              {isNonWorkingDay && (
-                <div className="flex items-center justify-between w-full sm:w-auto gap-3 p-2 bg-background/50 rounded-lg border">
-                  <span className="text-xs font-medium">Work on holiday?</span>
-                  <Button
-                    type="button"
-                    variant={overrideHoliday ? "default" : "outline"}
-                    size="sm"
-                    className="h-7 px-3 rounded-md transition-all cursor-pointer"
-                    onClick={() => setOverrideHoliday((prev) => !prev)}
-                  >
-                    {overrideHoliday ? "Enabled" : "Off"}
-                  </Button>
-                </div>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                <ViewModeToggle value={viewMode} onChange={setViewMode} />
+                {isNonWorkingDay && (
+                  <div className="flex items-center justify-between w-full sm:w-auto gap-3 p-2 bg-background/50 rounded-lg border">
+                    <span className="text-xs font-medium">Work on holiday?</span>
+                    <Button
+                      type="button"
+                      variant={overrideHoliday ? "default" : "outline"}
+                      size="sm"
+                      className="h-7 px-3 rounded-md transition-all cursor-pointer"
+                      onClick={() => setOverrideHoliday((prev) => !prev)}
+                    >
+                      {overrideHoliday ? "Enabled" : "Off"}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </CardHeader>
 
             <CardContent className="p-2 sm:px-6 sm:pb-6 sm:pt-0">
               {/* Desktop View */}
-              <div className="hidden md:block rounded-xl border overflow-hidden">
+              <div
+                className={
+                  viewMode === "list"
+                    ? "hidden md:block rounded-xl border overflow-hidden"
+                    : "hidden"
+                }
+              >
                 <Table>
                   <TableHeader className="bg-muted/30">
                     <TableRow>
@@ -704,8 +715,14 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                 </Table>
               </div>
 
-              {/* Mobile Roster Cards (v1 dashed divider layout) */}
-              <div className="md:hidden space-y-3 p-1">
+              {/* Mobile Roster Cards / Desktop Card Grid */}
+              <div
+                className={
+                  viewMode === "card"
+                    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 p-1"
+                    : "grid grid-cols-1 gap-3 md:hidden p-1"
+                }
+              >
                 {data.roster.map((item) => {
                   const isSelf = myRoster?.employee.id === item.employee.id;
                   const canManageRow = isSelf || data.isAdmin;

@@ -121,8 +121,8 @@ export function InstallmentsDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-lg">
-        <div className="py-3 px-6 border-b border-border/40 shrink-0">
+      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-2xl">
+        <div className="relative overflow-hidden py-4 px-6 border-b border-primary/15 bg-gradient-to-br from-primary/[0.08] via-card/90 to-primary-glow/[0.05] shrink-0 pr-14">
           <SheetHeader>
             <SheetTitle>Installment Schedule</SheetTitle>
             <SheetDescription>
@@ -284,7 +284,7 @@ export function InstallmentsDrawer({
             </div>
           </div>
 
-          <div className="py-3 px-6 border-t border-border shrink-0 bg-card/50">
+          <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">
             <SheetFooter>
               <Button type="submit" className="w-full cursor-pointer" disabled={adding}>
                 {adding ? (

@@ -19,7 +19,6 @@ export default async function AgreementsPage() {
   const [agreementsRes, clients, projects] = await Promise.all([
     listAgreements(),
     prisma.client.findMany({
-      where: { status: { not: "archived" } },
       orderBy: { companyName: "asc" },
       select: { id: true, companyName: true },
     }),

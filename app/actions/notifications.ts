@@ -86,3 +86,18 @@ export async function markAllNotificationsRead(): Promise<ActionResult<{ count: 
     return handleActionError(err, "Failed to mark notifications read");
   }
 }
+
+export async function clearReadNotifications(): Promise<ActionResult<{ count: number }>> {
+  try {
+    const session = await getServerSession();
+    if (!session) throw new AuthError("Unauthorized", 401);
+
+    const deleted = await prisma.notification.deleteMany({
+      where: { userId: session.user.id, read: true },
+    });
+
+    return ok({ count: deleted.count });
+  } catch (err: unknown) {
+    return handleActionError(err, "Failed to clear read notifications");
+  }
+}

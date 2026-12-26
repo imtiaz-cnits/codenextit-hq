@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeroBanner } from "@/components/ui/page-banner";
+import { ViewModeToggle } from "@/components/ui/view-mode-toggle";
 import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
@@ -107,6 +108,7 @@ export function TransactionsView({
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [viewMode, setViewMode] = useState<"card" | "list">("list");
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<SerializedTransaction | null>(null);
@@ -395,6 +397,7 @@ export function TransactionsView({
           <FlatDatePicker date={startDate} onChange={setStartDate} placeholder="From date" />
           <div className="flex items-center gap-1.5">
             <FlatDatePicker date={endDate} onChange={setEndDate} placeholder="To date" />
+            <ViewModeToggle value={viewMode} onChange={setViewMode} />
             {(startDate || endDate || search || categoryFilter !== "all") && (
               <Button
                 type="button"
@@ -425,7 +428,13 @@ export function TransactionsView({
           ) : (
             <>
               {/* Desktop Table */}
-              <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
+              <Card
+                className={
+                  viewMode === "list"
+                    ? "hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden"
+                    : "hidden"
+                }
+              >
                 <Table>
                   <TableHeader className="bg-muted/30">
                     <TableRow className="hover:bg-muted/30">
@@ -545,8 +554,14 @@ export function TransactionsView({
                 </Table>
               </Card>
 
-              {/* Mobile Stacked Cards */}
-              <div className="md:hidden space-y-3">
+              {/* Mobile Stacked Cards / Desktop Grid */}
+              <div
+                className={
+                  viewMode === "card"
+                    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"
+                    : "grid grid-cols-1 gap-3 md:hidden"
+                }
+              >
                 {pager.pageItems.map((tx) => (
                   <Card
                     key={tx.id}

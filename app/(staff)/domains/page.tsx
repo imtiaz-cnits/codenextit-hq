@@ -19,7 +19,6 @@ export default async function DomainsPage() {
   const [domainsRes, clients] = await Promise.all([
     listDomains(),
     prisma.client.findMany({
-      where: { status: { not: "archived" } },
       orderBy: { companyName: "asc" },
       select: { id: true, companyName: true },
     }),

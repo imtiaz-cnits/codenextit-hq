@@ -43,6 +43,7 @@ function renderScheduleText(svc: SerializedClientService): string {
 
 interface ServicesListProps {
   services: SerializedClientService[];
+  viewMode?: "card" | "list";
   onEdit: (svc: SerializedClientService) => void;
   onManageInstallments: (svc: SerializedClientService) => void;
   onGenerateInvoice: (svc: SerializedClientService) => void;
@@ -50,6 +51,7 @@ interface ServicesListProps {
 
 export function ServicesList({
   services,
+  viewMode = "list",
   onEdit,
   onManageInstallments,
   onGenerateInvoice,
@@ -57,8 +59,14 @@ export function ServicesList({
   const pager = usePagination(services, 20);
   return (
     <div className="space-y-3">
-      {/* Mobile Stacked Cards */}
-      <div className="md:hidden space-y-3">
+      {/* Mobile Stacked Cards / Desktop Card Grid */}
+      <div
+        className={
+          viewMode === "card"
+            ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"
+            : "grid grid-cols-1 gap-3 md:hidden"
+        }
+      >
         {pager.pageItems.map((svc) => (
           <Card
             key={svc.id}
@@ -149,7 +157,13 @@ export function ServicesList({
       </div>
 
       {/* Desktop Table */}
-      <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
+      <Card
+        className={
+          viewMode === "list"
+            ? "hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden"
+            : "hidden"
+        }
+      >
         <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
           <CardTitle className="text-base">Billing Services ({services.length})</CardTitle>
         </CardHeader>

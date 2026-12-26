@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeroBanner } from "@/components/ui/page-banner";
+import { ViewModeToggle } from "@/components/ui/view-mode-toggle";
 import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
 import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
@@ -57,6 +58,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { AgreementFormSheet } from "./agreement-form-sheet";
 
@@ -88,6 +97,7 @@ export function AgreementsView({
   const [statusTab, setStatusTab] = useState<"ALL" | AgreementStatus>("ALL");
   const [search, setSearch] = useState("");
   const [clientFilter, setClientFilter] = useState("all");
+  const [viewMode, setViewMode] = useState<"card" | "list">("card");
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -227,8 +237,9 @@ export function AgreementsView({
             </TabsList>
           </div>
 
-          <div className="flex flex-wrap gap-2 w-full lg:w-auto">
-            <div className="relative flex-1 sm:w-60">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+            <div className="relative flex-1 sm:w-56">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 value={search}
@@ -266,7 +277,14 @@ export function AgreementsView({
               </CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <>
+              <div
+                className={
+                  viewMode === "card"
+                    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+                    : "grid grid-cols-1 gap-3 md:hidden"
+                }
+              >
               {pager.pageItems.map((ag) => {
                 const paidInst = ag.customInstallments.filter((i) => i.status === "paid").length;
                 return (
@@ -338,6 +356,72 @@ export function AgreementsView({
                 );
               })}
             </div>
+              <Card
+                className={
+                  viewMode === "list"
+                    ? "hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden"
+                    : "hidden"
+                }
+              >
+                <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
+                  <CardTitle className="text-base">Agreements ({filtered.length})</CardTitle>
+                </CardHeader>
+                <Table>
+                  <TableHeader className="bg-muted/30">
+                    <TableRow className="hover:bg-muted/30">
+                      <TableHead>Agreement &amp; Client</TableHead>
+                      <TableHead>Start / End</TableHead>
+                      <TableHead className="text-right">Setup Fee</TableHead>
+                      <TableHead className="text-right">Maintenance</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Milestones</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pager.pageItems.map((ag) => {
+                      const paidInst = ag.customInstallments.filter(
+                        (i) => i.status === "paid"
+                      ).length;
+                      return (
+                        <TableRow
+                          key={ag.id}
+                          onClick={() => setSelectedId(ag.id)}
+                          className="cursor-pointer hover:bg-muted/20 transition-colors"
+                        >
+                          <TableCell>
+                            <div className="font-semibold text-sm">{ag.title}</div>
+                            <div className="text-xs text-muted-foreground">{ag.clientName}</div>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                            <div>Start: {formatDate(ag.startDate)}</div>
+                            {ag.endDate && <div>End: {formatDate(ag.endDate)}</div>}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs font-semibold">
+                            {formatCurrency(ag.setupFee, "BDT")}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs">
+                            {formatCurrency(ag.maintenanceFee, "BDT")}/mo
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className={`capitalize text-[10px] ${statusBadgeStyle(ag.status)}`}
+                            >
+                              {ag.status.toLowerCase()}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right text-xs font-mono">
+                            {ag.customInstallments.length > 0
+                              ? `${paidInst}/${ag.customInstallments.length}`
+                              : "—"}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </Card>
+            </>
           )}
           <DataPagination
             page={pager.page}

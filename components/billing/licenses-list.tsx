@@ -41,6 +41,7 @@ function statusBadgeStyle(status: string): string {
 
 interface LicensesListProps {
   instances: SerializedSoftwareInstance[];
+  viewMode?: "card" | "list";
   syncingId: string | null;
   onExtendGrace: (inst: SerializedSoftwareInstance) => void;
   onSync: (inst: SerializedSoftwareInstance) => void;
@@ -51,6 +52,7 @@ interface LicensesListProps {
 
 export function LicensesList({
   instances,
+  viewMode = "list",
   syncingId,
   onExtendGrace,
   onSync,
@@ -61,8 +63,14 @@ export function LicensesList({
   const pager = usePagination(instances, 20);
   return (
     <div className="space-y-3">
-      {/* Mobile Stacked Cards */}
-      <div className="md:hidden space-y-3">
+      {/* Mobile Stacked Cards / Desktop Card Grid */}
+      <div
+        className={
+          viewMode === "card"
+            ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"
+            : "grid grid-cols-1 gap-3 md:hidden"
+        }
+      >
         {pager.pageItems.map((inst) => (
           <Card
             key={inst.id}
@@ -162,7 +170,13 @@ export function LicensesList({
       </div>
 
       {/* Desktop Table */}
-      <Card className="hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden">
+      <Card
+        className={
+          viewMode === "list"
+            ? "hidden md:block bg-card/75 border-primary/12 shadow-sm overflow-hidden"
+            : "hidden"
+        }
+      >
         <CardHeader className="py-3.5 px-5 border-b border-border/40 bg-muted/10">
           <CardTitle className="text-base">Software Licenses ({instances.length})</CardTitle>
         </CardHeader>

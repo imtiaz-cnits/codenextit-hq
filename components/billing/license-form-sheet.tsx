@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -33,12 +33,19 @@ import type { RevealedLicenseKey } from "./license-key-reveal-dialog";
 export interface UnlinkedServiceOption {
   id: string;
   name: string;
+  clientId: string;
   clientName: string;
+}
+
+export interface LicenseClientOption {
+  id: string;
+  label: string;
 }
 
 interface LicenseFormSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  clients: LicenseClientOption[];
   unlinkedServices: UnlinkedServiceOption[];
   editingInstance: SerializedSoftwareInstance | null;
   onSaved: (revealed?: RevealedLicenseKey) => void;
@@ -47,10 +54,12 @@ interface LicenseFormSheetProps {
 export function LicenseFormSheet({
   open,
   onOpenChange,
+  clients,
   unlinkedServices,
   editingInstance,
   onSaved,
 }: LicenseFormSheetProps) {
+  const [selectedClientId, setSelectedClientId] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [appName, setAppName] = useState("");
   const [appDomain, setAppDomain] = useState("");
@@ -61,9 +70,15 @@ export function LicenseFormSheet({
   const [graceDays, setGraceDays] = useState("5");
   const [submitting, setSubmitting] = useState(false);
 
+  const filteredServices = useMemo(() => {
+    if (!selectedClientId) return [];
+    return unlinkedServices.filter((s) => s.clientId === selectedClientId);
+  }, [selectedClientId, unlinkedServices]);
+
   useEffect(() => {
     if (!open) return;
     if (editingInstance) {
+      setSelectedClientId("");
       setServiceId(editingInstance.serviceId);
       setAppName(editingInstance.appName);
       setAppDomain(editingInstance.appDomain);
@@ -73,7 +88,10 @@ export function LicenseFormSheet({
       setAutoSuspendEnabled(editingInstance.autoSuspendEnabled);
       setGraceDays(String(editingInstance.graceDays));
     } else {
-      setServiceId(unlinkedServices[0]?.id ?? "");
+      const initialClient = unlinkedServices[0]?.clientId ?? clients[0]?.id ?? "";
+      setSelectedClientId(initialClient);
+      const firstSvc = unlinkedServices.find((s) => s.clientId === initialClient);
+      setServiceId(firstSvc?.id ?? "");
       setAppName("");
       setAppDomain("");
       setWebhookUnlockUrl("");
@@ -82,7 +100,13 @@ export function LicenseFormSheet({
       setAutoSuspendEnabled(true);
       setGraceDays("5");
     }
-  }, [open, editingInstance, unlinkedServices]);
+  }, [open, editingInstance, unlinkedServices, clients]);
+
+  const handleClientChange = (nextClientId: string) => {
+    setSelectedClientId(nextClientId);
+    const firstSvc = unlinkedServices.find((s) => s.clientId === nextClientId);
+    setServiceId(firstSvc?.id ?? "");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,8 +163,8 @@ export function LicenseFormSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-lg">
-        <div className="py-3 px-6 border-b border-border/40 shrink-0">
+      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-2xl">
+        <div className="relative overflow-hidden py-4 px-6 border-b border-primary/15 bg-gradient-to-br from-primary/[0.08] via-card/90 to-primary-glow/[0.05] shrink-0 pr-14">
           <SheetHeader>
             <SheetTitle>
               {editingInstance ? "Configure Software License" : "Provision Software License"}
@@ -156,26 +180,62 @@ export function LicenseFormSheet({
         <form className="flex flex-col flex-1 min-h-0" onSubmit={handleSubmit}>
           <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
             {!editingInstance && (
-              <div className="space-y-1.5">
-                <Label htmlFor="lic-service">Client Service *</Label>
-                <Select value={serviceId} onValueChange={setServiceId}>
-                  <SelectTrigger id="lic-service">
-                    <SelectValue placeholder="Select an unlinked client service" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {unlinkedServices.length === 0 ? (
-                      <SelectItem value="__none" disabled>
-                        No unlinked services available
-                      </SelectItem>
-                    ) : (
-                      unlinkedServices.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.clientName} — {s.name}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="lic-client">Client *</Label>
+                  <Select value={selectedClientId} onValueChange={handleClientChange}>
+                    <SelectTrigger id="lic-client">
+                      <SelectValue placeholder="Select a client" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {clients.length === 0 ? (
+                        <SelectItem value="__none" disabled>
+                          No clients found
                         </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
+                      ) : (
+                        clients.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.label}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="lic-service">Client Service / Project *</Label>
+                  <Select
+                    value={serviceId}
+                    onValueChange={setServiceId}
+                    disabled={!selectedClientId || filteredServices.length === 0}
+                  >
+                    <SelectTrigger id="lic-service">
+                      <SelectValue
+                        placeholder={
+                          !selectedClientId
+                            ? "Select a client first"
+                            : filteredServices.length === 0
+                              ? "No unlinked services for this client"
+                              : "Select a service / project"
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {filteredServices.length === 0 ? (
+                        <SelectItem value="__none" disabled>
+                          No unlinked services for this client
+                        </SelectItem>
+                      ) : (
+                        filteredServices.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             )}
 
@@ -270,12 +330,12 @@ export function LicenseFormSheet({
             </div>
           </div>
 
-          <div className="py-3 px-6 border-t border-border shrink-0 bg-card/50">
+          <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">
             <SheetFooter>
               <Button
                 type="submit"
                 className="w-full cursor-pointer"
-                disabled={submitting || (!editingInstance && unlinkedServices.length === 0)}
+                disabled={submitting || (!editingInstance && !serviceId)}
               >
                 {submitting ? (
                   <>

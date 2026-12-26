@@ -385,7 +385,6 @@ export async function listUsersAndRoles(): Promise<
         },
       }),
       prisma.client.findMany({
-        where: { status: { not: "archived" } },
         orderBy: { companyName: "asc" },
         select: { id: true, companyName: true },
       }),

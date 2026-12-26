@@ -234,7 +234,6 @@ export async function getVaultWorkspace(): Promise<ActionResult<VaultWorkspaceDa
         orderBy: { name: "asc" },
       }),
       prisma.client.findMany({
-        where: { status: { not: "ARCHIVED" } },
         select: { id: true, companyName: true },
         orderBy: { companyName: "asc" },
       }),

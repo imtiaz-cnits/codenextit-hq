@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeroBanner } from "@/components/ui/page-banner";
+import { ViewModeToggle } from "@/components/ui/view-mode-toggle";
 import { SearchClearButton } from "@/components/ui/search-clear-button";
 import {
   generateServiceInvoiceNow,
@@ -67,6 +68,7 @@ export function ServicesView({
   const [services, setServices] = useState<SerializedClientService[]>(initialServices);
   const [tab, setTab] = useState<BillingFilterTab>("all");
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"card" | "list">("list");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingService, setEditingService] = useState<SerializedClientService | null>(null);
   const [installmentsServiceId, setInstallmentsServiceId] = useState<string | null>(null);
@@ -250,15 +252,18 @@ export function ServicesView({
           </div>
         </Tabs>
 
-        <div className="relative md:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search service or client..."
-            className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
-          />
+        <div className="flex items-center gap-2">
+          <ViewModeToggle value={viewMode} onChange={setViewMode} />
+          <div className="relative flex-1 md:w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search service or client..."
+              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
+            />
             {search && <SearchClearButton onClick={() => setSearch("")} />}
+          </div>
         </div>
       </div>
 
@@ -275,6 +280,7 @@ export function ServicesView({
       ) : (
         <ServicesList
           services={filtered}
+          viewMode={viewMode}
           onEdit={(svc) => {
             setEditingService(svc);
             setSheetOpen(true);

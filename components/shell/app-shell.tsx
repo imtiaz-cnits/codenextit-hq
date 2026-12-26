@@ -69,16 +69,11 @@ export const STAFF_GROUPS: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
-    label: "Sales",
+    label: "Clients & Delivery",
     items: [
       { to: "/clients", label: "Clients", icon: Users, module: "clients" },
-      { to: "/crm/agreements", label: "Agreements", icon: FileSpreadsheet, module: "agreements" },
-    ],
-  },
-  {
-    label: "Delivery",
-    items: [
       { to: "/projects", label: "Projects", icon: FolderKanban, module: "projects" },
+      { to: "/crm/agreements", label: "Agreements", icon: FileSpreadsheet, module: "agreements" },
     ],
   },
   {
@@ -88,7 +83,6 @@ export const STAFF_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: "/finance/quotes", label: "Quotations", icon: FileText, module: "finance_quotes" },
       { to: "/finance/invoices", label: "Invoices", icon: Receipt, module: "finance_invoices" },
       { to: "/finance/transactions", label: "Transactions Ledger", icon: Wallet, module: "finance_transactions" },
-      { to: "/payroll", label: "Payroll", icon: Wallet, module: "payroll" },
       { to: "/finance/reports", label: "Financial Reports", icon: TrendingUp, module: "finance_reports" },
     ],
   },

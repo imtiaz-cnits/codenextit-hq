@@ -478,3 +478,101 @@ export async function convertQuoteToInvoice(
     return handleActionError(err, "Failed to convert quotation to invoice");
   }
 }
+
+export async function getQuoteById(
+  quoteId: string
+): Promise<ActionResult<SerializedQuote>> {
+  try {
+    await requireModule("finance_quotes");
+    if (!z.string().uuid().safeParse(quoteId).success) {
+      return fail("Invalid quotation ID");
+    }
+
+    const q = await prisma.quote.findUnique({
+      where: { id: quoteId },
+      select: {
+        id: true,
+        number: true,
+        clientId: true,
+        projectId: true,
+        title: true,
+        currency: true,
+        subtotal: true,
+        taxRate: true,
+        taxAmount: true,
+        totalAmount: true,
+        status: true,
+        issuedAt: true,
+        validUntil: true,
+        notes: true,
+        createdAt: true,
+        client: {
+          select: {
+            companyName: true,
+            contactPerson: true,
+            email: true,
+            phone: true,
+            address: true,
+            vatBin: true,
+          },
+        },
+        project: { select: { name: true } },
+        items: {
+          orderBy: { position: "asc" },
+          select: {
+            id: true,
+            description: true,
+            quantity: true,
+            unitPrice: true,
+            lineTotal: true,
+            position: true,
+          },
+        },
+        invoices: {
+          take: 1,
+          orderBy: { createdAt: "desc" },
+          select: { id: true, invoiceNumber: true },
+        },
+      },
+    });
+
+    if (!q) return fail("Quotation not found");
+
+    return ok({
+      id: q.id,
+      number: q.number,
+      clientId: q.clientId,
+      clientName: q.client?.companyName ?? null,
+      clientContact: q.client?.contactPerson ?? null,
+      clientEmail: q.client?.email ?? null,
+      clientPhone: q.client?.phone ?? null,
+      clientAddress: q.client?.address ?? null,
+      clientVatBin: q.client?.vatBin ?? null,
+      projectId: q.projectId,
+      projectName: q.project?.name ?? null,
+      title: q.title,
+      currency: q.currency,
+      subtotal: serializeDecimal(q.subtotal),
+      taxRate: serializeDecimal(q.taxRate),
+      taxAmount: serializeDecimal(q.taxAmount),
+      totalAmount: serializeDecimal(q.totalAmount),
+      status: q.status,
+      issuedAt: formatDateOnlyIso(q.issuedAt),
+      validUntil: q.validUntil ? formatDateOnlyIso(q.validUntil) : null,
+      notes: q.notes,
+      convertedInvoiceId: q.invoices[0]?.id ?? null,
+      convertedInvoiceNumber: q.invoices[0]?.invoiceNumber ?? null,
+      items: q.items.map((it) => ({
+        id: it.id,
+        description: it.description,
+        quantity: serializeDecimal(it.quantity),
+        unitPrice: serializeDecimal(it.unitPrice),
+        lineTotal: serializeDecimal(it.lineTotal),
+        position: it.position,
+      })),
+      createdAt: q.createdAt.toISOString(),
+    });
+  } catch (err: unknown) {
+    return handleActionError(err, "Failed to load quotation");
+  }
+}

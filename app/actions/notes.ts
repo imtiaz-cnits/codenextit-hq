@@ -180,7 +180,6 @@ export async function getNotesWorkspace(): Promise<ActionResult<NotesWorkspaceDa
         orderBy: { name: "asc" },
       }),
       prisma.client.findMany({
-        where: { status: { not: "ARCHIVED" } },
         select: { id: true, companyName: true },
         orderBy: { companyName: "asc" },
       }),

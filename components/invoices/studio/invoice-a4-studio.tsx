@@ -39,6 +39,8 @@ import {
   type DueStudioInvoiceOption,
   type SerializedInvoiceDetail,
 } from "@/app/actions/invoices";
+import { getQuoteById } from "@/app/actions/quotes";
+import { buildQuoteStudioDetail } from "@/lib/quote-studio";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -141,34 +143,82 @@ const getOriginSnapshot = () =>
   typeof window !== "undefined" ? window.location.origin : "https://www.codenextit.com";
 const getServerOriginSnapshot = () => "https://www.codenextit.com";
 
+export interface StudioClientOption {
+  id: string;
+  name: string;
+  companyName: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  currency: string;
+}
+
+export interface StudioClientWorkItem {
+  id: string;
+  clientId: string;
+  kind: "invoice" | "project" | "quote";
+  label: string;
+  badge: string;
+  currency: string;
+  amount: number | null;
+}
+
 interface InvoiceA4StudioProps {
   detail: SerializedInvoiceDetail | null;
   branding: WorkspaceBrandingInfo;
   dueInvoices: DueStudioInvoiceOption[];
+  studioClients?: StudioClientOption[];
+  clientWorkItems?: StudioClientWorkItem[];
   initialTemplate?: string | null;
+  mode?: "invoice" | "quotation";
+}
+
+function applyQuotationLabels(draft: InvoiceStudioDraft): InvoiceStudioDraft {
+  return {
+    ...draft,
+    docHeading: "QUOTATION",
+    invoiceNoLabel: "Quote No:",
+    dueDateLabel: "Valid Until:",
+  };
 }
 
 export function InvoiceA4Studio({
   detail: initialDetail,
   branding,
   dueInvoices,
+  studioClients = [],
+  clientWorkItems = [],
   initialTemplate = null,
+  mode = "invoice",
 }: InvoiceA4StudioProps) {
+  const isQuote = mode === "quotation";
+  const backHref = isQuote ? "/finance/quotes" : "/finance/invoices";
+  const backLabel = isQuote ? "Back to Quotations" : "Back to Invoices";
+  const studioTitle = isQuote ? "A4 Quotation Studio" : "A4 Invoice Studio";
+  const storagePrefix = isQuote ? "cnit-quote-studio" : "cnit-invoice-studio";
+
   const validInitialTemplate = isValidTemplateId(initialTemplate) ? initialTemplate : null;
   const [selectedDetail, setSelectedDetail] = useState<SerializedInvoiceDetail | null>(
     initialDetail
   );
+  const [selectedClientId, setSelectedClientId] = useState<string>(
+    initialDetail?.clientId || "__blank"
+  );
+  const [selectedWorkKey, setSelectedWorkKey] = useState<string>(
+    initialDetail ? `${isQuote ? "quote" : "invoice"}:${initialDetail.id}` : ""
+  );
   const [loadingInvoice, setLoadingInvoice] = useState(false);
 
   const storageKey = selectedDetail
-    ? `cnit-invoice-studio-${selectedDetail.id}`
-    : "cnit-invoice-studio-blank";
+    ? `${storagePrefix}-${selectedDetail.id}`
+    : `${storagePrefix}-blank`;
 
-  const [draft, setDraft] = useState<InvoiceStudioDraft>(() =>
-    initialDetail
+  const [draft, setDraft] = useState<InvoiceStudioDraft>(() => {
+    const base = initialDetail
       ? buildInitialStudioDraft(initialDetail, branding, validInitialTemplate)
-      : buildBlankStudioDraft(branding, validInitialTemplate)
-  );
+      : buildBlankStudioDraft(branding, validInitialTemplate);
+    return isQuote ? applyQuotationLabels(base) : base;
+  });
   const [mobilePane, setMobilePane] = useState<"preview" | "tools">("preview");
   const [zoom, setZoom] = useState<number>(0.85);
   const [autoZoom, setAutoZoom] = useState<number>(0.85);
@@ -294,7 +344,7 @@ export function InvoiceA4Studio({
 
       if (initialDetail && !validInitialTemplate) {
         try {
-          const saved = window.localStorage.getItem(`cnit-invoice-studio-${initialDetail.id}`);
+          const saved = window.localStorage.getItem(`${storagePrefix}-${initialDetail.id}`);
           if (saved) {
             const parsed = JSON.parse(saved) as Partial<InvoiceStudioDraft>;
             if (parsed && typeof parsed === "object" && isValidTemplateId(parsed.templateId)) {
@@ -332,11 +382,11 @@ export function InvoiceA4Studio({
         }
       }
       hydratedKeyRef.current = initialDetail
-        ? `cnit-invoice-studio-${initialDetail.id}`
-        : "cnit-invoice-studio-blank";
+        ? `${storagePrefix}-${initialDetail.id}`
+        : `${storagePrefix}-blank`;
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialDetail, validInitialTemplate]);
+  }, [initialDetail, validInitialTemplate, storagePrefix]);
 
   // Persist edits softly to localStorage once hydrated (zero DB mutation)
   useEffect(() => {
@@ -480,11 +530,144 @@ export function InvoiceA4Studio({
     toast.success("Restored default 5 theme colors.");
   };
 
+  const activeClientWorkItems =
+    selectedClientId && selectedClientId !== "__blank"
+      ? clientWorkItems.filter((item) => item.clientId === selectedClientId)
+      : [];
+
+  const applyClientAndProjectDraft = (
+    client: StudioClientOption,
+    projectItem?: StudioClientWorkItem | null
+  ) => {
+    setSelectedDetail(null);
+    const freshBlank = buildBlankStudioDraft(branding, draft.templateId);
+    const nextRows = projectItem
+      ? [
+          {
+            id: `proj-${projectItem.id}`,
+            slOrDate: "01",
+            title: projectItem.label,
+            description: projectItem.badge || "Project / Service scope",
+            note: "",
+            serviceType: projectItem.badge.toUpperCase().slice(0, 18) || "PROJECT",
+            amount: projectItem.amount !== null ? projectItem.amount : 0,
+          },
+        ]
+      : freshBlank.rows;
+
+    const nextDraft: InvoiceStudioDraft = {
+      ...freshBlank,
+      accentColor: draft.accentColor,
+      watermarkMode: draft.watermarkMode,
+      watermarkImageUrl: draft.watermarkImageUrl,
+      watermarkOpacity: draft.watermarkOpacity,
+      watermarkSize: draft.watermarkSize,
+      showWatermark: draft.showWatermark,
+      clientName: client.companyName || client.name,
+      clientContact: client.name,
+      clientPhone: client.phone || "",
+      clientAddress: client.address || "",
+      clientMetaLine: client.phone || client.email || freshBlank.clientMetaLine,
+      clientRefLine: projectItem
+        ? `Subject Reference: ${projectItem.label}`
+        : freshBlank.clientRefLine,
+      rows: nextRows,
+    };
+    setDraft(isQuote ? applyQuotationLabels(nextDraft) : nextDraft);
+    hydratedKeyRef.current = `${storagePrefix}-blank`;
+  };
+
+  const handleSelectClientQuote = async (quoteId: string) => {
+    setLoadingInvoice(true);
+    try {
+      const res = await getQuoteById(quoteId);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      const mapped = buildQuoteStudioDetail(res.data);
+      setSelectedDetail(mapped);
+      const loadedDraft = applyQuotationLabels(
+        buildInitialStudioDraft(mapped, branding, null)
+      );
+      setDraft(loadedDraft);
+      hydratedKeyRef.current = `${storagePrefix}-${mapped.id}`;
+      toast.success(`Loaded ${mapped.invoiceNumber} — ${mapped.clientName}`);
+    } finally {
+      setLoadingInvoice(false);
+    }
+  };
+
+  const handleSelectWorkItem = async (workKey: string) => {
+    setSelectedWorkKey(workKey);
+    const sep = workKey.indexOf(":");
+    if (sep === -1) return;
+    const kind = workKey.slice(0, sep);
+    const targetId = workKey.slice(sep + 1);
+
+    if (kind === "quote") {
+      await handleSelectClientQuote(targetId);
+      return;
+    }
+
+    if (kind === "invoice") {
+      await handleSelectClientInvoice(targetId);
+      return;
+    }
+
+    const client = studioClients.find((c) => c.id === selectedClientId);
+    const item = clientWorkItems.find((w) => w.kind === "project" && w.id === targetId);
+    if (client && item) {
+      applyClientAndProjectDraft(client, item);
+      toast.success(`Loaded ${client.companyName} — ${item.label}`);
+    }
+  };
+
+  const handleSelectClient = async (clientId: string) => {
+    setSelectedClientId(clientId);
+    setSelectedWorkKey("");
+    if (clientId === "__blank") {
+      await handleSelectClientInvoice("__blank");
+      return;
+    }
+
+    const client = studioClients.find((c) => c.id === clientId);
+    if (!client) return;
+
+    const items = clientWorkItems.filter((item) => item.clientId === clientId);
+    if (items.length === 1) {
+      const only = items[0];
+      const key = `${only.kind}:${only.id}`;
+      setSelectedWorkKey(key);
+      if (only.kind === "quote") {
+        await handleSelectClientQuote(only.id);
+      } else if (only.kind === "invoice") {
+        await handleSelectClientInvoice(only.id);
+      } else {
+        applyClientAndProjectDraft(client, only);
+        toast.success(`Loaded ${client.companyName} — ${only.label}`);
+      }
+      return;
+    }
+
+    if (items.length === 0) {
+      applyClientAndProjectDraft(client, null);
+      toast.success(`Loaded client ${client.companyName || client.name}`);
+      return;
+    }
+
+    // Multiple projects/invoices/quotes under this client — fill client details and let user pick from the second dropdown
+    applyClientAndProjectDraft(client, null);
+    toast.info(
+      `Select a ${isQuote ? "quotation or project" : "project or invoice"} for ${client.companyName || client.name}.`
+    );
+  };
+
   const handleSelectClientInvoice = async (invoiceId: string) => {
     if (invoiceId === "__blank") {
       setSelectedDetail(null);
       const freshBlank = buildBlankStudioDraft(branding, draft.templateId);
-      setDraft({
+      const cleared: InvoiceStudioDraft = {
         ...freshBlank,
         accentColor: draft.accentColor,
         watermarkMode: draft.watermarkMode,
@@ -492,8 +675,9 @@ export function InvoiceA4Studio({
         watermarkOpacity: draft.watermarkOpacity,
         watermarkSize: draft.watermarkSize,
         showWatermark: draft.showWatermark,
-      });
-      hydratedKeyRef.current = "cnit-invoice-studio-blank";
+      };
+      setDraft(isQuote ? applyQuotationLabels(cleared) : cleared);
+      hydratedKeyRef.current = `${storagePrefix}-blank`;
       toast.success("Cleared A4 sheet to blank mode.");
       return;
     }
@@ -555,15 +739,21 @@ export function InvoiceA4Studio({
 
   const handleReset = () => {
     if (selectedDetail) {
-      setDraft(buildInitialStudioDraft(selectedDetail, branding, draft.templateId));
+      const resetDraft = buildInitialStudioDraft(selectedDetail, branding, draft.templateId);
+      setDraft(isQuote ? applyQuotationLabels(resetDraft) : resetDraft);
       if (typeof window !== "undefined") {
-        window.localStorage.removeItem(`cnit-invoice-studio-${selectedDetail.id}`);
+        window.localStorage.removeItem(`${storagePrefix}-${selectedDetail.id}`);
       }
-      toast.success("Reset text & layout to original invoice data.");
+      toast.success(
+        isQuote
+          ? "Reset text & layout to original quotation data."
+          : "Reset text & layout to original invoice data."
+      );
     } else {
-      setDraft(buildBlankStudioDraft(branding, draft.templateId));
+      const blankDraft = buildBlankStudioDraft(branding, draft.templateId);
+      setDraft(isQuote ? applyQuotationLabels(blankDraft) : blankDraft);
       if (typeof window !== "undefined") {
-        window.localStorage.removeItem("cnit-invoice-studio-blank");
+        window.localStorage.removeItem(`${storagePrefix}-blank`);
       }
       toast.success("Cleared A4 Studio draft.");
     }
@@ -585,12 +775,14 @@ export function InvoiceA4Studio({
   };
 
   const getShareUrl = () => {
-    const url = new URL(
-      selectedDetail
+    const basePath = isQuote
+      ? selectedDetail
+        ? `/finance/quotes/${selectedDetail.id}/print`
+        : "/finance/quotes/studio"
+      : selectedDetail
         ? `/finance/invoices/${selectedDetail.id}/print`
-        : "/finance/invoices/studio",
-      origin
-    );
+        : "/finance/invoices/studio";
+    const url = new URL(basePath, origin);
     url.searchParams.set("template", draft.templateId);
     return url.toString();
   };
@@ -690,7 +882,7 @@ export function InvoiceA4Studio({
           size="icon"
           className="h-9 w-9 shrink-0 rounded-xl gradient-primary text-primary-foreground border-0 shadow-sm cursor-pointer"
         >
-          <Link href="/finance/invoices" aria-label="Back to Invoices" title="Back to Invoices">
+          <Link href={backHref} aria-label={backLabel} title={backLabel}>
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
@@ -755,18 +947,20 @@ export function InvoiceA4Studio({
                 size="icon"
                 className="h-9 w-9 shrink-0 rounded-xl gradient-primary text-primary-foreground border-0 shadow-elegant hover:opacity-95 transition-opacity cursor-pointer"
               >
-                <Link href="/finance/invoices" aria-label="Back to Invoices" title="Back to Invoices">
+                <Link href={backHref} aria-label={backLabel} title={backLabel}>
                   <ArrowLeft className="h-4 w-4" />
                 </Link>
               </Button>
               <div className="min-w-0 flex-1 space-y-0.5">
                 <h1 className="text-base font-bold tracking-tight leading-snug">
-                  A4 Invoice Studio
+                  {studioTitle}
                 </h1>
                 <p className="text-[11px] text-muted-foreground line-clamp-2 leading-snug">
                   {selectedDetail
                     ? `${selectedDetail.clientName} · ${selectedDetail.title}`
-                    : "Blank A4 sheet — select a due invoice or type on the page"}
+                    : isQuote
+                      ? "Blank A4 sheet — select a client or quotation or type on the page"
+                      : "Blank A4 sheet — select a due invoice or type on the page"}
                 </p>
                 {selectedDetail && (
                   <div className="pt-1">
@@ -784,55 +978,139 @@ export function InvoiceA4Studio({
 
           {/* Scrollable Tool Controls */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {/* Dynamic Client & Service Dropdown */}
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="studio-client-service"
-                className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
-              >
-                Client &amp; Service
-                {loadingInvoice && <Loader2 className="h-3 w-3 animate-spin text-primary" />}
-              </Label>
-              <Select
-                value={selectValue}
-                disabled={loadingInvoice}
-                onValueChange={(v) => void handleSelectClientInvoice(v)}
-              >
-                <SelectTrigger
-                  id="studio-client-service"
-                  className="h-9 rounded-xl w-full bg-background/80 text-xs font-medium"
+            {/* Dynamic Client Dropdown + Conditional Project/Invoice Selector */}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="studio-client-service"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
                 >
-                  <SelectValue placeholder="Select due client & service" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl max-w-[340px]">
-                  <SelectItem value="__blank" className="cursor-pointer">
-                    <span className="text-muted-foreground">— Blank / Empty Sheet —</span>
-                  </SelectItem>
-                  {selectedDetail && !currentInDueList && (
-                    <SelectItem value={selectedDetail.id} className="cursor-pointer">
-                      {selectedDetail.clientName} — {selectedDetail.serviceName || selectedDetail.title} ({selectedDetail.invoiceNumber})
-                    </SelectItem>
-                  )}
-                  {dueInvoices.length === 0 ? (
-                    <div className="px-2.5 py-2 text-[11px] text-muted-foreground">
-                      No due invoices found.
-                    </div>
-                  ) : (
-                    dueInvoices.map((inv) => (
-                      <SelectItem key={inv.id} value={inv.id} className="cursor-pointer">
-                        <div className="flex items-center justify-between gap-3 w-full">
-                          <span className="truncate">
-                            {inv.clientName} — {inv.serviceName || inv.title}
-                          </span>
-                          <span className="shrink-0 font-mono text-[10px] text-rose-600 dark:text-rose-400">
-                            {formatCurrency(inv.dueAmount, inv.currency)} due
-                          </span>
-                        </div>
+                  Client &amp; Service
+                  {loadingInvoice && <Loader2 className="h-3 w-3 animate-spin text-primary" />}
+                </Label>
+                {studioClients.length > 0 ? (
+                  <Select
+                    value={selectedClientId}
+                    disabled={loadingInvoice}
+                    onValueChange={(v) => void handleSelectClient(v)}
+                  >
+                    <SelectTrigger
+                      id="studio-client-service"
+                      className="h-10 rounded-xl w-full bg-background/80 text-xs font-medium"
+                    >
+                      <SelectValue placeholder="Select a client" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl max-w-[340px]">
+                      <SelectItem value="__blank" className="cursor-pointer">
+                        <span className="text-muted-foreground">— Blank / Empty Sheet —</span>
                       </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
+                      {studioClients.map((c) => {
+                        const count = clientWorkItems.filter((w) => w.clientId === c.id).length;
+                        return (
+                          <SelectItem key={c.id} value={c.id} className="cursor-pointer">
+                            <div className="flex items-center justify-between gap-2 w-full">
+                              <span className="truncate">{c.companyName || c.name}</span>
+                              {count > 0 && (
+                                <span className="shrink-0 font-mono text-[10px] text-primary">
+                                  {count}
+                                </span>
+                              )}
+                            </div>
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Select
+                    value={selectValue}
+                    disabled={loadingInvoice}
+                    onValueChange={(v) => void handleSelectClientInvoice(v)}
+                  >
+                    <SelectTrigger
+                      id="studio-client-service"
+                      className="h-10 rounded-xl w-full bg-background/80 text-xs font-medium"
+                    >
+                      <SelectValue placeholder="Select due client & service" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl max-w-[340px]">
+                      <SelectItem value="__blank" className="cursor-pointer">
+                        <span className="text-muted-foreground">— Blank / Empty Sheet —</span>
+                      </SelectItem>
+                      {selectedDetail && !currentInDueList && (
+                        <SelectItem value={selectedDetail.id} className="cursor-pointer">
+                          {selectedDetail.clientName} — {selectedDetail.serviceName || selectedDetail.title} ({selectedDetail.invoiceNumber})
+                        </SelectItem>
+                      )}
+                      {dueInvoices.map((inv) => (
+                        <SelectItem key={inv.id} value={inv.id} className="cursor-pointer">
+                          <div className="flex items-center justify-between gap-3 w-full">
+                            <span className="truncate">
+                              {inv.clientName} — {inv.serviceName || inv.title}
+                            </span>
+                            <span className="shrink-0 font-mono text-[10px] text-rose-600 dark:text-rose-400">
+                              {formatCurrency(inv.dueAmount, inv.currency)} due
+                            </span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+
+              {studioClients.length > 0 && activeClientWorkItems.length > 1 && (
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="studio-client-project"
+                    className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                  >
+                    {isQuote ? "Client Quotations & Projects" : "Client Projects & Invoices"} (
+                    {activeClientWorkItems.length})
+                  </Label>
+                  <Select
+                    value={selectedWorkKey}
+                    disabled={loadingInvoice}
+                    onValueChange={(v) => void handleSelectWorkItem(v)}
+                  >
+                    <SelectTrigger
+                      id="studio-client-project"
+                      className="h-10 rounded-xl w-full bg-background/80 text-xs font-medium"
+                    >
+                      <SelectValue
+                        placeholder={
+                          isQuote
+                            ? "Select quotation or project"
+                            : "Select project or invoice"
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl max-w-[340px]">
+                      {activeClientWorkItems.map((item) => {
+                        const val = `${item.kind}:${item.id}`;
+                        const tag =
+                          item.kind === "quote"
+                            ? "QT"
+                            : item.kind === "invoice"
+                              ? "INV"
+                              : "PRJ";
+                        return (
+                          <SelectItem key={val} value={val} className="cursor-pointer">
+                            <div className="flex items-center justify-between gap-2 w-full">
+                              <span className="truncate">
+                                [{tag}] {item.label}
+                              </span>
+                              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                                {item.badge}
+                              </span>
+                            </div>
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
 
             {/* Subject Design Dropdown */}

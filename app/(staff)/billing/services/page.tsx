@@ -19,7 +19,6 @@ export default async function BillingServicesPage() {
   const [servicesRes, clients] = await Promise.all([
     listClientServices(),
     prisma.client.findMany({
-      where: { status: { not: "archived" } },
       orderBy: { companyName: "asc" },
       select: {
         id: true,

@@ -123,6 +123,63 @@ export interface SerializedClientDetail extends SerializedClientSummary {
     trxId: string | null;
     paidAt: string;
   }>;
+  projects: Array<{
+    id: string;
+    name: string;
+    category: string;
+    status: string;
+    budget: number | null;
+    currency: string;
+    deadline: string | null;
+  }>;
+  domains: Array<{
+    id: string;
+    domainName: string;
+    registrar: string | null;
+    renewalDate: string;
+    price: number | null;
+    currency: string;
+    autoRenew: boolean;
+  }>;
+  agreements: Array<{
+    id: string;
+    title: string;
+    status: string;
+    setupFee: number;
+    maintenanceFee: number;
+    startDate: string;
+    endDate: string | null;
+  }>;
+  reminders: Array<{
+    id: string;
+    name: string;
+    category: string;
+    billingCycle: string;
+    cost: number;
+    currency: string;
+    dueDate: string;
+    provider: string | null;
+  }>;
+}
+
+function revalidateClientDependents(clientId?: string) {
+  revalidatePath("/clients");
+  if (clientId) {
+    revalidatePath(`/clients/${clientId}`);
+  }
+  revalidatePath("/dashboard");
+  revalidatePath("/billing/services");
+  revalidatePath("/billing/licenses");
+  revalidatePath("/crm/agreements");
+  revalidatePath("/domains");
+  revalidatePath("/reminders");
+  revalidatePath("/finance/invoices");
+  revalidatePath("/finance/quotes");
+  revalidatePath("/finance/transactions");
+  revalidatePath("/projects");
+  revalidatePath("/notes");
+  revalidatePath("/vault");
+  revalidatePath("/settings");
 }
 
 export async function listClients(
@@ -224,66 +281,127 @@ export async function getClientById(
     const idCheck = z.string().uuid("Invalid client ID").safeParse(clientId);
     if (!idCheck.success) return fail(formatZodError(idCheck.error));
 
-    const [client, services, invoices, payments, invoiceAgg, pendingProofsCount] =
-      await Promise.all([
-        prisma.client.findUnique({
-          where: { id: idCheck.data },
-          include: {
-            _count: {
-              select: {
-                invoices: true,
-                services: { where: { status: "ACTIVE" } },
-              },
+    const [
+      client,
+      services,
+      invoices,
+      payments,
+      invoiceAgg,
+      pendingProofsCount,
+      projects,
+      domains,
+      agreements,
+      reminders,
+    ] = await Promise.all([
+      prisma.client.findUnique({
+        where: { id: idCheck.data },
+        include: {
+          _count: {
+            select: {
+              invoices: true,
+              services: { where: { status: "ACTIVE" } },
             },
           },
-        }),
-        prisma.clientService.findMany({
-          where: { clientId: idCheck.data },
-          orderBy: { createdAt: "desc" },
-          include: {
-            softwareInstance: { select: { status: true } },
-          },
-        }),
-        prisma.invoice.findMany({
-          where: { clientId: idCheck.data },
-          orderBy: { createdAt: "desc" },
-          take: 25,
-          select: {
-            id: true,
-            invoiceNumber: true,
-            title: true,
-            currency: true,
-            totalAmount: true,
-            paidAmount: true,
-            dueDate: true,
-            status: true,
-          },
-        }),
-        prisma.payment.findMany({
-          where: { clientId: idCheck.data },
-          orderBy: { createdAt: "desc" },
-          take: 25,
-          select: {
-            id: true,
-            invoiceId: true,
-            amount: true,
-            currency: true,
-            method: true,
-            source: true,
-            verificationStatus: true,
-            trxId: true,
-            paidAt: true,
-            invoice: { select: { invoiceNumber: true } },
-          },
-        }),
-        prisma.invoice.aggregate({
-          where: { clientId: idCheck.data, status: { not: "VOID" } },
-          _sum: { totalAmount: true, paidAmount: true },
-        }),
-        prisma.payment.count({
-          where: { clientId: idCheck.data, verificationStatus: "PENDING" },
-        }),
-      ]);
+        },
+      }),
+      prisma.clientService.findMany({
+        where: { clientId: idCheck.data },
+        orderBy: { createdAt: "desc" },
+        include: {
+          softwareInstance: { select: { status: true } },
+        },
+      }),
+      prisma.invoice.findMany({
+        where: { clientId: idCheck.data },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          invoiceNumber: true,
+          title: true,
+          currency: true,
+          totalAmount: true,
+          paidAmount: true,
+          dueDate: true,
+          status: true,
+        },
+      }),
+      prisma.payment.findMany({
+        where: { clientId: idCheck.data },
+        orderBy: { paidAt: "desc" },
+        select: {
+          id: true,
+          invoiceId: true,
+          amount: true,
+          currency: true,
+          method: true,
+          source: true,
+          verificationStatus: true,
+          trxId: true,
+          paidAt: true,
+          invoice: { select: { invoiceNumber: true } },
+        },
+      }),
+      prisma.invoice.aggregate({
+        where: { clientId: idCheck.data, status: { not: "VOID" } },
+        _sum: { totalAmount: true, paidAmount: true },
+      }),
+      prisma.payment.count({
+        where: { clientId: idCheck.data, verificationStatus: "PENDING" },
+      }),
+      prisma.project.findMany({
+        where: { clientId: idCheck.data },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          status: true,
+          budget: true,
+          currency: true,
+          deadline: true,
+        },
+      }),
+      prisma.clientDomain.findMany({
+        where: { clientId: idCheck.data },
+        orderBy: { renewalDate: "asc" },
+        select: {
+          id: true,
+          domainName: true,
+          registrar: true,
+          renewalDate: true,
+          price: true,
+          currency: true,
+          autoRenew: true,
+        },
+      }),
+      prisma.agreement.findMany({
+        where: { clientId: idCheck.data },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          setupFee: true,
+          maintenanceFee: true,
+          startDate: true,
+          endDate: true,
+        },
+      }),
+      prisma.recurringReminder.findMany({
+        where: { clientId: idCheck.data },
+        orderBy: { dueDate: "asc" },
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          billingCycle: true,
+          cost: true,
+          currency: true,
+          dueDate: true,
+          provider: true,
+        },
+      }),
+    ]);
 
     if (!client) {
       return fail("Client not found.");
@@ -358,6 +476,43 @@ export async function getClientById(
         trxId: p.trxId,
         paidAt: p.paidAt.toISOString(),
       })),
+      projects: projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        status: p.status,
+        budget: p.budget !== null ? serializeDecimal(p.budget) : null,
+        currency: p.currency,
+        deadline: p.deadline ? formatDateOnlyIso(p.deadline) : null,
+      })),
+      domains: domains.map((d) => ({
+        id: d.id,
+        domainName: d.domainName,
+        registrar: d.registrar,
+        renewalDate: formatDateOnlyIso(d.renewalDate),
+        price: d.price !== null ? serializeDecimal(d.price) : null,
+        currency: d.currency,
+        autoRenew: d.autoRenew,
+      })),
+      agreements: agreements.map((a) => ({
+        id: a.id,
+        title: a.title,
+        status: a.status,
+        setupFee: serializeDecimal(a.setupFee),
+        maintenanceFee: serializeDecimal(a.maintenanceFee),
+        startDate: formatDateOnlyIso(a.startDate),
+        endDate: a.endDate ? formatDateOnlyIso(a.endDate) : null,
+      })),
+      reminders: reminders.map((r) => ({
+        id: r.id,
+        name: r.name,
+        category: r.category,
+        billingCycle: r.billingCycle,
+        cost: serializeDecimal(r.cost),
+        currency: r.currency,
+        dueDate: formatDateOnlyIso(r.dueDate),
+        provider: r.provider,
+      })),
     });
   } catch (err: unknown) {
     return handleActionError(err, "Failed to load client details.");
@@ -381,8 +536,7 @@ export async function createClient(
       select: { id: true, name: true, companyName: true },
     });
 
-    revalidatePath("/clients");
-    revalidatePath("/dashboard");
+    revalidateClientDependents(created.id);
     return ok(created);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to create client.");
@@ -411,8 +565,7 @@ export async function updateClient(
       select: { id: true, name: true, companyName: true, status: true },
     });
 
-    revalidatePath("/clients");
-    revalidatePath("/dashboard");
+    revalidateClientDependents(updated.id);
     return ok(updated);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to update client.");
@@ -439,8 +592,7 @@ export async function archiveClient(
       select: { id: true, status: true },
     });
 
-    revalidatePath("/clients");
-    revalidatePath("/dashboard");
+    revalidateClientDependents(updated.id);
     return ok(updated);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to archive client.");

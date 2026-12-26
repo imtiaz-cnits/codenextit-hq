@@ -33,6 +33,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ViewModeToggle } from "@/components/ui/view-mode-toggle";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency } from "@/lib/format";
@@ -81,6 +82,7 @@ export function InvoicesView({
     useState<SerializedPendingPayment[]>(initialPendingPayments);
   const [tab, setTab] = useState<InvoiceTab>("all");
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"card" | "list">("list");
   const [createOpen, setCreateOpen] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<SerializedInvoiceDetail | null>(null);
   const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
@@ -517,24 +519,27 @@ export function InvoicesView({
         </Tabs>
 
         {tab !== "pending_proofs" && (
-          <div className="relative w-full sm:max-w-xs xl:w-72 shrink-0">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search invoice #, client, service..."
-              className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setSearch("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+          <div className="flex items-center gap-2 w-full sm:max-w-md xl:w-auto shrink-0">
+            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+            <div className="relative flex-1 xl:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search invoice #, client, service..."
+                className="h-10 rounded-xl pl-9 pr-9 bg-card/70 border-border/60 shadow-sm"
+              />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearch("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -560,6 +565,7 @@ export function InvoicesView({
       ) : (
         <InvoicesList
           invoices={filteredInvoices}
+          viewMode={viewMode}
           heading={TAB_HEADINGS[tab]}
           downloadingId={downloadingId}
           onView={(id) => setDetailInvoiceId(id)}
