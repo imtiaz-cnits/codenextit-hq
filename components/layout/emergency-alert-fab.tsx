@@ -3,8 +3,10 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
   Bell,
   CreditCard,
   FileSpreadsheet,
@@ -23,6 +25,8 @@ import {
   type EmergencyAlertItem,
 } from "@/app/actions/emergency-alerts";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -168,17 +172,17 @@ export function EmergencyAlertFab({
 
   const panelContent = (
     <>
-      <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-rose-500/20 bg-gradient-to-r from-rose-500/10 via-amber-500/5 to-transparent shrink-0">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 border-b border-border/50 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25 shrink-0">
-            <AlertTriangle className="h-4 w-4" />
-          </div>
-          <div className="min-w-0">
-            <h4 className="font-bold text-sm leading-tight truncate">Emergency Alerts</h4>
-            <p className="text-[11px] text-muted-foreground leading-tight">
-              Overdue &amp; due within 7 days
-            </p>
-          </div>
+          <h4 className="font-bold text-sm text-foreground truncate">Emergency Alerts</h4>
+          {totalCount > 0 && (
+            <Badge
+              variant="outline"
+              className="rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 text-[10px] font-semibold px-2 py-0 h-5 shrink-0"
+            >
+              {totalCount} alert{totalCount === 1 ? "" : "s"}
+            </Badge>
+          )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
@@ -193,58 +197,67 @@ export function EmergencyAlertFab({
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close emergency alerts"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer sm:hidden"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 px-4 py-2 border-b border-border/50 bg-muted/15 shrink-0">
+      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border/40 bg-muted/15 shrink-0 overflow-x-auto scrollbar-hide">
         <button
           type="button"
           onClick={() => setFilter("all")}
           className={cn(
-            "px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap",
             filter === "all"
               ? "border-primary/40 bg-background text-primary shadow-sm"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
           )}
         >
-          All ({totalCount})
+          All
+          <span className="inline-flex min-w-4 h-4 px-1 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-foreground">
+            {totalCount}
+          </span>
         </button>
         <button
           type="button"
           onClick={() => setFilter("overdue")}
           className={cn(
-            "px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap",
             filter === "overdue"
               ? "border-rose-500/40 bg-background text-rose-600 dark:text-rose-400 shadow-sm"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
           )}
         >
-          Overdue ({overdueCount})
+          Overdue
+          <span className="inline-flex min-w-4 h-4 px-1 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-foreground">
+            {overdueCount}
+          </span>
         </button>
         <button
           type="button"
           onClick={() => setFilter("soon")}
           className={cn(
-            "px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap",
             filter === "soon"
               ? "border-amber-500/40 bg-background text-amber-600 dark:text-amber-400 shadow-sm"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
           )}
         >
-          Next 7d ({soonCount})
+          Next 7d
+          <span className="inline-flex min-w-4 h-4 px-1 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-foreground">
+            {soonCount}
+          </span>
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 max-h-[340px] overflow-y-auto divide-y divide-border/45">
+      <div className="flex-1 min-h-0 max-h-[360px] overflow-y-auto divide-y divide-border/45">
         {visible.length === 0 ? (
           <div className="p-8 text-center space-y-1.5">
-            <ShieldCheck className="h-8 w-8 mx-auto text-emerald-500/70" />
-            <p className="text-sm font-semibold text-foreground">All Clear!</p>
-            <p className="text-xs text-muted-foreground">
+            <ShieldCheck className="h-7 w-7 mx-auto text-emerald-500/70" />
+            <p className="text-sm font-medium text-foreground">All Clear!</p>
+            <p className="text-xs text-muted-foreground/75">
               No overdue or upcoming critical dates within 7 days.
             </p>
           </div>
@@ -261,7 +274,7 @@ export function EmergencyAlertFab({
                   setOpen(false);
                   router.push(item.href);
                 }}
-                className="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors cursor-pointer"
+                className="w-full flex items-start gap-3 px-4 py-3.5 text-left hover:bg-muted/40 transition-colors cursor-pointer"
               >
                 <div
                   className={cn(
@@ -272,8 +285,10 @@ export function EmergencyAlertFab({
                   <Icon className="h-4 w-4" />
                 </div>
                 <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-bold text-foreground truncate">{item.title}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[13px] font-bold leading-snug text-foreground truncate">
+                      {item.title}
+                    </p>
                     <Badge
                       variant="outline"
                       className={cn("text-[9.5px] px-1.5 py-0 h-4 shrink-0", pill.cls)}
@@ -281,9 +296,9 @@ export function EmergencyAlertFab({
                       {pill.text}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground truncate">{item.subtitle}</p>
-                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                    <span className="text-muted-foreground">
+                  <p className="text-xs text-muted-foreground truncate">{item.subtitle}</p>
+                  <div className="flex items-center justify-between gap-2 text-[10.5px] pt-0.5">
+                    <span className="inline-flex items-center rounded-md border border-border/70 bg-muted/60 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {meta.label}
                       {item.dueDate ? ` · ${formatDate(item.dueDate)}` : ""}
                     </span>
@@ -299,83 +314,108 @@ export function EmergencyAlertFab({
           })
         )}
       </div>
+
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-t border-border/50 bg-muted/20 shrink-0">
+        <span className="text-[11px] text-muted-foreground">
+          Overdue &amp; due within 7 days
+        </span>
+        <Link
+          href="/reminders"
+          onClick={() => setOpen(false)}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/80 transition-colors cursor-pointer"
+        >
+          View Reminders <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
     </>
   );
 
   if (hidden) return null;
 
-  return (
-    <>
-      {/* Trigger Button (bounces dynamically when alerts exist!) */}
-      <div className="relative pointer-events-auto">
-        {totalCount > 0 && !open && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-full bg-rose-500/40 animate-ping"
-          />
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            const next = !open;
-            setOpen(next);
-            if (next) void loadAlerts(false);
-          }}
-          aria-label={`Emergency alerts (${totalCount})`}
-          title={
-            totalCount > 0
-              ? `${totalCount} emergency alert${totalCount === 1 ? "" : "s"}`
-              : "Emergency alerts (All clear)"
-          }
-          className={cn(
-            "relative flex h-12 w-12 items-center justify-center rounded-full shadow-xl ring-2 transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95",
-            totalCount > 0
-              ? "bg-gradient-to-br from-rose-500 to-orange-500 text-white ring-rose-500/35 shadow-rose-500/35"
-              : "bg-emerald-600 text-white ring-emerald-500/25 shadow-emerald-600/25",
-            totalCount > 0 && !open && "animate-bounce"
-          )}
-        >
-          {totalCount > 0 ? (
-            <AlertTriangle className="h-5 w-5" />
-          ) : (
-            <ShieldCheck className="h-5 w-5" />
-          )}
-          {totalCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white ring-2 ring-background shadow">
-              {totalCount > 99 ? "99+" : totalCount}
-            </span>
-          )}
-        </button>
-      </div>
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) void loadAlerts(false);
+  };
 
-      {/* Alert Panel */}
-      {open &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <>
-            <div
-              aria-hidden="true"
-              onClick={() => setOpen(false)}
-              className={cn(
-                "fixed z-40 bg-black/25 backdrop-blur-[1px]",
-                isMobile ? "inset-x-0 top-14 bottom-0" : "inset-0"
-              )}
-            />
-            <div
-              role="dialog"
-              aria-label="Emergency Alerts"
-              className={cn(
-                "fixed z-50 flex flex-col rounded-2xl border border-rose-500/25 bg-popover/98 backdrop-blur-xl shadow-2xl shadow-rose-500/10 overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150 print:hidden",
-                isMobile
-                  ? "inset-x-5 top-[68px] max-h-[calc(100dvh-88px)]"
-                  : "bottom-[140px] right-5 w-[400px] max-h-[480px]"
-              )}
-            >
-              {panelContent}
-            </div>
-          </>,
-          document.body
+  const triggerButton = (
+    <div className="relative inline-flex items-center justify-center shrink-0">
+      {totalCount > 0 && !open && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-0.5 rounded-xl bg-rose-500/20 animate-pulse"
+        />
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={isMobile ? () => handleOpenChange(!open) : undefined}
+        aria-label={`Emergency alerts (${totalCount})`}
+        aria-expanded={open}
+        title={
+          totalCount > 0
+            ? `${totalCount} emergency alert${totalCount === 1 ? "" : "s"}`
+            : "Emergency alerts (All clear)"
+        }
+        className={cn(
+          "relative h-9 w-9 rounded-xl border transition-colors cursor-pointer",
+          totalCount > 0
+            ? "border-rose-500/45 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:border-rose-500/70 hover:bg-rose-500/15"
+            : "border-primary/35 bg-primary/[0.04] text-emerald-600 dark:text-emerald-400 hover:border-primary/65 hover:bg-primary/10"
         )}
-    </>
+      >
+        {totalCount > 0 ? (
+          <AlertTriangle className="h-4 w-4" />
+        ) : (
+          <ShieldCheck className="h-4 w-4" />
+        )}
+        {totalCount > 0 && (
+          <span className="absolute -top-1.5 -right-1.5 flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow-sm ring-2 ring-background">
+            {totalCount > 99 ? "99+" : totalCount}
+          </span>
+        )}
+      </Button>
+    </div>
+  );
+
+  if (isMobile) {
+    return (
+      <>
+        {triggerButton}
+        {open &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <>
+              <div
+                aria-hidden="true"
+                onClick={() => setOpen(false)}
+                className="fixed inset-x-0 top-14 bottom-0 z-40 bg-black/25 backdrop-blur-[1px]"
+              />
+              <div
+                role="dialog"
+                aria-label="Emergency Alerts"
+                className="fixed inset-x-5 top-[68px] z-50 flex flex-col max-h-[calc(100dvh-88px)] rounded-2xl border border-primary/20 bg-popover/98 backdrop-blur-xl shadow-2xl shadow-primary/15 overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150 print:hidden"
+              >
+                {panelContent}
+              </div>
+            </>,
+            document.body
+          )}
+      </>
+    );
+  }
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        collisionPadding={20}
+        className="p-0 w-[400px] flex flex-col rounded-2xl border border-primary/20 bg-popover/98 backdrop-blur-xl shadow-2xl shadow-primary/10 overflow-hidden print:hidden"
+      >
+        {panelContent}
+      </PopoverContent>
+    </Popover>
   );
 }

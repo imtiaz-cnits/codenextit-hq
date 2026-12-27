@@ -35,15 +35,39 @@ export interface ProjectDto {
   teamMembers: string[];
   taskTotal: number;
   taskDone: number;
+  todayTaskTotal: number;
+  todayTaskDone: number;
+  dailyTaskTotal: number;
+  dailyTaskDone: number;
+  dailyTaskRemaining: number;
+  unreadCount: number;
   loggedHours: number;
   createdAt: string;
   updatedAt: string;
 }
 
+function isMissingTableError(err: unknown): boolean {
+  const code = (err as { code?: string })?.code;
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return (
+    code === "P2021" ||
+    code === "P2022" ||
+    msg.includes("doesn't exist") ||
+    msg.includes("does not exist") ||
+    msg.includes("Cannot read properties of undefined")
+  );
+}
+
 export interface ProjectsPageData {
   projects: ProjectDto[];
   clients: Array<{ id: string; companyName: string }>;
-  staffOptions: Array<{ id: string; name: string; email: string }>;
+  staffOptions: Array<{
+    id: string;
+    name: string;
+    email: string;
+    designation?: string | null;
+    avatarUrl?: string | null;
+  }>;
   isAdmin: boolean;
 }
 
@@ -79,6 +103,11 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
   try {
     const auth = await requireModule("projects");
 
+    const now = new Date();
+    const todayDateOnly = new Date(
+      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+    );
+
     const [projectsRaw, clients, staffOptions] = await Promise.all([
       prisma.project.findMany({
         include: {
@@ -98,10 +127,100 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
       }),
       prisma.user.findMany({
         where: { isActive: true, clientId: null },
-        select: { id: true, name: true, email: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          image: true,
+          designation: true,
+          employee: { select: { designation: true } },
+        },
         orderBy: { name: "asc" },
       }),
     ]);
+
+    // Fetch Project Hub summaries gracefully so /projects still loads before SQL migration
+    const todayDoneMap = new Map<string, number>();
+    const todayTotalMap = new Map<string, number>();
+    const allDailyTotalMap = new Map<string, number>();
+    const allDailyDoneMap = new Map<string, number>();
+    const allDailyRemainingMap = new Map<string, number>();
+    const unreadMap = new Map<string, number>();
+
+    try {
+      if (
+        !prisma.projectDailyTask ||
+        !prisma.projectReadState ||
+        !prisma.projectMessage
+      ) {
+        throw new Error("Project Hub Prisma delegates not loaded yet");
+      }
+      const [allDailyTasks, readStates, recentMessages] = await Promise.all([
+        prisma.projectDailyTask.findMany({
+          select: { projectId: true, status: true, taskDate: true },
+        }),
+        prisma.projectReadState.findMany({
+          where: { userId: auth.userId },
+          select: { projectId: true, lastReadAt: true },
+        }),
+        prisma.projectMessage.findMany({
+          where: { senderId: { not: auth.userId } },
+          select: { projectId: true, createdAt: true },
+        }),
+      ]);
+
+      const todayTime = todayDateOnly.getTime();
+      for (const dt of allDailyTasks) {
+        const isDone = dt.status === "DONE" || dt.status === "SUCCESSFUL";
+        allDailyTotalMap.set(
+          dt.projectId,
+          (allDailyTotalMap.get(dt.projectId) ?? 0) + 1
+        );
+        if (isDone) {
+          allDailyDoneMap.set(
+            dt.projectId,
+            (allDailyDoneMap.get(dt.projectId) ?? 0) + 1
+          );
+        } else {
+          allDailyRemainingMap.set(
+            dt.projectId,
+            (allDailyRemainingMap.get(dt.projectId) ?? 0) + 1
+          );
+        }
+        if (dt.taskDate.getTime() === todayTime) {
+          todayTotalMap.set(
+            dt.projectId,
+            (todayTotalMap.get(dt.projectId) ?? 0) + 1
+          );
+          if (isDone) {
+            todayDoneMap.set(
+              dt.projectId,
+              (todayDoneMap.get(dt.projectId) ?? 0) + 1
+            );
+          }
+        }
+      }
+
+      const lastReadByProject = new Map<string, number>();
+      for (const rs of readStates) {
+        lastReadByProject.set(rs.projectId, rs.lastReadAt.getTime());
+      }
+
+      for (const msg of recentMessages) {
+        const lastRead = lastReadByProject.get(msg.projectId) ?? 0;
+        if (msg.createdAt.getTime() > lastRead) {
+          unreadMap.set(msg.projectId, (unreadMap.get(msg.projectId) ?? 0) + 1);
+        }
+      }
+    } catch (hubErr: unknown) {
+      const msg = hubErr instanceof Error ? hubErr.message : "";
+      if (
+        !isMissingTableError(hubErr) &&
+        !msg.includes("Project Hub Prisma delegates not loaded yet")
+      ) {
+        throw hubErr;
+      }
+    }
 
     const projects: ProjectDto[] = projectsRaw.map((p) => {
       const taskTotal = p.tasks.length;
@@ -127,6 +246,12 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
         teamMembers: normalizeStringArray(p.teamMembers),
         taskTotal,
         taskDone,
+        todayTaskTotal: todayTotalMap.get(p.id) ?? 0,
+        todayTaskDone: todayDoneMap.get(p.id) ?? 0,
+        dailyTaskTotal: allDailyTotalMap.get(p.id) ?? 0,
+        dailyTaskDone: allDailyDoneMap.get(p.id) ?? 0,
+        dailyTaskRemaining: allDailyRemainingMap.get(p.id) ?? 0,
+        unreadCount: unreadMap.get(p.id) ?? 0,
         loggedHours: toMoney(totalSeconds / 3600),
         createdAt: p.createdAt.toISOString(),
         updatedAt: p.updatedAt.toISOString(),
@@ -136,7 +261,13 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
     return ok({
       projects,
       clients,
-      staffOptions,
+      staffOptions: staffOptions.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        designation: u.employee?.designation ?? u.designation ?? null,
+        avatarUrl: u.image ?? null,
+      })),
       isAdmin: auth.access.isAdmin,
     });
   } catch (err: unknown) {

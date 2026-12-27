@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { GeneratorFuelType, GeneratorStatus } from "@prisma/client";
+import { Clock, Cpu, Gauge, Users } from "lucide-react";
 import { toast } from "sonner";
 import {
   createGenerator,
@@ -41,6 +42,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -171,112 +173,116 @@ export function GeneratorFormSheet({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="gen-name">Generator Name</Label>
-              <Input
-                id="gen-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. HQ Primary Generator"
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<Cpu />} title="Generator Identity">
               <div className="space-y-1.5">
-                <Label htmlFor="gen-model">Brand / Model</Label>
+                <Label htmlFor="gen-name">Generator Name</Label>
                 <Input
-                  id="gen-model"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  placeholder="e.g. Honda EG6500CXS"
+                  id="gen-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. HQ Primary Generator"
+                  required
                 />
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="gen-model">Brand / Model</Label>
+                  <Input
+                    id="gen-model"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    placeholder="e.g. Honda EG6500CXS"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="gen-capacity">Power Capacity</Label>
+                  <Input
+                    id="gen-capacity"
+                    value={capacity}
+                    onChange={(e) => setCapacity(e.target.value)}
+                    placeholder="e.g. 6.5 kVA"
+                  />
+                </div>
+              </div>
+            </SheetSectionCard>
+
+            <SheetSectionCard icon={<Gauge />} title="Specs & Meter Reading">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="gen-fuel-type">Fuel Type</Label>
+                  <Select
+                    value={fuelType}
+                    onValueChange={(v) => setFuelType(v as GeneratorFuelType)}
+                  >
+                    <SelectTrigger id="gen-fuel-type">
+                      <SelectValue placeholder="Select fuel type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={GeneratorFuelType.PETROL}>Petrol</SelectItem>
+                      <SelectItem value={GeneratorFuelType.OCTANE}>Octane</SelectItem>
+                      <SelectItem value={GeneratorFuelType.DIESEL}>Diesel</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="gen-status">Operational Status</Label>
+                  <Select
+                    value={status}
+                    onValueChange={(v) => setStatus(v as GeneratorStatus)}
+                  >
+                    <SelectTrigger id="gen-status">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={GeneratorStatus.ACTIVE}>Active</SelectItem>
+                      <SelectItem value={GeneratorStatus.STANDBY}>Standby</SelectItem>
+                      <SelectItem value={GeneratorStatus.MAINTENANCE}>Maintenance</SelectItem>
+                      <SelectItem value={GeneratorStatus.BROKEN}>Broken / Out of Service</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="gen-tank">Tank Capacity (Liters)</Label>
+                  <Input
+                    id="gen-tank"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={fuelCapacity}
+                    onChange={(e) => setFuelCapacity(e.target.value)}
+                    placeholder="e.g. 24"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="gen-hours">Current Meter Hours</Label>
+                  <Input
+                    id="gen-hours"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={currentHours}
+                    onChange={(e) => setCurrentHours(e.target.value)}
+                    placeholder="e.g. 142.5"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1.5">
-                <Label htmlFor="gen-capacity">Power Capacity</Label>
-                <Input
-                  id="gen-capacity"
-                  value={capacity}
-                  onChange={(e) => setCapacity(e.target.value)}
-                  placeholder="e.g. 6.5 kVA"
+                <Label htmlFor="gen-notes">Notes</Label>
+                <Textarea
+                  id="gen-notes"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. Located on ground floor generator bay; oil change every 50 hours"
                 />
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="gen-fuel-type">Fuel Type</Label>
-                <Select
-                  value={fuelType}
-                  onValueChange={(v) => setFuelType(v as GeneratorFuelType)}
-                >
-                  <SelectTrigger id="gen-fuel-type">
-                    <SelectValue placeholder="Select fuel type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={GeneratorFuelType.PETROL}>Petrol</SelectItem>
-                    <SelectItem value={GeneratorFuelType.OCTANE}>Octane</SelectItem>
-                    <SelectItem value={GeneratorFuelType.DIESEL}>Diesel</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="gen-status">Operational Status</Label>
-                <Select
-                  value={status}
-                  onValueChange={(v) => setStatus(v as GeneratorStatus)}
-                >
-                  <SelectTrigger id="gen-status">
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={GeneratorStatus.ACTIVE}>Active</SelectItem>
-                    <SelectItem value={GeneratorStatus.STANDBY}>Standby</SelectItem>
-                    <SelectItem value={GeneratorStatus.MAINTENANCE}>Maintenance</SelectItem>
-                    <SelectItem value={GeneratorStatus.BROKEN}>Broken / Out of Service</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="gen-tank">Tank Capacity (Liters)</Label>
-                <Input
-                  id="gen-tank"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={fuelCapacity}
-                  onChange={(e) => setFuelCapacity(e.target.value)}
-                  placeholder="e.g. 24"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="gen-hours">Current Meter Hours</Label>
-                <Input
-                  id="gen-hours"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={currentHours}
-                  onChange={(e) => setCurrentHours(e.target.value)}
-                  placeholder="e.g. 142.5"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="gen-notes">Notes</Label>
-              <Textarea
-                id="gen-notes"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Located on ground floor generator bay; oil change every 50 hours"
-              />
-            </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">
@@ -391,92 +397,96 @@ export function ManualRunSheet({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>Run Date</Label>
-                <FlatDatePicker
-                  date={date}
-                  onChange={setDate}
-                  placeholder="Select run date"
-                />
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<Clock />} title="Run Schedule">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Run Date</Label>
+                  <FlatDatePicker
+                    date={date}
+                    onChange={setDate}
+                    placeholder="Select run date"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="run-purpose">Purpose</Label>
+                  <Select
+                    value={purpose}
+                    onValueChange={(v) => setPurpose(v as "outage" | "testing" | "maintenance")}
+                  >
+                    <SelectTrigger id="run-purpose">
+                      <SelectValue placeholder="Select purpose" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="outage">Power Outage</SelectItem>
+                      <SelectItem value="testing">Routine Testing</SelectItem>
+                      <SelectItem value="maintenance">Maintenance</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="run-purpose">Purpose</Label>
-                <Select
-                  value={purpose}
-                  onValueChange={(v) => setPurpose(v as "outage" | "testing" | "maintenance")}
-                >
-                  <SelectTrigger id="run-purpose">
-                    <SelectValue placeholder="Select purpose" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="outage">Power Outage</SelectItem>
-                    <SelectItem value="testing">Routine Testing</SelectItem>
-                    <SelectItem value="maintenance">Maintenance</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>ON Time</Label>
-                <FlatTimePicker
-                  value={onTime24}
-                  onChange={setOnTime24}
-                  placeholder="Select start time"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>ON Time</Label>
+                  <FlatTimePicker
+                    value={onTime24}
+                    onChange={setOnTime24}
+                    placeholder="Select start time"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>OFF Time</Label>
+                  <FlatTimePicker
+                    value={offTime24}
+                    onChange={setOffTime24}
+                    placeholder="Select stop time"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>OFF Time</Label>
-                <FlatTimePicker
-                  value={offTime24}
-                  onChange={setOffTime24}
-                  placeholder="Select stop time"
-                />
-              </div>
-            </div>
 
-            <div className="rounded-lg bg-muted/40 border border-border/50 px-3 py-2 text-xs flex items-center justify-between">
-              <span className="text-muted-foreground">Calculated Duration</span>
-              <span className="font-mono font-semibold text-foreground">
-                {Math.floor(mins / 60)}h {mins % 60}m ({mins} mins)
-              </span>
-            </div>
+              <div className="rounded-xl bg-indigo-50/60 dark:bg-indigo-500/10 border border-indigo-200/70 dark:border-indigo-500/25 px-3 py-2 text-xs flex items-center justify-between">
+                <span className="text-muted-foreground">Calculated Duration</span>
+                <span className="font-mono font-semibold text-foreground">
+                  {Math.floor(mins / 60)}h {mins % 60}m ({mins} mins)
+                </span>
+              </div>
+            </SheetSectionCard>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <SheetSectionCard icon={<Users />} title="Operator & Notes">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="run-operator">Operator Name</Label>
+                  <Input
+                    id="run-operator"
+                    value={operatorName}
+                    onChange={(e) => setOperatorName(e.target.value)}
+                    placeholder="e.g. Tanvir Ahmed"
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="run-signed">Verified / Signed By</Label>
+                  <Input
+                    id="run-signed"
+                    value={signedByName}
+                    onChange={(e) => setSignedByName(e.target.value)}
+                    placeholder="e.g. Office Manager"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1.5">
-                <Label htmlFor="run-operator">Operator Name</Label>
-                <Input
-                  id="run-operator"
-                  value={operatorName}
-                  onChange={(e) => setOperatorName(e.target.value)}
-                  placeholder="e.g. Tanvir Ahmed"
-                  required
+                <Label htmlFor="run-notes">Notes (Optional)</Label>
+                <Textarea
+                  id="run-notes"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. Load shedding from 2:00 PM to 3:15 PM"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="run-signed">Verified / Signed By</Label>
-                <Input
-                  id="run-signed"
-                  value={signedByName}
-                  onChange={(e) => setSignedByName(e.target.value)}
-                  placeholder="e.g. Office Manager"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="run-notes">Notes (Optional)</Label>
-              <Textarea
-                id="run-notes"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Load shedding from 2:00 PM to 3:15 PM"
-              />
-            </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { KeyRound, Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   createSoftwareInstance,
@@ -26,6 +26,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { RevealedLicenseKey } from "./license-key-reveal-dialog";
@@ -178,156 +179,160 @@ export function LicenseFormSheet({
         </div>
 
         <form className="flex flex-col flex-1 min-h-0" onSubmit={handleSubmit}>
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            {!editingInstance && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="lic-client">Client *</Label>
-                  <Select value={selectedClientId} onValueChange={handleClientChange}>
-                    <SelectTrigger id="lic-client">
-                      <SelectValue placeholder="Select a client" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {clients.length === 0 ? (
-                        <SelectItem value="__none" disabled>
-                          No clients found
-                        </SelectItem>
-                      ) : (
-                        clients.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.label}
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<KeyRound />} title="Application Binding">
+              {!editingInstance && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="lic-client">Client *</Label>
+                    <Select value={selectedClientId} onValueChange={handleClientChange}>
+                      <SelectTrigger id="lic-client">
+                        <SelectValue placeholder="Select a client" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {clients.length === 0 ? (
+                          <SelectItem value="__none" disabled>
+                            No clients found
                           </SelectItem>
-                        ))
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="lic-service">Client Service / Project *</Label>
-                  <Select
-                    value={serviceId}
-                    onValueChange={setServiceId}
-                    disabled={!selectedClientId || filteredServices.length === 0}
-                  >
-                    <SelectTrigger id="lic-service">
-                      <SelectValue
-                        placeholder={
-                          !selectedClientId
-                            ? "Select a client first"
-                            : filteredServices.length === 0
-                              ? "No unlinked services for this client"
-                              : "Select a service / project"
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {filteredServices.length === 0 ? (
-                        <SelectItem value="__none" disabled>
-                          No unlinked services for this client
-                        </SelectItem>
-                      ) : (
-                        filteredServices.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.name}
-                          </SelectItem>
-                        ))
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="lic-app-name">Application Name *</Label>
-                <Input
-                  id="lic-app-name"
-                  required
-                  value={appName}
-                  onChange={(e) => setAppName(e.target.value)}
-                  placeholder="e.g. MACS School ERP"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="lic-app-domain">Production Domain *</Label>
-                <Input
-                  id="lic-app-domain"
-                  required
-                  value={appDomain}
-                  onChange={(e) => setAppDomain(e.target.value)}
-                  placeholder="e.g. erp.macsschool.edu.bd"
-                />
-              </div>
-            </div>
-
-            {editingInstance && (
-              <>
-                <div className="flex items-center justify-between rounded-xl border border-border/50 bg-card/45 p-3">
-                  <div className="space-y-0.5 pr-3">
-                    <Label htmlFor="lic-auto-suspend" className="text-sm font-medium">
-                      Auto-Suspend Enforcement
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      Automatically transition to SUSPENDED after overdue grace days.
-                    </p>
+                        ) : (
+                          clients.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.label}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <Switch
-                    id="lic-auto-suspend"
-                    checked={autoSuspendEnabled}
-                    onCheckedChange={setAutoSuspendEnabled}
-                  />
-                </div>
 
+                  <div className="space-y-1.5">
+                    <Label htmlFor="lic-service">Client Service / Project *</Label>
+                    <Select
+                      value={serviceId}
+                      onValueChange={setServiceId}
+                      disabled={!selectedClientId || filteredServices.length === 0}
+                    >
+                      <SelectTrigger id="lic-service">
+                        <SelectValue
+                          placeholder={
+                            !selectedClientId
+                              ? "Select a client first"
+                              : filteredServices.length === 0
+                                ? "No unlinked services for this client"
+                                : "Select a service / project"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {filteredServices.length === 0 ? (
+                          <SelectItem value="__none" disabled>
+                            No unlinked services for this client
+                          </SelectItem>
+                        ) : (
+                          filteredServices.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.name}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
-                  <Label htmlFor="lic-grace-days">Service Grace Days</Label>
+                  <Label htmlFor="lic-app-name">Application Name *</Label>
                   <Input
-                    id="lic-grace-days"
-                    type="number"
-                    min="0"
-                    max="90"
-                    value={graceDays}
-                    onChange={(e) => setGraceDays(e.target.value)}
-                    placeholder="e.g. 5"
+                    id="lic-app-name"
+                    required
+                    value={appName}
+                    onChange={(e) => setAppName(e.target.value)}
+                    placeholder="e.g. MACS School ERP"
                   />
                 </div>
-              </>
-            )}
+                <div className="space-y-1.5">
+                  <Label htmlFor="lic-app-domain">Production Domain *</Label>
+                  <Input
+                    id="lic-app-domain"
+                    required
+                    value={appDomain}
+                    onChange={(e) => setAppDomain(e.target.value)}
+                    placeholder="e.g. erp.macsschool.edu.bd"
+                  />
+                </div>
+              </div>
+            </SheetSectionCard>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="lic-webhook-url">Instant Unlock Webhook URL (Optional)</Label>
-              <Input
-                id="lic-webhook-url"
-                type="url"
-                value={webhookUnlockUrl}
-                onChange={(e) => setWebhookUnlockUrl(e.target.value)}
-                placeholder="e.g. https://erp.clientdomain.com/api/cnit/unlock"
-              />
-            </div>
+            <SheetSectionCard icon={<ShieldAlert />} title="Enforcement & Webhook">
+              {editingInstance && (
+                <>
+                  <div className="flex items-center justify-between rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-3">
+                    <div className="space-y-0.5 pr-3">
+                      <Label htmlFor="lic-auto-suspend" className="text-sm font-medium">
+                        Auto-Suspend Enforcement
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        Automatically transition to SUSPENDED after overdue grace days.
+                      </p>
+                    </div>
+                    <Switch
+                      id="lic-auto-suspend"
+                      checked={autoSuspendEnabled}
+                      onCheckedChange={setAutoSuspendEnabled}
+                    />
+                  </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="lic-webhook-secret">
-                Webhook Signing Secret {editingInstance ? "(Leave blank to keep existing)" : "(Optional)"}
-              </Label>
-              <Input
-                id="lic-webhook-secret"
-                value={webhookSecret}
-                onChange={(e) => setWebhookSecret(e.target.value)}
-                placeholder="e.g. shared_hmac_secret_2026"
-              />
-            </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="lic-grace-days">Service Grace Days</Label>
+                    <Input
+                      id="lic-grace-days"
+                      type="number"
+                      min="0"
+                      max="90"
+                      value={graceDays}
+                      onChange={(e) => setGraceDays(e.target.value)}
+                      placeholder="e.g. 5"
+                    />
+                  </div>
+                </>
+              )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="lic-lock-msg">Custom Lock Screen Message (Optional)</Label>
-              <Textarea
-                id="lic-lock-msg"
-                rows={3}
-                value={customLockMessage}
-                onChange={(e) => setCustomLockMessage(e.target.value)}
-                placeholder="e.g. Subscription invoice overdue. Please contact CodeNext IT billing (+880 17XX-XXXXXX) or pay via portal to restore access."
-              />
-            </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lic-webhook-url">Instant Unlock Webhook URL (Optional)</Label>
+                <Input
+                  id="lic-webhook-url"
+                  type="url"
+                  value={webhookUnlockUrl}
+                  onChange={(e) => setWebhookUnlockUrl(e.target.value)}
+                  placeholder="e.g. https://erp.clientdomain.com/api/cnit/unlock"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="lic-webhook-secret">
+                  Webhook Signing Secret {editingInstance ? "(Leave blank to keep existing)" : "(Optional)"}
+                </Label>
+                <Input
+                  id="lic-webhook-secret"
+                  value={webhookSecret}
+                  onChange={(e) => setWebhookSecret(e.target.value)}
+                  placeholder="e.g. shared_hmac_secret_2026"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="lic-lock-msg">Custom Lock Screen Message (Optional)</Label>
+                <Textarea
+                  id="lic-lock-msg"
+                  rows={3}
+                  value={customLockMessage}
+                  onChange={(e) => setCustomLockMessage(e.target.value)}
+                  placeholder="e.g. Subscription invoice overdue. Please contact CodeNext IT billing (+880 17XX-XXXXXX) or pay via portal to restore access."
+                />
+              </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

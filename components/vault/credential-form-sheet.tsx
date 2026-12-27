@@ -4,6 +4,8 @@ import * as React from "react";
 import {
   Eye,
   EyeOff,
+  FolderLock,
+  KeyRound,
   Paperclip,
   Plus,
   RefreshCw,
@@ -35,6 +37,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -275,153 +278,158 @@ export function CredentialFormSheet({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="cred-title">Title</Label>
-              <Input
-                id="cred-title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Production VPS Root SSH"
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<FolderLock />} title="Credential Identity">
               <div className="space-y-1.5">
-                <Label htmlFor="cred-folder">Folder</Label>
-                <Select value={folderId} onValueChange={setFolderId}>
-                  <SelectTrigger id="cred-folder">
-                    <SelectValue placeholder="Select vault folder" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__PERSONAL__">Personal Credentials</SelectItem>
-                    {editableFolders.map((f) => (
-                      <SelectItem key={f.id} value={f.id}>
-                        {f.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="cred-category">Category</Label>
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger id="cred-category">
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {VAULT_DEFAULT_CATEGORIES.map((c) => (
-                      <SelectItem key={c.value} value={c.value}>
-                        {c.label}
-                      </SelectItem>
-                    ))}
-                    {customCategories.map((c) => (
-                      <SelectItem key={c} value={c} className="capitalize">
-                        {c.replace(/_/g, " ")}
-                      </SelectItem>
-                    ))}
-                    <SelectItem
-                      value="create_new"
-                      className="font-semibold text-primary cursor-pointer border-t border-border mt-1"
-                    >
-                      + Create New Category...
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {category === "create_new" && (
-              <div className="space-y-1.5 bg-primary/5 p-3 rounded-xl border border-primary/10">
-                <Label htmlFor="cred-new-cat">New Category Name</Label>
+                <Label htmlFor="cred-title">Title</Label>
                 <Input
-                  id="cred-new-cat"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder="e.g. Payment Gateway"
+                  id="cred-title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Production VPS Root SSH"
                   required
                 />
               </div>
-            )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="cred-username">Username / Email</Label>
-                <Input
-                  id="cred-username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. root or admin@company.com"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="cred-folder">Folder</Label>
+                  <Select value={folderId} onValueChange={setFolderId}>
+                    <SelectTrigger id="cred-folder">
+                      <SelectValue placeholder="Select vault folder" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__PERSONAL__">Personal Credentials</SelectItem>
+                      {editableFolders.map((f) => (
+                        <SelectItem key={f.id} value={f.id}>
+                          {f.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="cred-category">Category</Label>
+                  <Select value={category} onValueChange={setCategory}>
+                    <SelectTrigger id="cred-category">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {VAULT_DEFAULT_CATEGORIES.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          {c.label}
+                        </SelectItem>
+                      ))}
+                      {customCategories.map((c) => (
+                        <SelectItem key={c} value={c} className="capitalize">
+                          {c.replace(/_/g, " ")}
+                        </SelectItem>
+                      ))}
+                      <SelectItem
+                        value="create_new"
+                        className="font-semibold text-primary cursor-pointer border-t border-border mt-1"
+                      >
+                        + Create New Category...
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {category === "create_new" && (
+                <div className="space-y-1.5 bg-primary/5 p-3 rounded-xl border border-primary/10">
+                  <Label htmlFor="cred-new-cat">New Category Name</Label>
+                  <Input
+                    id="cred-new-cat"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g. Payment Gateway"
+                    required
+                  />
+                </div>
+              )}
+            </SheetSectionCard>
+
+            <SheetSectionCard icon={<KeyRound />} title="Login Credentials">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="cred-username">Username / Email</Label>
+                  <Input
+                    id="cred-username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="e.g. root or admin@company.com"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="cred-url">Login URL / Host</Label>
+                  <Input
+                    id="cred-url"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="e.g. https://panel.example.com"
+                  />
+                </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="cred-url">Login URL / Host</Label>
-                <Input
-                  id="cred-url"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="e.g. https://panel.example.com"
-                />
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="cred-password">
+                    {editing ? "New Password (leave blank to keep current)" : "Password"}
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-xs text-primary cursor-pointer"
+                    onClick={() => {
+                      setPassword(generateStrongPassword(20));
+                      setShowPassword(true);
+                    }}
+                  >
+                    <RefreshCw className="h-3 w-3 mr-1" />
+                    Generate Strong
+                  </Button>
+                </div>
+                <div className="relative">
+                  <Input
+                    id="cred-password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={
+                      editing
+                        ? "Enter new password only if changing..."
+                        : "e.g. Click Generate Strong or enter secret"
+                    }
+                    className="pr-10 font-mono"
+                    required={!editing}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 absolute right-1 top-1/2 -translate-y-1/2 cursor-pointer"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
               </div>
-            </div>
+            </SheetSectionCard>
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="cred-password">
-                  {editing ? "New Password (leave blank to keep current)" : "Password"}
-                </Label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 px-2 text-xs text-primary cursor-pointer"
-                  onClick={() => {
-                    setPassword(generateStrongPassword(20));
-                    setShowPassword(true);
-                  }}
-                >
-                  <RefreshCw className="h-3 w-3 mr-1" />
-                  Generate Strong
-                </Button>
-              </div>
-              <div className="relative">
-                <Input
-                  id="cred-password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={
-                    editing
-                      ? "Enter new password only if changing..."
-                      : "e.g. Click Generate Strong or enter secret"
-                  }
-                  className="pr-10 font-mono"
-                  required={!editing}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 absolute right-1 top-1/2 -translate-y-1/2 cursor-pointer"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
-            </div>
-
-            {/* Custom Fields */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Custom Fields (Optional)</Label>
+            {/* Custom Fields & Attachment */}
+            <SheetSectionCard
+              icon={<Paperclip />}
+              title="Custom Fields & Attachment"
+              action={
                 <Button
                   type="button"
                   variant="outline"
@@ -432,13 +440,14 @@ export function CredentialFormSheet({
                   <Plus className="h-3.5 w-3.5 mr-1" />
                   Add Field
                 </Button>
-              </div>
+              }
+            >
               {customFields.length > 0 && (
                 <div className="space-y-2">
                   {customFields.map((cf, idx) => (
                     <div
                       key={idx}
-                      className="rounded-xl border border-border/50 bg-muted/20 p-2.5 space-y-2"
+                      className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.03] p-2.5 space-y-2"
                     >
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <Input
@@ -481,72 +490,71 @@ export function CredentialFormSheet({
                   ))}
                 </div>
               )}
-            </div>
 
-            {/* Attachment Upload */}
-            <div className="space-y-1.5">
-              <Label>Key / Certificate Attachment (Optional)</Label>
-              <Input
-                ref={fileInputRef}
-                type="file"
-                onChange={handleFileChange}
-                placeholder="Select key or document file"
-                className="hidden"
-              />
-              {attachmentFileId ? (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-xs">
-                  <a
-                    href={`/api/files/${attachmentFileId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-primary hover:underline truncate"
-                  >
-                    <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">
-                      {attachmentFileName ?? "Attached file"}
-                    </span>
-                  </a>
+              <div className="space-y-1.5">
+                <Label>Key / Certificate Attachment (Optional)</Label>
+                <Input
+                  ref={fileInputRef}
+                  type="file"
+                  onChange={handleFileChange}
+                  placeholder="Select key or document file"
+                  className="hidden"
+                />
+                {attachmentFileId ? (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-xs">
+                    <a
+                      href={`/api/files/${attachmentFileId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-primary hover:underline truncate"
+                    >
+                      <Paperclip className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {attachmentFileName ?? "Attached file"}
+                      </span>
+                    </a>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 shrink-0 text-destructive cursor-pointer"
+                      onClick={() => {
+                        setAttachmentFileId(null);
+                        setAttachmentFileName(null);
+                      }}
+                      title="Remove attachment"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ) : (
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 shrink-0 text-destructive cursor-pointer"
-                    onClick={() => {
-                      setAttachmentFileId(null);
-                      setAttachmentFileName(null);
-                    }}
-                    title="Remove attachment"
+                    variant="outline"
+                    size="sm"
+                    className="w-full h-11 border-dashed rounded-xl bg-slate-50/70 dark:bg-white/[0.03] hover:bg-indigo-50/40 cursor-pointer"
+                    disabled={uploading}
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <Upload className="h-3.5 w-3.5 mr-1.5" />
+                    {uploading
+                      ? "Uploading..."
+                      : "Upload File (.pem, .txt, .pdf, .zip, image)"}
                   </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-full h-11 border-dashed rounded-xl bg-muted/20 hover:bg-muted/40 cursor-pointer"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="h-3.5 w-3.5 mr-1.5" />
-                  {uploading
-                    ? "Uploading..."
-                    : "Upload File (.pem, .txt, .pdf, .zip, image)"}
-                </Button>
-              )}
-            </div>
+                )}
+              </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="cred-notes">Notes (Optional)</Label>
-              <Textarea
-                id="cred-notes"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. 2FA managed via HQ authenticator; rotate quarterly"
-              />
-            </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="cred-notes">Notes (Optional)</Label>
+                <Textarea
+                  id="cred-notes"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. 2FA managed via HQ authenticator; rotate quarterly"
+                />
+              </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

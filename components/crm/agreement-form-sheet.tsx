@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { AgreementStatus } from "@prisma/client";
-import { Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { CalendarClock, FileSignature, ListChecks, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   createAgreement,
@@ -27,6 +27,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { toLocalDateString } from "@/lib/format";
@@ -188,143 +189,148 @@ export function AgreementFormSheet({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="ag-title">Agreement Title</Label>
-              <Input
-                id="ag-title"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Annual Software Retainer & ERP Setup"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<FileSignature />} title="Agreement Identity">
               <div className="space-y-1.5">
-                <Label>Client</Label>
-                <Select
-                  value={clientId}
-                  onValueChange={(v) => {
-                    setClientId(v);
-                    setProjectId("none");
-                  }}
-                >
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue placeholder="Select client" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.companyName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Linked Project (Optional)</Label>
-                <Select value={projectId} onValueChange={setProjectId}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue placeholder="Select project" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No linked project</SelectItem>
-                    {filteredProjects.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Status</Label>
-                <Select value={status} onValueChange={(v) => setStatus(v as AgreementStatus)}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="DRAFT">Draft</SelectItem>
-                    <SelectItem value="ACTIVE">Active</SelectItem>
-                    <SelectItem value="COMPLETED">Completed</SelectItem>
-                    <SelectItem value="TERMINATED">Terminated</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ag-billing-day">Maintenance Billing Day (1–31)</Label>
+                <Label htmlFor="ag-title">Agreement Title</Label>
                 <Input
-                  id="ag-billing-day"
-                  type="number"
-                  min={1}
-                  max={31}
-                  value={maintenanceBillingDay}
-                  onChange={(e) => setMaintenanceBillingDay(e.target.value)}
-                  placeholder="e.g. 5"
+                  id="ag-title"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Annual Software Retainer & ERP Setup"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Client</Label>
+                  <Select
+                    value={clientId}
+                    onValueChange={(v) => {
+                      setClientId(v);
+                      setProjectId("none");
+                    }}
+                  >
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue placeholder="Select client" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {clients.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.companyName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Linked Project (Optional)</Label>
+                  <Select value={projectId} onValueChange={setProjectId}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue placeholder="Select project" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No linked project</SelectItem>
+                      {filteredProjects.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Status</Label>
+                  <Select value={status} onValueChange={(v) => setStatus(v as AgreementStatus)}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="DRAFT">Draft</SelectItem>
+                      <SelectItem value="ACTIVE">Active</SelectItem>
+                      <SelectItem value="COMPLETED">Completed</SelectItem>
+                      <SelectItem value="TERMINATED">Terminated</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ag-billing-day">Maintenance Billing Day (1–31)</Label>
+                  <Input
+                    id="ag-billing-day"
+                    type="number"
+                    min={1}
+                    max={31}
+                    value={maintenanceBillingDay}
+                    onChange={(e) => setMaintenanceBillingDay(e.target.value)}
+                    placeholder="e.g. 5"
+                  />
+                </div>
+              </div>
+            </SheetSectionCard>
+
+            <SheetSectionCard icon={<CalendarClock />} title="Commercial Terms & Dates">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="ag-setup">Setup Fee (BDT)</Label>
+                  <Input
+                    id="ag-setup"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={setupFee}
+                    onChange={(e) => setSetupFee(e.target.value)}
+                    placeholder="e.g. 120000"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ag-advance">Advance (%)</Label>
+                  <Input
+                    id="ag-advance"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={advancePercentage}
+                    onChange={(e) => setAdvancePercentage(e.target.value)}
+                    placeholder="e.g. 50"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1.5">
-                <Label htmlFor="ag-setup">Setup Fee (BDT)</Label>
+                <Label htmlFor="ag-maint">Monthly Maintenance Fee (BDT)</Label>
                 <Input
-                  id="ag-setup"
+                  id="ag-maint"
                   type="number"
                   min="0"
                   step="0.01"
-                  value={setupFee}
-                  onChange={(e) => setSetupFee(e.target.value)}
-                  placeholder="e.g. 120000"
+                  value={maintenanceFee}
+                  onChange={(e) => setMaintenanceFee(e.target.value)}
+                  placeholder="e.g. 10000"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ag-advance">Advance (%)</Label>
-                <Input
-                  id="ag-advance"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={advancePercentage}
-                  onChange={(e) => setAdvancePercentage(e.target.value)}
-                  placeholder="e.g. 50"
-                />
-              </div>
-            </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="ag-maint">Monthly Maintenance Fee (BDT)</Label>
-              <Input
-                id="ag-maint"
-                type="number"
-                min="0"
-                step="0.01"
-                value={maintenanceFee}
-                onChange={(e) => setMaintenanceFee(e.target.value)}
-                placeholder="e.g. 10000"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Start Date</Label>
-                <FlatDatePicker date={startDate} onChange={setStartDate} placeholder="Contract start date" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Start Date</Label>
+                  <FlatDatePicker date={startDate} onChange={setStartDate} placeholder="Contract start date" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>End Date (Optional)</Label>
+                  <FlatDatePicker date={endDate} onChange={setEndDate} placeholder="Contract end date" />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>End Date (Optional)</Label>
-                <FlatDatePicker date={endDate} onChange={setEndDate} placeholder="Contract end date" />
-              </div>
-            </div>
+            </SheetSectionCard>
 
             {/* Custom Installments */}
-            <div className="space-y-2.5 pt-2 border-t border-border/50">
-              <div className="flex items-center justify-between">
-                <Label>Custom Milestone Installments</Label>
+            <SheetSectionCard
+              icon={<ListChecks />}
+              title="Custom Milestone Installments"
+              action={
                 <Button
                   type="button"
                   size="sm"
@@ -334,7 +340,8 @@ export function AgreementFormSheet({
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add Milestone
                 </Button>
-              </div>
+              }
+            >
 
               {installments.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
@@ -398,7 +405,7 @@ export function AgreementFormSheet({
                   ))}
                 </div>
               )}
-            </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

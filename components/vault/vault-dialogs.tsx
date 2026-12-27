@@ -39,6 +39,7 @@ import {
   SheetContent,
   SheetDescription,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
@@ -463,36 +464,41 @@ export function VaultAuditLogSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto w-full max-w-[640px] sm:max-w-[640px]">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
-            <History className="h-5 w-5" /> Decryption Audit Logs
-          </SheetTitle>
-          <SheetDescription>
-            Recent history showing which staff viewed, copied, or updated secure
-            passwords.
-          </SheetDescription>
-        </SheetHeader>
+      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-[660px]">
+        <div className="shrink-0">
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-2">
+              <History className="h-5 w-5" /> Decryption Audit Logs
+            </SheetTitle>
+            <SheetDescription>
+              Recent history showing which staff viewed, copied, or updated secure
+              passwords.
+            </SheetDescription>
+          </SheetHeader>
+        </div>
 
-        <div className="mt-5 space-y-4">
-          <div className="relative">
-            <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter by staff, folder, credential, action..."
-              className="pl-9 h-9"
-            />
-          </div>
+        <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+          <SheetSectionCard icon={<Search />} title="Filter Audit History">
+            <div className="relative">
+              <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter by staff, folder, credential, action..."
+                className="pl-9 h-10"
+              />
+            </div>
+          </SheetSectionCard>
 
+          <SheetSectionCard icon={<History />} title={`Activity Logs (${filtered.length})`}>
           {filtered.length === 0 ? (
-            <div className="text-center py-16 text-muted-foreground text-sm italic">
+            <div className="text-center py-12 text-muted-foreground text-sm italic">
               No logs recorded yet.
             </div>
           ) : (
             <>
               <div className="hidden sm:block">
-                <Card className="bg-card/75 border-primary/12 shadow-sm overflow-hidden">
+                <Card className="bg-slate-50/40 dark:bg-white/[0.02] border-slate-200/80 dark:border-white/10 shadow-none overflow-hidden">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -570,6 +576,7 @@ export function VaultAuditLogSheet({
               </div>
             </>
           )}
+          </SheetSectionCard>
         </div>
       </SheetContent>
     </Sheet>

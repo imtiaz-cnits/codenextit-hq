@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Users, FolderKanban, UserCircle,
+  LayoutDashboard, Users, UserCircle,
   Clock, CalendarDays, Wallet, FileText, Receipt, LifeBuoy, FolderLock,
   Settings, Search, Bell, Moon, Sun, LogOut, Sparkles, ChevronLeft, Menu,
-  Briefcase, TrendingUp, FileSpreadsheet, Globe, Zap, CreditCard, KeyRound,
+  Briefcase, TrendingUp, FileSpreadsheet, Globe, Zap, CreditCard, KeyRound, MessagesSquare, X,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -30,6 +30,7 @@ import { toAuthProfile, type AuthMeResponse } from "../../lib/auth-types";
 import { initials } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { NotificationBell } from "../layout/notification-bell";
+import { EmergencyAlertFab } from "../layout/emergency-alert-fab";
 import { TopbarClock } from "../layout/topbar-clock";
 
 interface NavItem {
@@ -72,7 +73,7 @@ export const STAFF_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Clients & Delivery",
     items: [
       { to: "/clients", label: "Clients", icon: Users, module: "clients" },
-      { to: "/projects", label: "Projects", icon: FolderKanban, module: "projects" },
+      { to: "/projects", label: "Project Hub", icon: MessagesSquare, module: "projects" },
       { to: "/crm/agreements", label: "Agreements", icon: FileSpreadsheet, module: "agreements" },
     ],
   },
@@ -152,20 +153,28 @@ function AppSidebar({
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-2 py-0">
-        <Link href={variant === "staff" ? "/dashboard" : "/portal"} className={cn("flex items-center gap-2 py-1.5 rounded-lg transition-colors", collapsed ? "h-8 w-8 justify-center p-0" : "w-full px-2")}>
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg gradient-primary shadow-elegant">
-            <Sparkles className="h-4 w-4 text-primary-foreground" />
+      <SidebarHeader className="h-14 flex-row items-center justify-between gap-2 border-b border-white/12 px-2 py-0">
+        <Link href={variant === "staff" ? "/dashboard" : "/portal"} className={cn("flex items-center gap-2 py-1.5 rounded-xl transition-colors hover:bg-white/10 min-w-0", collapsed ? "h-8 w-8 justify-center p-0" : "flex-1 px-2")}>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/18 border border-white/25 backdrop-blur-md shadow-sm">
+            <Sparkles className="h-4 w-4 text-white" />
           </div>
           {!collapsed && (
-            <div className="flex flex-col leading-tight">
-              <span className="font-semibold text-sm">CodeNext IT HQ</span>
-              <span className="text-[10px] text-sidebar-foreground/60 uppercase tracking-wider">
+            <div className="flex flex-col leading-tight text-white min-w-0">
+              <span className="font-bold text-sm tracking-tight truncate">CodeNext IT HQ</span>
+              <span className="text-[10px] text-white/65 uppercase tracking-wider font-medium">
                 {variant === "client" ? "Client Portal" : "Agency OS"}
               </span>
             </div>
           )}
         </Link>
+        <button
+          type="button"
+          onClick={() => setOpenMobile(false)}
+          aria-label="Close sidebar"
+          className="md:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </SidebarHeader>
 
       <SidebarContent>
@@ -225,7 +234,7 @@ function AppSidebar({
         )}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border px-2 py-2">
+      <SidebarFooter className="border-t border-white/12 px-2 py-2">
         <UserMenu collapsed={collapsed} variant={variant} initialAuth={initialAuth} />
       </SidebarFooter>
     </Sidebar>
@@ -259,19 +268,19 @@ function UserMenu({
             "flex items-center gap-2 transition-colors cursor-pointer",
             collapsed
               ? "h-9 w-9 justify-center rounded-xl p-0.5 border-2 border-primary/65 dark:border-primary/75 ring-2 ring-primary/15 bg-primary/[0.06] hover:border-primary"
-              : "w-full rounded-md p-2 hover:bg-sidebar-accent"
+              : "w-full rounded-xl p-2 bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-white"
           )}
         >
-          <Avatar className={cn("shrink-0", collapsed ? "h-full w-full rounded-[9px]" : "h-8 w-8")}>
+          <Avatar className={cn("shrink-0", collapsed ? "h-full w-full rounded-[9px]" : "h-8 w-8 ring-2 ring-white/25")}>
             {resolvedProfile?.avatar_url && <AvatarImage src={resolvedProfile.avatar_url} className="object-cover" />}
-            <AvatarFallback className={cn("bg-primary/15 text-primary text-xs", collapsed && "rounded-[9px] font-semibold")}>
+            <AvatarFallback className={cn("text-xs", collapsed ? "bg-primary/15 text-primary rounded-[9px] font-semibold" : "bg-white text-[#4941CC] font-bold")}>
               {initials(name)}
             </AvatarFallback>
           </Avatar>
           {!collapsed && (
             <div className="flex flex-col items-start min-w-0 flex-1">
-              <span className="text-xs font-medium truncate w-full text-left">{name}</span>
-              <span className="text-[10px] text-sidebar-foreground/60 truncate w-full text-left">
+              <span className="text-xs font-semibold text-white truncate w-full text-left">{name}</span>
+              <span className="text-[10px] text-white/70 truncate w-full text-left">
                 {resolvedProfile?.designation || resolvedProfile?.email}
               </span>
             </div>
@@ -365,23 +374,32 @@ function TopBar({
           <ChevronLeft className="h-4 w-4" />
         </SidebarTrigger>
 
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => setCmdOpen(true)}
+          aria-label="Search"
+          className="sm:hidden h-9 w-9 ml-2 rounded-xl border border-primary/35 bg-primary/[0.04] hover:border-primary/65 hover:bg-primary/10 transition-colors cursor-pointer shrink-0"
+        >
+          <Search className="h-4 w-4" />
+        </Button>
+
         <button
           onClick={() => setCmdOpen(true)}
-          className="flex flex-1 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 h-9 text-sm text-muted-foreground hover:bg-muted transition-colors sm:max-w-md ml-2 mr-2 sm:mx-4 cursor-pointer"
+          className="hidden sm:flex flex-1 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 h-9 text-sm text-muted-foreground hover:bg-muted transition-colors sm:max-w-md sm:mx-4 cursor-pointer"
         >
           <Search className="h-4 w-4 shrink-0" />
-          <span className="flex-1 text-left truncate">
-            <span className="hidden xs:inline">Search anything…</span>
-            <span className="xs:hidden">Search</span>
-          </span>
-          <kbd className="hidden sm:inline-flex pointer-events-none h-5 select-none items-center gap-1 rounded border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0">
+          <span className="flex-1 text-left truncate">Search anything…</span>
+          <kbd className="inline-flex pointer-events-none h-5 select-none items-center gap-1 rounded border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0">
             <span className="text-xs">⌘</span>K
           </kbd>
         </button>
 
-        <div className="flex-1 hidden sm:block" />
+        <div className="flex-1" />
 
         <div className="flex items-center gap-2 shrink-0">
+          {variant === "staff" && <EmergencyAlertFab />}
           <TopbarClock />
 
           <Button

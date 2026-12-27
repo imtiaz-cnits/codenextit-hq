@@ -38,6 +38,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
@@ -142,93 +143,97 @@ export function CreateUserSheet({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<UserPlus />} title="Account Credentials">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-user-name">Full Name</Label>
+                  <Input
+                    id="new-user-name"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Tariq Hasan"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-user-designation">Designation</Label>
+                  <Input
+                    id="new-user-designation"
+                    value={designation}
+                    onChange={(e) => setDesignation(e.target.value)}
+                    placeholder="e.g. Project Manager"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1.5">
-                <Label htmlFor="new-user-name">Full Name</Label>
+                <Label htmlFor="new-user-email">Email Address</Label>
                 <Input
-                  id="new-user-name"
+                  id="new-user-email"
+                  type="email"
                   required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Tariq Hasan"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="e.g. tariq@codenextit.com"
                 />
               </div>
+
               <div className="space-y-1.5">
-                <Label htmlFor="new-user-designation">Designation</Label>
-                <Input
-                  id="new-user-designation"
-                  value={designation}
-                  onChange={(e) => setDesignation(e.target.value)}
-                  placeholder="e.g. Project Manager"
+                <Label htmlFor="new-user-password">Initial Password</Label>
+                <PasswordInput
+                  id="new-user-password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 8 characters"
                 />
               </div>
-            </div>
+            </SheetSectionCard>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="new-user-email">Email Address</Label>
-              <Input
-                id="new-user-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="e.g. tariq@codenextit.com"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="new-user-password">Initial Password</Label>
-              <PasswordInput
-                id="new-user-password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Assigned Roles</Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {availableRoles.map((role) => {
-                  const active = selectedRoleIds.includes(role.id);
-                  return (
-                    <Button
-                      key={role.id}
-                      type="button"
-                      variant={active ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => toggleRole(role.id)}
-                      className="justify-between cursor-pointer h-9"
-                    >
-                      <span className="truncate">{role.name}</span>
-                      <span className="text-[10px] opacity-80">{active ? "Selected" : "Add"}</span>
-                    </Button>
-                  );
-                })}
+            <SheetSectionCard icon={<Shield />} title="Roles & Access">
+              <div className="space-y-2">
+                <Label>Assigned Roles</Label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {availableRoles.map((role) => {
+                    const active = selectedRoleIds.includes(role.id);
+                    return (
+                      <Button
+                        key={role.id}
+                        type="button"
+                        variant={active ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => toggleRole(role.id)}
+                        className="justify-between cursor-pointer h-9"
+                      >
+                        <span className="truncate">{role.name}</span>
+                        <span className="text-[10px] opacity-80">{active ? "Selected" : "Add"}</span>
+                      </Button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            <div className="space-y-1.5">
-              <Label>
-                Linked Client {isClientRoleSelected ? "(Required for Client Portal)" : "(Optional)"}
-              </Label>
-              <Select value={clientId} onValueChange={setClientId}>
-                <SelectTrigger className="cursor-pointer">
-                  <SelectValue placeholder="Select a client company" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No linked client (Staff)</SelectItem>
-                  {clients.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.companyName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+              <div className="space-y-1.5">
+                <Label>
+                  Linked Client {isClientRoleSelected ? "(Required for Client Portal)" : "(Optional)"}
+                </Label>
+                <Select value={clientId} onValueChange={setClientId}>
+                  <SelectTrigger className="cursor-pointer">
+                    <SelectValue placeholder="Select a client company" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No linked client (Staff)</SelectItem>
+                    {clients.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.companyName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

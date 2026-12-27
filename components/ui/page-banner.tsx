@@ -25,40 +25,38 @@ export function PageHeroBanner({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] via-card/85 to-primary-glow/[0.05] backdrop-blur-sm p-4 sm:p-5 shadow-[0_8px_28px_-14px_color-mix(in_oklab,var(--primary)_24%,transparent)] dark:shadow-[0_10px_30px_-14px_color-mix(in_oklab,var(--primary)_32%,transparent)]",
+        "cnit-hero-banner relative overflow-hidden rounded-2xl border border-white/15 p-4 sm:p-5",
         className
       )}
     >
-      {/* Top-left ambient violet gradient glow */}
+      {/* Subtle frosted radial highlight orbs */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-12 -top-12 h-36 w-36 rounded-full bg-primary/15 blur-3xl"
+        className="pointer-events-none absolute -left-16 -top-16 h-44 w-44 rounded-full bg-white/15 blur-3xl"
       />
-      {/* Top-right ambient glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/12 blur-3xl"
+        className="pointer-events-none absolute -right-12 -top-14 h-48 w-48 rounded-full bg-fuchsia-400/25 blur-3xl"
       />
-      {/* Soft bottom accent glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/3 -bottom-16 h-32 w-44 rounded-full bg-primary-glow/12 blur-3xl"
+        className="pointer-events-none absolute left-1/3 -bottom-20 h-36 w-52 rounded-full bg-sky-400/20 blur-3xl"
       />
 
       <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl gradient-primary text-primary-foreground shadow-elegant">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/16 border border-white/25 text-white backdrop-blur-md shadow-inner">
             {icon}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight leading-tight">
+              <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight leading-tight text-white">
                 {title}
               </h1>
               {badge}
             </div>
             {description && (
-              <div className="text-sm text-muted-foreground mt-0.5">{description}</div>
+              <div className="text-sm text-white/85 mt-0.5">{description}</div>
             )}
           </div>
         </div>

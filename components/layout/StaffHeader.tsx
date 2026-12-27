@@ -30,6 +30,7 @@ import { toAuthProfile, type AuthMeResponse } from "../../lib/auth-types";
 import { initials } from "../../lib/format";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { NotificationBell } from "./notification-bell";
+import { EmergencyAlertFab } from "./emergency-alert-fab";
 import { TopbarClock } from "./topbar-clock";
 import {
   DropdownMenu,
@@ -95,23 +96,32 @@ export function StaffHeader({ initialAuth = null }: { initialAuth?: AuthMeRespon
           <ChevronLeft className="h-4 w-4" />
         </SidebarTrigger>
 
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => setCmdOpen(true)}
+          aria-label="Search"
+          className="sm:hidden h-9 w-9 ml-2 rounded-xl border border-primary/35 bg-primary/[0.04] hover:border-primary/65 hover:bg-primary/10 transition-colors cursor-pointer shrink-0"
+        >
+          <Search className="h-4 w-4" />
+        </Button>
+
         <button
           onClick={() => setCmdOpen(true)}
-          className="flex flex-1 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 h-9 text-sm text-muted-foreground hover:bg-muted transition-colors sm:max-w-md ml-2 mr-2 sm:mx-4 cursor-pointer"
+          className="hidden sm:flex flex-1 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 h-9 text-sm text-muted-foreground hover:bg-muted transition-colors sm:max-w-md sm:mx-4 cursor-pointer"
         >
           <Search className="h-4 w-4 shrink-0" />
-          <span className="flex-1 text-left truncate">
-            <span className="hidden xs:inline">Search anything…</span>
-            <span className="xs:hidden">Search</span>
-          </span>
-          <kbd className="hidden sm:inline-flex pointer-events-none h-5 select-none items-center gap-1 rounded border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0">
+          <span className="flex-1 text-left truncate">Search anything…</span>
+          <kbd className="inline-flex pointer-events-none h-5 select-none items-center gap-1 rounded border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0">
             <span className="text-xs">⌘</span>K
           </kbd>
         </button>
 
-        <div className="flex-1 hidden sm:block" />
+        <div className="flex-1" />
 
         <div className="flex items-center gap-2 shrink-0">
+          <EmergencyAlertFab />
           <TopbarClock />
 
           <Button

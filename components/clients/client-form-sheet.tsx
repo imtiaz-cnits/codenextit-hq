@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Building2, Loader2, MapPin, Tags } from "lucide-react";
 import { toast } from "sonner";
 import {
   createClient,
@@ -25,6 +25,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 
@@ -178,157 +179,163 @@ export function ClientFormSheet({
         </div>
 
         <form className="flex flex-col flex-1 min-h-0" onSubmit={handleSubmit}>
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="client-company">Company / Organization *</Label>
-                <Input
-                  id="client-company"
-                  required
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="e.g. Acme Corporation"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="client-name">Primary Contact Name *</Label>
-                <Input
-                  id="client-name"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Tanvir Ahmed"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="client-email">Email Address</Label>
-                <Input
-                  id="client-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. billing@company.com"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="client-phone">Phone Number</Label>
-                <Input
-                  id="client-phone"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. +880 1711-000000"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="client-whatsapp">WhatsApp</Label>
-                <Input
-                  id="client-whatsapp"
-                  value={whatsapp}
-                  onChange={(e) => setWhatsapp(e.target.value)}
-                  placeholder="e.g. +880 1711-000000"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="client-currency">Default Currency</Label>
-                <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger id="client-currency">
-                    <SelectValue placeholder="Select currency" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BDT">BDT (৳ Taka)</SelectItem>
-                    <SelectItem value="USD">USD ($ Dollar)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="client-category">Category</Label>
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger id="client-category" className="capitalize">
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DEFAULT_CATEGORIES.map((cat) => (
-                      <SelectItem key={cat} value={cat} className="capitalize">
-                        {cat.replace(/_/g, " ")}
-                      </SelectItem>
-                    ))}
-                    {customCategories.map((cat) => (
-                      <SelectItem key={cat} value={cat} className="capitalize">
-                        {cat.replace(/_/g, " ")}
-                      </SelectItem>
-                    ))}
-                    <SelectItem
-                      value="create_new"
-                      className="font-semibold text-primary cursor-pointer border-t border-border mt-1"
-                    >
-                      + Create New Category...
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {editingClient && (
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<Building2 />} title="Client Identity">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
-                  <Label htmlFor="client-status">Account Status</Label>
-                  <Select
-                    value={status}
-                    onValueChange={(v) => setStatus(v as "active" | "inactive" | "archived")}
-                  >
-                    <SelectTrigger id="client-status">
-                      <SelectValue placeholder="Select status" />
+                  <Label htmlFor="client-company">Company / Organization *</Label>
+                  <Input
+                    id="client-company"
+                    required
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    placeholder="e.g. Acme Corporation"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="client-name">Primary Contact Name *</Label>
+                  <Input
+                    id="client-name"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Tanvir Ahmed"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="client-email">Email Address</Label>
+                  <Input
+                    id="client-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="e.g. billing@company.com"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="client-phone">Phone Number</Label>
+                  <Input
+                    id="client-phone"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. +880 1711-000000"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="client-whatsapp">WhatsApp</Label>
+                  <Input
+                    id="client-whatsapp"
+                    value={whatsapp}
+                    onChange={(e) => setWhatsapp(e.target.value)}
+                    placeholder="e.g. +880 1711-000000"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="client-currency">Default Currency</Label>
+                  <Select value={currency} onValueChange={setCurrency}>
+                    <SelectTrigger id="client-currency">
+                      <SelectValue placeholder="Select currency" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="inactive">Inactive</SelectItem>
-                      <SelectItem value="archived">Archived</SelectItem>
+                      <SelectItem value="BDT">BDT (৳ Taka)</SelectItem>
+                      <SelectItem value="USD">USD ($ Dollar)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-              )}
-            </div>
+              </div>
+            </SheetSectionCard>
 
-            {category === "create_new" && (
-              <div className="space-y-1.5 bg-primary/5 p-3 rounded-xl border border-primary/10">
-                <Label htmlFor="client-new-category">New Category Name</Label>
-                <Input
-                  id="client-new-category"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder="e.g. Real Estate or Logistics"
+            <SheetSectionCard icon={<Tags />} title="Classification">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="client-category">Category</Label>
+                  <Select value={category} onValueChange={setCategory}>
+                    <SelectTrigger id="client-category" className="capitalize">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DEFAULT_CATEGORIES.map((cat) => (
+                        <SelectItem key={cat} value={cat} className="capitalize">
+                          {cat.replace(/_/g, " ")}
+                        </SelectItem>
+                      ))}
+                      {customCategories.map((cat) => (
+                        <SelectItem key={cat} value={cat} className="capitalize">
+                          {cat.replace(/_/g, " ")}
+                        </SelectItem>
+                      ))}
+                      <SelectItem
+                        value="create_new"
+                        className="font-semibold text-primary cursor-pointer border-t border-border mt-1"
+                      >
+                        + Create New Category...
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {editingClient && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="client-status">Account Status</Label>
+                    <Select
+                      value={status}
+                      onValueChange={(v) => setStatus(v as "active" | "inactive" | "archived")}
+                    >
+                      <SelectTrigger id="client-status">
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="inactive">Inactive</SelectItem>
+                        <SelectItem value="archived">Archived</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+
+              {category === "create_new" && (
+                <div className="space-y-1.5 bg-primary/5 p-3 rounded-xl border border-primary/10">
+                  <Label htmlFor="client-new-category">New Category Name</Label>
+                  <Input
+                    id="client-new-category"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g. Real Estate or Logistics"
+                  />
+                </div>
+              )}
+            </SheetSectionCard>
+
+            <SheetSectionCard icon={<MapPin />} title="Address & Notes">
+              <div className="space-y-1.5">
+                <Label htmlFor="client-address">Billing Address</Label>
+                <Textarea
+                  id="client-address"
+                  rows={2}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="e.g. House 23, Road 5, Dhanmondi, Dhaka 1205"
                 />
               </div>
-            )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="client-address">Billing Address</Label>
-              <Textarea
-                id="client-address"
-                rows={2}
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="e.g. House 23, Road 5, Dhanmondi, Dhaka 1205"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="client-notes">Internal Notes</Label>
-              <Textarea
-                id="client-notes"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Prefers monthly invoices sent on the 1st via WhatsApp"
-              />
-            </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="client-notes">Internal Notes</Label>
+                <Textarea
+                  id="client-notes"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. Prefers monthly invoices sent on the 1st via WhatsApp"
+                />
+              </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

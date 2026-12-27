@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Save } from "lucide-react";
+import { BellRing, CalendarClock, Link2, Loader2, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   createReminder,
@@ -26,6 +26,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
@@ -183,213 +184,219 @@ export function ReminderFormSheet({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="rem-name">Reminder Title</Label>
-              <Input
-                id="rem-name"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Contabo Production VPS, Office Fiber Internet"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<BellRing />} title="Reminder Details">
               <div className="space-y-1.5">
-                <Label>Category</Label>
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger className="cursor-pointer capitalize">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[...DEFAULT_CATEGORIES, ...customCategories].map((c) => (
-                      <SelectItem key={c} value={c} className="capitalize">
-                        {c.replace(/_/g, " ")}
-                      </SelectItem>
-                    ))}
-                    <SelectItem
-                      value="create_new"
-                      className="font-semibold text-primary cursor-pointer border-t border-border mt-1"
-                    >
-                      + Create New Category...
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="rem-provider">Provider / Vendor</Label>
+                <Label htmlFor="rem-name">Reminder Title</Label>
                 <Input
-                  id="rem-provider"
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value)}
-                  placeholder="e.g. Contabo, DESCO, Link3"
-                />
-              </div>
-            </div>
-
-            {category === "create_new" && (
-              <div className="space-y-1.5 bg-primary/5 p-3 rounded-xl border border-primary/10">
-                <Label htmlFor="rem-new-cat">Custom Category Name</Label>
-                <Input
-                  id="rem-new-cat"
+                  id="rem-name"
                   required
-                  value={newCatName}
-                  onChange={(e) => setNewCatName(e.target.value)}
-                  placeholder="e.g. SSL Certificate, Office Rent"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Contabo Production VPS, Office Fiber Internet"
                 />
               </div>
-            )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="rem-cost">Estimated Cost</Label>
-                <Input
-                  id="rem-cost"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={cost}
-                  onChange={(e) => setCost(e.target.value)}
-                  placeholder="e.g. 2500"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Currency</Label>
-                <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BDT">BDT (৳)</SelectItem>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Next Due Date</Label>
-                <FlatDatePicker date={dueDate} onChange={setDueDate} placeholder="Select due date" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Due Time (Optional)</Label>
-                <FlatTimePicker
-                  value={dueTime}
-                  onChange={setDueTime}
-                  placeholder="All-day (optional time)"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Recurrence Cycle</Label>
-                <Select
-                  value={billingCycle}
-                  onValueChange={(v) => setBillingCycle(v as typeof billingCycle)}
-                >
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="weekly">Weekly</SelectItem>
-                    <SelectItem value="monthly">Monthly</SelectItem>
-                    <SelectItem value="quarterly">Quarterly</SelectItem>
-                    <SelectItem value="half_yearly">Half-Yearly</SelectItem>
-                    <SelectItem value="yearly">Yearly</SelectItem>
-                    <SelectItem value="one_time">One-Time</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Alert Lead Time</Label>
-                <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Category</Label>
+                  <Select value={category} onValueChange={setCategory}>
+                    <SelectTrigger className="cursor-pointer capitalize">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[...DEFAULT_CATEGORIES, ...customCategories].map((c) => (
+                        <SelectItem key={c} value={c} className="capitalize">
+                          {c.replace(/_/g, " ")}
+                        </SelectItem>
+                      ))}
+                      <SelectItem
+                        value="create_new"
+                        className="font-semibold text-primary cursor-pointer border-t border-border mt-1"
+                      >
+                        + Create New Category...
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="rem-provider">Provider / Vendor</Label>
                   <Input
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={reminderValue}
-                    onChange={(e) => setReminderValue(e.target.value)}
-                    placeholder="7"
+                    id="rem-provider"
+                    value={provider}
+                    onChange={(e) => setProvider(e.target.value)}
+                    placeholder="e.g. Contabo, DESCO, Link3"
                   />
+                </div>
+              </div>
+
+              {category === "create_new" && (
+                <div className="space-y-1.5 bg-primary/5 p-3 rounded-xl border border-primary/10">
+                  <Label htmlFor="rem-new-cat">Custom Category Name</Label>
+                  <Input
+                    id="rem-new-cat"
+                    required
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    placeholder="e.g. SSL Certificate, Office Rent"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="rem-cost">Estimated Cost</Label>
+                  <Input
+                    id="rem-cost"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={cost}
+                    onChange={(e) => setCost(e.target.value)}
+                    placeholder="e.g. 2500"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Currency</Label>
+                  <Select value={currency} onValueChange={setCurrency}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="BDT">BDT (৳)</SelectItem>
+                      <SelectItem value="USD">USD ($)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </SheetSectionCard>
+
+            <SheetSectionCard icon={<CalendarClock />} title="Schedule & Alerts">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Next Due Date</Label>
+                  <FlatDatePicker date={dueDate} onChange={setDueDate} placeholder="Select due date" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Due Time (Optional)</Label>
+                  <FlatTimePicker
+                    value={dueTime}
+                    onChange={setDueTime}
+                    placeholder="All-day (optional time)"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Recurrence Cycle</Label>
                   <Select
-                    value={reminderUnit}
-                    onValueChange={(v) => setReminderUnit(v as typeof reminderUnit)}
+                    value={billingCycle}
+                    onValueChange={(v) => setBillingCycle(v as typeof billingCycle)}
                   >
                     <SelectTrigger className="cursor-pointer">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="days">Days</SelectItem>
-                      <SelectItem value="hours">Hours</SelectItem>
-                      <SelectItem value="minutes">Minutes</SelectItem>
+                      <SelectItem value="weekly">Weekly</SelectItem>
+                      <SelectItem value="monthly">Monthly</SelectItem>
+                      <SelectItem value="quarterly">Quarterly</SelectItem>
+                      <SelectItem value="half_yearly">Half-Yearly</SelectItem>
+                      <SelectItem value="yearly">Yearly</SelectItem>
+                      <SelectItem value="one_time">One-Time</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Alert Lead Time</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={reminderValue}
+                      onChange={(e) => setReminderValue(e.target.value)}
+                      placeholder="7"
+                    />
+                    <Select
+                      value={reminderUnit}
+                      onValueChange={(v) => setReminderUnit(v as typeof reminderUnit)}
+                    >
+                      <SelectTrigger className="cursor-pointer">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="days">Days</SelectItem>
+                        <SelectItem value="hours">Hours</SelectItem>
+                        <SelectItem value="minutes">Minutes</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-3">
+                <div>
+                  <div className="text-sm font-medium">Auto-Pay / Auto-Renew</div>
+                  <div className="text-xs text-muted-foreground">
+                    Flagged as auto-charged by provider.
+                  </div>
+                </div>
+                <Switch
+                  checked={autoRenew}
+                  onCheckedChange={setAutoRenew}
+                  aria-label="Toggle auto renew"
+                />
+              </div>
+            </SheetSectionCard>
+
+            <SheetSectionCard icon={<Link2 />} title="Links & Notes">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Client (Optional)</Label>
+                  <Select value={clientId} onValueChange={setClientId}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue placeholder="Internal / Office" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Internal / Office</SelectItem>
+                      {clients.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.companyName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Linked Domain (Optional)</Label>
+                  <Select value={domainId} onValueChange={setDomainId}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue placeholder="None" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {domains.map((d) => (
+                        <SelectItem key={d.id} value={d.id}>
+                          {d.domainName}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Client (Optional)</Label>
-                <Select value={clientId} onValueChange={setClientId}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue placeholder="Internal / Office" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Internal / Office</SelectItem>
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.companyName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="rem-notes">Notes</Label>
+                <Textarea
+                  id="rem-notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. Account #4421, pay via bKash utility bill"
+                />
               </div>
-              <div className="space-y-1.5">
-                <Label>Linked Domain (Optional)</Label>
-                <Select value={domainId} onValueChange={setDomainId}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue placeholder="None" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">None</SelectItem>
-                    {domains.map((d) => (
-                      <SelectItem key={d.id} value={d.id}>
-                        {d.domainName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-border/50 bg-muted/20 p-3">
-              <div>
-                <div className="text-sm font-medium">Auto-Pay / Auto-Renew</div>
-                <div className="text-xs text-muted-foreground">
-                  Flagged as auto-charged by provider.
-                </div>
-              </div>
-              <Switch
-                checked={autoRenew}
-                onCheckedChange={setAutoRenew}
-                aria-label="Toggle auto renew"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="rem-notes">Notes</Label>
-              <Textarea
-                id="rem-notes"
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Account #4421, pay via bKash utility bill"
-              />
-            </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, FileText, Loader2, Trash2, Upload } from "lucide-react";
+import { CheckCircle2, CreditCard, FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import type { PaymentMethod } from "@prisma/client";
 import type { SerializedClientPortalInvoice } from "@/app/actions/invoices";
@@ -23,6 +23,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatCurrency } from "@/lib/format";
@@ -187,154 +188,158 @@ export function PaymentProofSheet({
         </div>
 
         <form className="flex flex-col flex-1 min-h-0" onSubmit={handleSubmit}>
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            {invoice && (
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <p className="text-muted-foreground">Invoice Total</p>
-                  <p className="font-mono font-semibold text-sm mt-0.5">
-                    {formatCurrency(invoice.totalAmount, invoice.currency)}
-                  </p>
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<CreditCard />} title="Payment Details">
+              {invoice && (
+                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <p className="text-muted-foreground">Invoice Total</p>
+                    <p className="font-mono font-semibold text-sm mt-0.5">
+                      {formatCurrency(invoice.totalAmount, invoice.currency)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-muted-foreground">Remaining Balance</p>
+                    <p className="font-mono font-bold text-sm text-primary mt-0.5">
+                      {formatCurrency(invoice.dueAmount, invoice.currency)}
+                    </p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-muted-foreground">Remaining Balance</p>
-                  <p className="font-mono font-bold text-sm text-primary mt-0.5">
-                    {formatCurrency(invoice.dueAmount, invoice.currency)}
-                  </p>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="proof-amount">Amount Paid ({invoice?.currency ?? "BDT"}) *</Label>
+                  <Input
+                    id="proof-amount"
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="e.g. 15000"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="proof-method">Payment Method *</Label>
+                  <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
+                    <SelectTrigger id="proof-method">
+                      <SelectValue placeholder="Select method" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="BKASH">bKash</SelectItem>
+                      <SelectItem value="NAGAD">Nagad</SelectItem>
+                      <SelectItem value="ROCKET">Rocket</SelectItem>
+                      <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
+                      <SelectItem value="OTHER">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-            )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="proof-amount">Amount Paid ({invoice?.currency ?? "BDT"}) *</Label>
-                <Input
-                  id="proof-amount"
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  required
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="e.g. 15000"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="proof-trx">Transaction ID (TrxID) *</Label>
+                  <Input
+                    id="proof-trx"
+                    required
+                    value={trxId}
+                    onChange={(e) => setTrxId(e.target.value)}
+                    placeholder="e.g. BKH9X81A22"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="proof-sender">Sender Number / Account</Label>
+                  <Input
+                    id="proof-sender"
+                    value={senderAccount}
+                    onChange={(e) => setSenderAccount(e.target.value)}
+                    placeholder="e.g. 01711-000000"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="proof-method">Payment Method *</Label>
-                <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
-                  <SelectTrigger id="proof-method">
-                    <SelectValue placeholder="Select method" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BKASH">bKash</SelectItem>
-                    <SelectItem value="NAGAD">Nagad</SelectItem>
-                    <SelectItem value="ROCKET">Rocket</SelectItem>
-                    <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
-                    <SelectItem value="OTHER">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="proof-trx">Transaction ID (TrxID) *</Label>
-                <Input
-                  id="proof-trx"
-                  required
-                  value={trxId}
-                  onChange={(e) => setTrxId(e.target.value)}
-                  placeholder="e.g. BKH9X81A22"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="proof-sender">Sender Number / Account</Label>
-                <Input
-                  id="proof-sender"
-                  value={senderAccount}
-                  onChange={(e) => setSenderAccount(e.target.value)}
-                  placeholder="e.g. 01711-000000"
-                />
-              </div>
-            </div>
+            </SheetSectionCard>
 
             {/* Proof Slip Uploader */}
-            <div className="space-y-2">
-              <Label htmlFor="proof-file">Payment Slip / Screenshot (PNG, JPG, WEBP, PDF · Max 10 MB)</Label>
-              <Input
-                ref={fileInputRef}
-                id="proof-file"
-                type="file"
-                accept="image/png,image/jpeg,image/webp,application/pdf"
-                onChange={(e) => void handleFileChange(e)}
-                disabled={uploading}
-                placeholder="Choose receipt screenshot or PDF"
-                className="cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-primary"
-              />
+            <SheetSectionCard icon={<Upload />} title="Receipt Slip & Notes">
+              <div className="space-y-2">
+                <Label htmlFor="proof-file">Payment Slip / Screenshot (PNG, JPG, WEBP, PDF · Max 10 MB)</Label>
+                <Input
+                  ref={fileInputRef}
+                  id="proof-file"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,application/pdf"
+                  onChange={(e) => void handleFileChange(e)}
+                  disabled={uploading}
+                  placeholder="Choose receipt screenshot or PDF"
+                  className="cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-primary"
+                />
 
-              {uploading && (
-                <div className="rounded-xl border border-border/60 bg-muted/30 p-3 flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                  <span>Uploading receipt file securely...</span>
-                </div>
-              )}
-
-              {uploadedProof && !uploading && (
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {isPreviewImage ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                      ) : (
-                        <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
-                      )}
-                      <span className="font-medium truncate">{uploadedProof.originalName}</span>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-destructive shrink-0 cursor-pointer"
-                      onClick={() => {
-                        setUploadedProof(null);
-                        if (fileInputRef.current) fileInputRef.current.value = "";
-                      }}
-                      aria-label="Remove uploaded file"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                {uploading && (
+                  <div className="rounded-xl border border-border/60 bg-muted/30 p-3 flex items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <span>Uploading receipt file securely...</span>
                   </div>
-                  {isPreviewImage && (
-                    <div className="rounded-lg overflow-hidden border border-border bg-background flex justify-center">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={uploadedProof.url}
-                        alt="Uploaded payment slip preview"
-                        className="max-h-40 w-auto object-contain"
-                      />
+                )}
+
+                {uploadedProof && !uploading && (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {isPreviewImage ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
+                        )}
+                        <span className="font-medium truncate">{uploadedProof.originalName}</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive shrink-0 cursor-pointer"
+                        onClick={() => {
+                          setUploadedProof(null);
+                          if (fileInputRef.current) fileInputRef.current.value = "";
+                        }}
+                        aria-label="Remove uploaded file"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
-                  )}
-                </div>
-              )}
+                    {isPreviewImage && (
+                      <div className="rounded-lg overflow-hidden border border-border bg-background flex justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={uploadedProof.url}
+                          alt="Uploaded payment slip preview"
+                          className="max-h-40 w-auto object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
 
-              {!uploadedProof && !uploading && (
-                <div className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground flex items-center justify-center gap-1.5">
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>Attach a screenshot or deposit slip for faster verification.</span>
-                </div>
-              )}
-            </div>
+                {!uploadedProof && !uploading && (
+                  <div className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground flex items-center justify-center gap-1.5">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Attach a screenshot or deposit slip for faster verification.</span>
+                  </div>
+                )}
+              </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="proof-notes">Additional Notes (Optional)</Label>
-              <Textarea
-                id="proof-notes"
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Sent from personal bKash account; partial installment payment"
-              />
-            </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="proof-notes">Additional Notes (Optional)</Label>
+                <Textarea
+                  id="proof-notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. Sent from personal bKash account; partial installment payment"
+                />
+              </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

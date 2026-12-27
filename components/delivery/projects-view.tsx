@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { ProjectCategory, ProjectStatus } from "@prisma/client";
 import {
   Calendar,
@@ -10,6 +11,8 @@ import {
   FolderKanban,
   Layers,
   LayoutGrid,
+  MessageSquare,
+  MessagesSquare,
   PauseCircle,
   PlayCircle,
   Plus,
@@ -18,6 +21,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { formatDaysAgo, formatShortDisplayDate } from "@/lib/project-hub";
 import { toast } from "sonner";
 import { PageHeroBanner } from "@/components/ui/page-banner";
 import { DataPagination, usePagination } from "@/components/ui/pagination-controls";
@@ -110,6 +114,7 @@ function statusClass(status: ProjectStatus): string {
 }
 
 export function ProjectsView({ initialData }: ProjectsViewProps) {
+  const router = useRouter();
   const [data, setData] = React.useState<ProjectsPageData>(initialData);
   const [statusTab, setStatusTab] = React.useState<string>("ALL");
   const [viewMode, setViewMode] = React.useState<"cards" | "table">("cards");
@@ -191,9 +196,9 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
     <div className="space-y-4">
       {/* Header */}
       <PageHeroBanner
-        icon={<FolderKanban className="h-5 w-5" />}
-        title="Projects"
-        description="Client deliveries across MERN, Laravel, WordPress, UI/UX, and SEO/GEO."
+        icon={<MessagesSquare className="h-5 w-5" />}
+        title="Project Hub"
+        description="Client deliveries, daily task tracking, and real-time project communication."
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <div className="hidden md:flex items-center h-10 gap-1 rounded-xl border border-border/60 p-1 bg-background/70 shrink-0">
@@ -237,21 +242,21 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-center justify-between gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Total Projects
               </p>
               <div className="text-3xl font-bold font-mono">{data.projects.length}</div>
               <p className="text-xs text-muted-foreground">{counts.planning} in planning</p>
             </div>
-            <div className="h-10 w-10 rounded-xl border border-primary/25 bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <div className="hidden sm:flex h-10 w-10 rounded-xl border border-primary/25 bg-primary/10 text-primary items-center justify-center shrink-0">
               <FolderKanban className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
         <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-center justify-between gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Active Delivery
               </p>
@@ -260,14 +265,14 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
               </div>
               <p className="text-xs text-muted-foreground">Currently in flight</p>
             </div>
-            <div className="h-10 w-10 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="hidden sm:flex h-10 w-10 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 items-center justify-center shrink-0">
               <PlayCircle className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
         <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-center justify-between gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Completed
               </p>
@@ -276,14 +281,14 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
               </div>
               <p className="text-xs text-muted-foreground">Delivered engagements</p>
             </div>
-            <div className="h-10 w-10 rounded-xl border border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+            <div className="hidden sm:flex h-10 w-10 rounded-xl border border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400 items-center justify-center shrink-0">
               <CheckCircle2 className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
         <Card className="bg-card/75 border-primary/12 shadow-sm">
           <CardContent className="p-5 flex items-center justify-between gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Tracked Time
               </p>
@@ -292,7 +297,7 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
               </div>
               <p className="text-xs text-muted-foreground">Across all project tasks</p>
             </div>
-            <div className="h-10 w-10 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <div className="hidden sm:flex h-10 w-10 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400 items-center justify-center shrink-0">
               <Clock className="h-5 w-5" />
             </div>
           </CardContent>
@@ -358,18 +363,46 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
       ) : viewMode === "cards" ? (
         /* Signature v1 3-Column Interactive Project Card Grid */
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {pager.pageItems.map((p) => (
+          {pager.pageItems.map((p) => {
+            const allTodayDone =
+              p.todayTaskTotal > 0 && p.todayTaskDone === p.todayTaskTotal;
+            const liveTotal = p.dailyTaskTotal > 0 ? p.dailyTaskTotal : p.taskTotal;
+            const liveDone = p.dailyTaskTotal > 0 ? p.dailyTaskDone : p.taskDone;
+            const liveProgress =
+              p.dailyTaskTotal > 0
+                ? Math.round((p.dailyTaskDone / p.dailyTaskTotal) * 100)
+                : p.progress;
+            return (
             <Card
               key={p.id}
-              onClick={() => setSelectedProjectId(p.id)}
-              className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12 cursor-pointer flex flex-col"
+              onClick={() => router.push(`/projects/${p.id}`)}
+              className="group overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card/75 border border-primary/12 hover:border-primary/35 cursor-pointer flex flex-col"
             >
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <CardTitle className="text-base group-hover:text-primary transition-colors truncate">
-                      {p.name}
-                    </CardTitle>
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <CardTitle className="text-base group-hover:text-primary transition-colors truncate">
+                        {p.name}
+                      </CardTitle>
+                      {p.dailyTaskRemaining > 0 && (
+                        <span
+                          title={`${p.dailyTaskRemaining} task(s) remaining`}
+                          className="inline-flex items-center rounded-full border border-rose-500/35 bg-rose-500/12 text-rose-600 dark:text-rose-400 px-2 py-0.5 text-[10px] font-bold shrink-0"
+                        >
+                          {p.dailyTaskRemaining} left
+                        </span>
+                      )}
+                      {p.unreadCount > 0 && (
+                        <span
+                          title={`${p.unreadCount} unread message(s)`}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#564EE3] text-white px-2 py-0.5 text-[10px] font-bold font-mono shrink-0 shadow-xs"
+                        >
+                          <MessageSquare className="h-2.5 w-2.5" />
+                          {p.unreadCount > 99 ? "99+" : p.unreadCount}
+                        </span>
+                      )}
+                    </div>
                     <CardDescription className="text-xs mt-0.5 truncate">
                       {p.clientName ?? "Internal Engagement"}
                     </CardDescription>
@@ -383,8 +416,8 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                 </div>
               </CardHeader>
 
-              <CardContent className="space-y-3.5 flex-1 flex flex-col justify-between">
-                <div className="space-y-3">
+              <CardContent className="space-y-3 flex-1 flex flex-col justify-between">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <Badge variant="secondary" className="text-[11px] font-medium">
                       {CATEGORY_LABEL[p.category]}
@@ -395,16 +428,36 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                     </span>
                   </div>
 
+                  {/* Created date + Today's Task Summary */}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                    <span className="text-muted-foreground truncate">
+                      Created: {formatShortDisplayDate(p.createdAt)} • {formatDaysAgo(p.createdAt)}
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "text-[10px] font-semibold px-2 py-0 h-5 shrink-0",
+                        allTodayDone
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                          : p.todayTaskTotal > 0
+                            ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25"
+                            : "bg-muted/60 text-muted-foreground border-border/60"
+                      )}
+                    >
+                      Today: {p.todayTaskDone}/{p.todayTaskTotal} Done
+                    </Badge>
+                  </div>
+
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground">
-                        Progress · {p.taskDone}/{p.taskTotal} tasks
+                        Progress · {liveDone}/{liveTotal} tasks
                       </span>
                       <span className="font-mono font-semibold text-foreground">
-                        {p.progress}%
+                        {liveProgress}%
                       </span>
                     </div>
-                    <Progress value={p.progress} className="h-1.5" />
+                    <Progress value={liveProgress} className="h-1.5" />
                   </div>
                 </div>
 
@@ -426,7 +479,8 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         setEditing(p);
                         setSheetOpen(true);
                       }}
@@ -439,7 +493,10 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 text-destructive hover:text-destructive"
-                      onClick={() => setDeletingTarget(p)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeletingTarget(p);
+                      }}
                       title="Delete project"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -448,7 +505,8 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                 </div>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       ) : (
         /* Optional Desktop Table View */
@@ -493,13 +551,25 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                   {pager.pageItems.map((p) => (
                     <TableRow
                       key={p.id}
-                      onClick={() => setSelectedProjectId(p.id)}
+                      onClick={() => router.push(`/projects/${p.id}`)}
                       className="cursor-pointer hover:bg-muted/40 transition-colors"
                     >
                       <TableCell>
-                        <div className="font-semibold text-sm">{p.name}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-sm">{p.name}</span>
+                          {p.dailyTaskRemaining > 0 && (
+                            <span className="inline-flex items-center rounded-full border border-rose-500/35 bg-rose-500/12 text-rose-600 dark:text-rose-400 px-1.5 py-0.5 text-[10px] font-bold">
+                              {p.dailyTaskRemaining} left
+                            </span>
+                          )}
+                          {p.unreadCount > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#564EE3] text-white px-1.5 py-0.5 text-[10px] font-bold font-mono">
+                              {p.unreadCount}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-muted-foreground">
-                          {p.clientName ?? "Internal"}
+                          {p.clientName ?? "Internal"} • Created {formatShortDisplayDate(p.createdAt)} • Today: {p.todayTaskDone}/{p.todayTaskTotal}
                           {p.loggedHours > 0 ? ` • ${p.loggedHours.toFixed(1)}h logged` : ""}
                         </div>
                       </TableCell>
@@ -533,12 +603,24 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                       <TableCell className="min-w-[160px]">
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-mono font-semibold">{p.progress}%</span>
+                            <span className="font-mono font-semibold">
+                              {p.dailyTaskTotal > 0
+                                ? Math.round((p.dailyTaskDone / p.dailyTaskTotal) * 100)
+                                : p.progress}%
+                            </span>
                             <span className="text-muted-foreground">
-                              {p.taskDone}/{p.taskTotal} tasks
+                              {p.dailyTaskTotal > 0 ? p.dailyTaskDone : p.taskDone}/
+                              {p.dailyTaskTotal > 0 ? p.dailyTaskTotal : p.taskTotal} tasks
                             </span>
                           </div>
-                          <Progress value={p.progress} className="h-1.5" />
+                          <Progress
+                            value={
+                              p.dailyTaskTotal > 0
+                                ? Math.round((p.dailyTaskDone / p.dailyTaskTotal) * 100)
+                                : p.progress
+                            }
+                            className="h-1.5"
+                          />
                         </div>
                       </TableCell>
                       <TableCell className="font-mono font-semibold whitespace-nowrap">
@@ -586,13 +668,25 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
             {pager.pageItems.map((p) => (
               <Card
                 key={p.id}
-                onClick={() => setSelectedProjectId(p.id)}
+                onClick={() => router.push(`/projects/${p.id}`)}
                 className="group overflow-hidden transition-all duration-300 bg-card/75 border border-primary/12 cursor-pointer"
               >
-                <CardContent className="p-4 space-y-3">
+                <CardContent className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-sm truncate">{p.name}</div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="font-semibold text-sm truncate">{p.name}</div>
+                        {p.dailyTaskRemaining > 0 && (
+                          <span className="inline-flex items-center rounded-full border border-rose-500/35 bg-rose-500/12 text-rose-600 dark:text-rose-400 px-1.5 py-0.5 text-[9.5px] font-bold shrink-0">
+                            {p.dailyTaskRemaining} left
+                          </span>
+                        )}
+                        {p.unreadCount > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-[#564EE3] text-white px-1.5 py-0.5 text-[9.5px] font-bold font-mono shrink-0">
+                            {p.unreadCount}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs text-muted-foreground">
                         {p.clientName ?? "Internal"} • {CATEGORY_LABEL[p.category]}
                       </div>
@@ -601,14 +695,34 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                       {p.status.replace(/_/g, " ")}
                     </Badge>
                   </div>
+                  <div className="flex items-center justify-between text-[11px] gap-2">
+                    <span className="text-muted-foreground truncate">
+                      Created: {formatShortDisplayDate(p.createdAt)} • {formatDaysAgo(p.createdAt)}
+                    </span>
+                    <span className="font-semibold text-indigo-600 dark:text-indigo-300 shrink-0">
+                      Today: {p.todayTaskDone}/{p.todayTaskTotal} Done
+                    </span>
+                  </div>
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono font-semibold">{p.progress}%</span>
+                      <span className="font-mono font-semibold">
+                        {p.dailyTaskTotal > 0
+                          ? Math.round((p.dailyTaskDone / p.dailyTaskTotal) * 100)
+                          : p.progress}%
+                      </span>
                       <span className="text-muted-foreground">
-                        {p.taskDone}/{p.taskTotal} tasks • {p.loggedHours.toFixed(1)}h
+                        {p.dailyTaskTotal > 0 ? p.dailyTaskDone : p.taskDone}/
+                        {p.dailyTaskTotal > 0 ? p.dailyTaskTotal : p.taskTotal} tasks • {p.loggedHours.toFixed(1)}h
                       </span>
                     </div>
-                    <Progress value={p.progress} className="h-1.5" />
+                    <Progress
+                      value={
+                        p.dailyTaskTotal > 0
+                          ? Math.round((p.dailyTaskDone / p.dailyTaskTotal) * 100)
+                          : p.progress
+                      }
+                      className="h-1.5"
+                    />
                   </div>
                 </CardContent>
               </Card>

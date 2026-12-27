@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Sparkles, Settings, LogOut } from "lucide-react";
+import { Sparkles, Settings, LogOut, X } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -50,26 +50,34 @@ export function StaffSidebar({ initialAuth = null }: { initialAuth?: AuthMeRespo
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-2 py-0">
+      <SidebarHeader className="h-14 flex-row items-center justify-between gap-2 border-b border-white/12 px-2 py-0">
         <Link
           href="/dashboard"
           className={cn(
-            "flex items-center gap-2 py-1.5 rounded-lg transition-colors",
-            collapsed ? "h-8 w-8 justify-center p-0" : "w-full px-2"
+            "flex items-center gap-2 py-1.5 rounded-xl transition-colors hover:bg-white/10 min-w-0",
+            collapsed ? "h-8 w-8 justify-center p-0" : "flex-1 px-2"
           )}
         >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg gradient-primary shadow-elegant">
-            <Sparkles className="h-4 w-4 text-primary-foreground" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/18 border border-white/25 backdrop-blur-md shadow-sm">
+            <Sparkles className="h-4 w-4 text-white" />
           </div>
           {!collapsed && (
-            <div className="flex flex-col leading-tight">
-              <span className="font-semibold text-sm">CodeNext IT HQ</span>
-              <span className="text-[10px] text-sidebar-foreground/60 uppercase tracking-wider">
+            <div className="flex flex-col leading-tight text-white min-w-0">
+              <span className="font-bold text-sm tracking-tight truncate">CodeNext IT HQ</span>
+              <span className="text-[10px] text-white/65 uppercase tracking-wider font-medium">
                 Agency OS
               </span>
             </div>
           )}
         </Link>
+        <button
+          type="button"
+          onClick={() => setOpenMobile(false)}
+          aria-label="Close sidebar"
+          className="md:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </SidebarHeader>
 
       <SidebarContent>
@@ -111,27 +119,27 @@ export function StaffSidebar({ initialAuth = null }: { initialAuth?: AuthMeRespo
         })}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border px-2 py-2">
+      <SidebarFooter className="border-t border-white/12 px-2 py-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               className={cn(
-                "flex items-center gap-2 rounded-md transition-colors cursor-pointer hover:bg-sidebar-accent",
-                collapsed ? "h-8 w-8 justify-center p-0" : "w-full p-2"
+                "flex items-center gap-2 rounded-xl transition-colors cursor-pointer bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-white",
+                collapsed ? "h-9 w-9 justify-center p-0" : "w-full p-2"
               )}
             >
-              <Avatar className="h-8 w-8 shrink-0">
+              <Avatar className="h-8 w-8 shrink-0 ring-2 ring-white/25">
                 {userProfile?.avatar_url && (
                   <AvatarImage src={userProfile.avatar_url} className="object-cover" />
                 )}
-                <AvatarFallback className="bg-primary/15 text-primary text-xs">
+                <AvatarFallback className="bg-white text-[#4941CC] text-xs font-bold">
                   {initials(name)}
                 </AvatarFallback>
               </Avatar>
               {!collapsed && (
                 <div className="flex flex-col items-start min-w-0 flex-1">
-                  <span className="text-xs font-medium truncate w-full text-left">{name}</span>
-                  <span className="text-[10px] text-sidebar-foreground/60 truncate w-full text-left">
+                  <span className="text-xs font-semibold text-white truncate w-full text-left">{name}</span>
+                  <span className="text-[10px] text-white/70 truncate w-full text-left">
                     {userProfile?.designation || userProfile?.email}
                   </span>
                 </div>

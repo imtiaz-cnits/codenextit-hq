@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { QuoteStatus } from "@prisma/client";
-import { Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { Calculator, FileText, ListChecks, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   createQuote,
@@ -26,6 +26,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -202,106 +203,109 @@ export function QuoteFormSheet({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="qt-title">Proposal / Quotation Title</Label>
-              <Input
-                id="qt-title"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. School ERP Custom Development & Hosting"
-              />
-            </div>
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<FileText />} title="Proposal Details">
+              <div className="space-y-1.5">
+                <Label htmlFor="qt-title">Proposal / Quotation Title</Label>
+                <Input
+                  id="qt-title"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. School ERP Custom Development & Hosting"
+                />
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Client</Label>
-                <Select
-                  value={clientId}
-                  onValueChange={(v) => {
-                    setClientId(v);
-                    setProjectId("none");
-                    const found = clients.find((c) => c.id === v);
-                    if (found && !editing) setCurrency(found.currency);
-                  }}
-                >
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue placeholder="Select client" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Unassigned / Prospect</SelectItem>
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.companyName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Client</Label>
+                  <Select
+                    value={clientId}
+                    onValueChange={(v) => {
+                      setClientId(v);
+                      setProjectId("none");
+                      const found = clients.find((c) => c.id === v);
+                      if (found && !editing) setCurrency(found.currency);
+                    }}
+                  >
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue placeholder="Select client" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Unassigned / Prospect</SelectItem>
+                      {clients.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.companyName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Linked Project (Optional)</Label>
+                  <Select value={projectId} onValueChange={setProjectId}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue placeholder="Select project" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No linked project</SelectItem>
+                      {filteredProjects.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>Linked Project (Optional)</Label>
-                <Select value={projectId} onValueChange={setProjectId}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue placeholder="Select project" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No linked project</SelectItem>
-                    {filteredProjects.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Issue Date</Label>
-                <FlatDatePicker date={issuedAt} onChange={setIssuedAt} placeholder="Select issue date" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Issue Date</Label>
+                  <FlatDatePicker date={issuedAt} onChange={setIssuedAt} placeholder="Select issue date" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Valid Until</Label>
+                  <FlatDatePicker date={validUntil} onChange={setValidUntil} placeholder="Select expiry date" />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>Valid Until</Label>
-                <FlatDatePicker date={validUntil} onChange={setValidUntil} placeholder="Select expiry date" />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Currency</Label>
-                <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BDT">BDT (৳)</SelectItem>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Currency</Label>
+                  <Select value={currency} onValueChange={setCurrency}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="BDT">BDT (৳)</SelectItem>
+                      <SelectItem value="USD">USD ($)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Status</Label>
+                  <Select value={status} onValueChange={(v) => setStatus(v as QuoteStatus)}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="DRAFT">Draft</SelectItem>
+                      <SelectItem value="SENT">Sent</SelectItem>
+                      <SelectItem value="ACCEPTED">Accepted</SelectItem>
+                      <SelectItem value="REJECTED">Rejected</SelectItem>
+                      <SelectItem value="EXPIRED">Expired</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>Status</Label>
-                <Select value={status} onValueChange={(v) => setStatus(v as QuoteStatus)}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="DRAFT">Draft</SelectItem>
-                    <SelectItem value="SENT">Sent</SelectItem>
-                    <SelectItem value="ACCEPTED">Accepted</SelectItem>
-                    <SelectItem value="REJECTED">Rejected</SelectItem>
-                    <SelectItem value="EXPIRED">Expired</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+            </SheetSectionCard>
 
             {/* Dynamic Line Items */}
-            <div className="space-y-2.5 pt-2 border-t border-border/50">
-              <div className="flex items-center justify-between">
-                <Label>Line Items</Label>
+            <SheetSectionCard
+              icon={<ListChecks />}
+              title="Line Items"
+              action={
                 <Button
                   type="button"
                   size="sm"
@@ -311,7 +315,8 @@ export function QuoteFormSheet({
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add Item
                 </Button>
-              </div>
+              }
+            >
 
               <div className="space-y-2.5">
                 {items.map((item, idx) => (
@@ -368,48 +373,50 @@ export function QuoteFormSheet({
                   </div>
                 ))}
               </div>
-            </div>
+            </SheetSectionCard>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+            <SheetSectionCard icon={<Calculator />} title="Tax & Scope Summary">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+                <div className="space-y-1.5">
+                  <Label htmlFor="qt-tax">Tax / VAT Rate (%)</Label>
+                  <Input
+                    id="qt-tax"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={taxRate}
+                    onChange={(e) => setTaxRate(e.target.value)}
+                    placeholder="e.g. 0 or 15"
+                  />
+                </div>
+                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs space-y-1">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Subtotal</span>
+                    <span>{formatCurrency(totals.subtotal, currency)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Tax ({taxRate || 0}%)</span>
+                    <span>{formatCurrency(totals.taxAmount, currency)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-primary/15">
+                    <span>Grand Total</span>
+                    <span className="text-primary">{formatCurrency(totals.grandTotal, currency)}</span>
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-1.5">
-                <Label htmlFor="qt-tax">Tax / VAT Rate (%)</Label>
-                <Input
-                  id="qt-tax"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="100"
-                  value={taxRate}
-                  onChange={(e) => setTaxRate(e.target.value)}
-                  placeholder="e.g. 0 or 15"
+                <Label htmlFor="qt-notes">Notes / Scope Summary</Label>
+                <Textarea
+                  id="qt-notes"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. Delivery timeline 4 weeks; includes 3 months post-launch support."
                 />
               </div>
-              <div className="rounded-xl border border-border/50 bg-card/60 p-3 text-xs space-y-1">
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Subtotal</span>
-                  <span>{formatCurrency(totals.subtotal, currency)}</span>
-                </div>
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Tax ({taxRate || 0}%)</span>
-                  <span>{formatCurrency(totals.taxAmount, currency)}</span>
-                </div>
-                <div className="flex justify-between font-bold text-sm pt-1 border-t border-border/40">
-                  <span>Grand Total</span>
-                  <span className="text-primary">{formatCurrency(totals.grandTotal, currency)}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="qt-notes">Notes / Scope Summary</Label>
-              <Textarea
-                id="qt-notes"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Delivery timeline 4 weeks; includes 3 months post-launch support."
-              />
-            </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

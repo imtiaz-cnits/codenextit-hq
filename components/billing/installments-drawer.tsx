@@ -27,6 +27,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -134,18 +135,18 @@ export function InstallmentsDrawer({
         </div>
 
         <form className="flex flex-col flex-1 min-h-0" onSubmit={handleAddInstallment}>
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
             {/* Existing Installment Timeline */}
-            <div className="space-y-2.5">
+            <SheetSectionCard icon={<Receipt />} title="Scheduled Installments">
               {!service || service.installments.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                <div className="rounded-xl border border-dashed border-slate-200 dark:border-white/15 p-6 text-center text-xs text-muted-foreground">
                   No installments configured yet. Add one below.
                 </div>
               ) : (
                 service.installments.map((inst) => (
                   <div
                     key={inst.id}
-                    className="rounded-xl border border-border/50 bg-card/45 p-3.5 space-y-2"
+                    className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.03] p-3.5 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -221,13 +222,10 @@ export function InstallmentsDrawer({
                   </div>
                 ))
               )}
-            </div>
+            </SheetSectionCard>
 
             {/* Add New Installment Section */}
-            <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-3">
-              <h4 className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
-                <Plus className="h-3.5 w-3.5 text-primary" /> Add New Installment
-              </h4>
+            <SheetSectionCard icon={<Plus />} title="Add New Installment">
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
@@ -281,7 +279,7 @@ export function InstallmentsDrawer({
                   </div>
                 )}
               </div>
-            </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">

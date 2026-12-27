@@ -13,7 +13,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import type { AuthMeResponse } from "@/lib/auth-types";
 import { cn } from "@/lib/utils";
-import { EmergencyAlertFab } from "./emergency-alert-fab";
+import { FloatingProjectChat } from "./floating-project-chat";
 
 interface QuickActionItem {
   label: string;
@@ -143,8 +143,11 @@ export function QuickActionFab({
           })}
         </div>
 
-        {/* Emergency Alert Floating Button (directly above Quick Action button) */}
-        <EmergencyAlertFab hidden={open} />
+        {/* Floating WhatsApp-Style Project Chat Button (directly above Quick Action button) */}
+        <FloatingProjectChat
+          hidden={open}
+          allowed={effectiveCanAccess("projects")}
+        />
 
         {/* Main Floating Toggle Button */}
         <button

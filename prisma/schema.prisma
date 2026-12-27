@@ -56,8 +56,13 @@ model User {
   noteAccesses              NoteAccess[]
   createdDomains            ClientDomain[]          @relation("DomainCreator")
   createdReminders          RecurringReminder[]     @relation("ReminderCreator")
-  loggedGeneratorRefuelings GeneratorRefuelingLog[] @relation("RefuelingLogger")
+  loggedGeneratorRefuelings GeneratorRefuelingLog[]  @relation("RefuelingLogger")
   loggedGeneratorServices   GeneratorMaintenanceLog[] @relation("MaintenanceLogger")
+  projectMessages           ProjectMessage[]          @relation("ProjectMessageSender")
+  projectMessageReactions   ProjectMessageReaction[]  @relation("ProjectMessageReactor")
+  assignedDailyTasks        ProjectDailyTask[]        @relation("DailyTaskAssignee")
+  createdDailyTasks         ProjectDailyTask[]        @relation("DailyTaskCreator")
+  projectReadStates         ProjectReadState[]        @relation("ProjectReadUser")
 
   @@index([clientId])
   @@index([isActive])
@@ -237,8 +242,9 @@ model StoredFile {
   uploadedBy        User?              @relation("UploadedFiles", fields: [uploadedById], references: [id], onDelete: SetNull)
   workspaceLogos    WorkspaceSetting[] @relation("WorkspaceLogo")
   paymentProofs     Payment[]          @relation("PaymentProofFile")
-  vaultAttachments  VaultCredential[]  @relation("VaultAttachmentFile")
-  noteAudios        Note[]             @relation("NoteAudioFile")
+  vaultAttachments          VaultCredential[]          @relation("VaultAttachmentFile")
+  noteAudios                Note[]                     @relation("NoteAudioFile")
+  projectMessageAttachments ProjectMessageAttachment[] @relation("ProjectChatStoredFile")
 
   @@index([scope, entityId])
   @@index([uploadedById])
@@ -947,8 +953,11 @@ model Project {
   tasks      Task[]
   agreements Agreement[]
   quotes     Quote[]
-  invoices   Invoice[]
-  tickets    Ticket[]
+  invoices       Invoice[]
+  tickets        Ticket[]
+  messages       ProjectMessage[]
+  dailyTasks     ProjectDailyTask[]
+  readStates     ProjectReadState[]
 
   @@index([clientId, status])
   @@map("projects")
@@ -1412,4 +1421,127 @@ model GeneratorMaintenanceLog {
   @@index([generatorId, serviceDate])
   @@index([loggedById])
   @@map("generator_maintenance_logs")
+}
+
+// =========================================================================
+// 7. PROJECT HUB (COMMUNICATION THREAD, ATTACHMENTS, REACTIONS & DAILY TASKS)
+// =========================================================================
+
+enum ProjectMessageType {
+  TEXT
+  MEDIA
+  TASK_UPDATE
+  EMOJI_BIG
+}
+
+enum DailyTaskStatus {
+  PENDING
+  IN_PROGRESS
+  PROGRESS
+  DONE
+  SUCCESSFUL
+  ON_HOLD
+}
+
+model ProjectMessage {
+  id                         String             @id @default(uuid()) @db.Char(36)
+  projectId                  String             @db.Char(36)
+  senderId                   String             @db.Char(36)
+  type                       ProjectMessageType @default(TEXT)
+  body                       String?            @db.Text
+  replyToId                  String?            @db.Char(36)
+  forwardedFromId            String?            @db.Char(36)
+  forwardedFromProjectName   String?            @db.VarChar(191)
+  taskSummaryJson            Json?
+  isEdited                   Boolean            @default(false)
+  editedAt                   DateTime?
+  createdAt                  DateTime           @default(now())
+  updatedAt                  DateTime           @updatedAt
+
+  project       Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sender        User                       @relation("ProjectMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo       ProjectMessage?            @relation("ProjectMessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies       ProjectMessage[]           @relation("ProjectMessageReplies")
+  forwardedFrom ProjectMessage?            @relation("ProjectMessageForwards", fields: [forwardedFromId], references: [id], onDelete: SetNull)
+  forwards      ProjectMessage[]           @relation("ProjectMessageForwards")
+  attachments   ProjectMessageAttachment[]
+  reactions     ProjectMessageReaction[]
+
+  @@index([projectId, createdAt])
+  @@index([senderId])
+  @@index([replyToId])
+  @@index([forwardedFromId])
+  @@map("project_messages")
+}
+
+model ProjectMessageAttachment {
+  id           String   @id @default(uuid()) @db.Char(36)
+  messageId    String   @db.Char(36)
+  fileId       String   @db.Char(36)
+  originalName String   @db.VarChar(255)
+  mimeType     String   @db.VarChar(128)
+  sizeBytes    Int
+  isImage      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  message ProjectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  file    StoredFile     @relation("ProjectChatStoredFile", fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([fileId])
+  @@map("project_message_attachments")
+}
+
+model ProjectMessageReaction {
+  id        String   @id @default(uuid()) @db.Char(36)
+  messageId String   @db.Char(36)
+  userId    String   @db.Char(36)
+  emoji     String   @db.VarChar(32)
+  createdAt DateTime @default(now())
+
+  message ProjectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User           @relation("ProjectMessageReactor", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@index([userId])
+  @@map("project_message_reactions")
+}
+
+model ProjectDailyTask {
+  id          String          @id @default(uuid()) @db.Char(36)
+  projectId   String          @db.Char(36)
+  assigneeId  String?         @db.Char(36)
+  createdById String?         @db.Char(36)
+  taskDate    DateTime        @db.Date
+  title       String          @db.VarChar(255)
+  description String?         @db.Text
+  status      DailyTaskStatus @default(PENDING)
+  position    Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee  User?   @relation("DailyTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy User?   @relation("DailyTaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([projectId, taskDate, position])
+  @@index([assigneeId, status])
+  @@index([createdById])
+  @@map("project_daily_tasks")
+}
+
+model ProjectReadState {
+  id         String   @id @default(uuid()) @db.Char(36)
+  projectId  String   @db.Char(36)
+  userId     String   @db.Char(36)
+  lastReadAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation("ProjectReadUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@index([projectId])
+  @@map("project_read_states")
 }

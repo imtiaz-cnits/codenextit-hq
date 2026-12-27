@@ -40,6 +40,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
@@ -391,110 +392,114 @@ export function PortalTicketsView({ initialData }: PortalTicketsViewProps) {
           </div>
 
           <form onSubmit={handleCreate} className="flex flex-col flex-1 min-h-0">
-            <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="pt-subject">Subject</Label>
-                <Input
-                  id="pt-subject"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. Unable to export monthly fee report"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+              <SheetSectionCard icon={<LifeBuoy />} title="Ticket Details">
                 <div className="space-y-1.5">
-                  <Label htmlFor="pt-project">Related Project</Label>
-                  <Select value={projectId} onValueChange={setProjectId}>
-                    <SelectTrigger id="pt-project">
-                      <SelectValue placeholder="Select project" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__NONE__">General Support</SelectItem>
-                      {data.projects.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="pt-subject">Subject</Label>
+                  <Input
+                    id="pt-subject"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="e.g. Unable to export monthly fee report"
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pt-project">Related Project</Label>
+                    <Select value={projectId} onValueChange={setProjectId}>
+                      <SelectTrigger id="pt-project">
+                        <SelectValue placeholder="Select project" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__NONE__">General Support</SelectItem>
+                        {data.projects.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pt-priority">Priority</Label>
+                    <Select
+                      value={priority}
+                      onValueChange={(v) => setPriority(v as TicketPriority)}
+                    >
+                      <SelectTrigger id="pt-priority">
+                        <SelectValue placeholder="Priority" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={TicketPriority.LOW}>Low</SelectItem>
+                        <SelectItem value={TicketPriority.NORMAL}>Normal</SelectItem>
+                        <SelectItem value={TicketPriority.HIGH}>High</SelectItem>
+                        <SelectItem value={TicketPriority.CRITICAL}>Critical</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </SheetSectionCard>
+
+              <SheetSectionCard icon={<Paperclip />} title="Description & Attachment">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pt-desc">Description</Label>
+                  <Textarea
+                    id="pt-desc"
+                    rows={4}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="e.g. Please share what happened, the page URL, and any error message..."
+                    required
+                  />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="pt-priority">Priority</Label>
-                  <Select
-                    value={priority}
-                    onValueChange={(v) => setPriority(v as TicketPriority)}
-                  >
-                    <SelectTrigger id="pt-priority">
-                      <SelectValue placeholder="Priority" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={TicketPriority.LOW}>Low</SelectItem>
-                      <SelectItem value={TicketPriority.NORMAL}>Normal</SelectItem>
-                      <SelectItem value={TicketPriority.HIGH}>High</SelectItem>
-                      <SelectItem value={TicketPriority.CRITICAL}>Critical</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="pt-desc">Description</Label>
-                <Textarea
-                  id="pt-desc"
-                  rows={4}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. Please share what happened, the page URL, and any error message..."
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Screenshot / Attachment (Optional)</Label>
-                <Input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,application/pdf"
-                  onChange={handleFileUpload}
-                  placeholder="Select attachment file"
-                  className="hidden"
-                />
-                {attachmentFileId ? (
-                  <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      <Paperclip className="h-3.5 w-3.5 text-primary shrink-0" />
-                      <span className="truncate">{attachmentName ?? "Attached file"}</span>
-                    </span>
+                  <Label>Screenshot / Attachment (Optional)</Label>
+                  <Input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                    onChange={handleFileUpload}
+                    placeholder="Select attachment file"
+                    className="hidden"
+                  />
+                  {attachmentFileId ? (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <Paperclip className="h-3.5 w-3.5 text-primary shrink-0" />
+                        <span className="truncate">{attachmentName ?? "Attached file"}</span>
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 text-destructive shrink-0"
+                        onClick={() => {
+                          setAttachmentFileId(null);
+                          setAttachmentName(null);
+                        }}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ) : (
                     <Button
                       type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6 text-destructive shrink-0"
-                      onClick={() => {
-                        setAttachmentFileId(null);
-                        setAttachmentName(null);
-                      }}
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      disabled={uploading}
+                      onClick={() => fileInputRef.current?.click()}
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <Upload className="h-3.5 w-3.5 mr-1.5" />
+                      {uploading ? "Uploading..." : "Attach Screenshot or PDF (max 10MB)"}
                     </Button>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    disabled={uploading}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload className="h-3.5 w-3.5 mr-1.5" />
-                    {uploading ? "Uploading..." : "Attach Screenshot or PDF (max 10MB)"}
-                  </Button>
-                )}
-              </div>
+                  )}
+                </div>
+              </SheetSectionCard>
             </div>
 
             <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">
@@ -528,70 +533,78 @@ export function PortalTicketsView({ initialData }: PortalTicketsViewProps) {
           </div>
 
           <form onSubmit={handleReply} className="flex flex-col flex-1 min-h-0">
-            <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
+            <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
               {loadingDetail || !detail ? (
-                <p className="text-sm text-muted-foreground text-center py-8">Loading...</p>
+                <SheetSectionCard>
+                  <p className="text-sm text-muted-foreground text-center py-8">Loading...</p>
+                </SheetSectionCard>
               ) : (
                 <>
-                  {detail.description && (
-                    <div className="rounded-lg bg-muted/30 border border-border/50 p-3.5 text-sm whitespace-pre-wrap">
-                      {detail.description}
-                    </div>
-                  )}
-
-                  {detail.attachments.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {detail.attachments.map((att) => (
-                        <a
-                          key={att.id}
-                          href={att.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2.5 py-1 text-xs text-primary hover:underline"
-                        >
-                          <Paperclip className="h-3.5 w-3.5" />
-                          {att.originalName}
-                        </a>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="space-y-2.5">
-                    {detail.comments.length === 0 ? (
-                      <p className="text-xs text-muted-foreground text-center py-6 border border-dashed border-border/50 rounded-lg">
-                        Our team has received your ticket and will reply shortly.
-                      </p>
-                    ) : (
-                      detail.comments.map((c) => (
-                        <div
-                          key={c.id}
-                          className="rounded-xl border border-border/50 bg-card/65 shadow-sm p-3.5 space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold">{c.authorName}</span>
-                            <span className="text-muted-foreground">
-                              {formatDate(c.createdAt)}
-                            </span>
-                          </div>
-                          <p className="text-xs sm:text-sm whitespace-pre-wrap leading-relaxed">
-                            {c.body}
-                          </p>
-                        </div>
-                      ))
+                  <SheetSectionCard icon={<LifeBuoy />} title="Ticket Summary">
+                    {detail.description && (
+                      <div className="rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-3.5 text-sm whitespace-pre-wrap">
+                        {detail.description}
+                      </div>
                     )}
-                  </div>
+
+                    {detail.attachments.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {detail.attachments.map((att) => (
+                          <a
+                            key={att.id}
+                            href={att.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2.5 py-1 text-xs text-primary hover:underline"
+                          >
+                            <Paperclip className="h-3.5 w-3.5" />
+                            {att.originalName}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </SheetSectionCard>
+
+                  <SheetSectionCard icon={<MessageSquare />} title="Conversation">
+                    <div className="space-y-2.5">
+                      {detail.comments.length === 0 ? (
+                        <p className="text-xs text-muted-foreground text-center py-6 border border-dashed border-border/50 rounded-lg">
+                          Our team has received your ticket and will reply shortly.
+                        </p>
+                      ) : (
+                        detail.comments.map((c) => (
+                          <div
+                            key={c.id}
+                            className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.03] p-3.5 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-semibold">{c.authorName}</span>
+                              <span className="text-muted-foreground">
+                                {formatDate(c.createdAt)}
+                              </span>
+                            </div>
+                            <p className="text-xs sm:text-sm whitespace-pre-wrap leading-relaxed">
+                              {c.body}
+                            </p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </SheetSectionCard>
 
                   {detail.status !== TicketStatus.CLOSED && (
-                    <div className="space-y-1.5 pt-2 border-t border-border/40">
-                      <Label htmlFor="pt-reply">Send a Follow-Up</Label>
-                      <Textarea
-                        id="pt-reply"
-                        rows={3}
-                        value={reply}
-                        onChange={(e) => setReply(e.target.value)}
-                        placeholder="Write a message to our support team..."
-                      />
-                    </div>
+                    <SheetSectionCard icon={<Send />} title="Follow-Up Reply">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pt-reply">Send a Follow-Up</Label>
+                        <Textarea
+                          id="pt-reply"
+                          rows={3}
+                          value={reply}
+                          onChange={(e) => setReply(e.target.value)}
+                          placeholder="Write a message to our support team..."
+                        />
+                      </div>
+                    </SheetSectionCard>
                   )}
                 </>
               )}

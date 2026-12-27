@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Calculator, FileClock, FileText, ListChecks, Loader2, Plus, Receipt, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   createManualInvoice,
@@ -27,6 +27,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatCurrency, toLocalDateString } from "@/lib/format";
@@ -74,6 +75,7 @@ interface InvoiceFormSheetProps {
   services: InvoiceServiceOption[];
   lineItemSuggestions?: InvoiceLineItemSuggestion[];
   editingInvoice?: SerializedInvoiceDetail | null;
+  draftCount?: number;
   onCreated: () => void;
 }
 
@@ -84,6 +86,7 @@ export function InvoiceFormSheet({
   services,
   lineItemSuggestions = [],
   editingInvoice = null,
+  draftCount = 0,
   onCreated,
 }: InvoiceFormSheetProps) {
   return (
@@ -97,6 +100,7 @@ export function InvoiceFormSheet({
             services={services}
             lineItemSuggestions={lineItemSuggestions}
             editingInvoice={editingInvoice}
+            draftCount={draftCount}
             onCreated={onCreated}
           />
         )}
@@ -111,10 +115,12 @@ function InvoiceFormSheetInner({
   services,
   lineItemSuggestions,
   editingInvoice,
+  draftCount,
   onCreated,
 }: Omit<InvoiceFormSheetProps, "open"> & {
   lineItemSuggestions: InvoiceLineItemSuggestion[];
   editingInvoice: SerializedInvoiceDetail | null;
+  draftCount: number;
 }) {
   const isEditing = Boolean(editingInvoice);
   const today = toLocalDateString(new Date());
@@ -156,6 +162,7 @@ function InvoiceFormSheetInner({
   );
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitAction, setSubmitAction] = useState<"draft" | "save" | null>(null);
 
   const clientServices = useMemo(
     () => services.filter((s) => s.clientId === clientId),
@@ -241,8 +248,7 @@ function InvoiceFormSheetInner({
     return { subtotal, disc, tax, grandTotal };
   }, [items, discount, taxRate]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveInvoice = async (mode: "draft" | "submit") => {
     if (!clientId) {
       toast.error("Please select a client.");
       return;
@@ -252,31 +258,50 @@ function InvoiceFormSheetInner({
       return;
     }
 
-    const preparedItems = items
+    const isDraftMode = mode === "draft";
+    const cleanedItems = items
       .filter((it) => it.description.trim().length > 0)
       .map((it) => ({
         description: it.description.trim(),
-        quantity: Number(it.quantity) || 0,
-        unitPrice: Number(it.unitPrice) || 0,
+        quantity: Number(it.quantity) > 0 ? Number(it.quantity) : 1,
+        unitPrice: Math.max(0, Number(it.unitPrice) || 0),
       }));
 
-    if (preparedItems.length === 0 || totals.grandTotal <= 0) {
+    if (!isDraftMode && (cleanedItems.length === 0 || totals.grandTotal <= 0)) {
       toast.error("Add at least one valid line item with a positive total.");
       return;
     }
 
+    const finalTitle =
+      title.trim() ||
+      cleanedItems[0]?.description ||
+      (isDraftMode ? "Untitled Draft Invoice" : "");
+
+    if (!finalTitle) {
+      toast.error("Please enter an invoice title / subject.");
+      return;
+    }
+
+    const preparedItems =
+      cleanedItems.length > 0
+        ? cleanedItems
+        : [{ description: finalTitle, quantity: 1, unitPrice: 0 }];
+
+    const finalStatus: "DRAFT" | "SENT" = isDraftMode ? "DRAFT" : status;
+
     setSubmitting(true);
+    setSubmitAction(isDraftMode ? "draft" : "save");
     try {
       const payload = {
         clientId,
         serviceId: serviceId === "__none" ? null : serviceId,
-        title: title.trim(),
+        title: finalTitle,
         currency,
         discount: Number(discount) || 0,
         taxRate: Number(taxRate) || 0,
         issueDate,
         dueDate,
-        status,
+        status: finalStatus,
         notes: notes.trim() || null,
         items: preparedItems,
       };
@@ -291,15 +316,23 @@ function InvoiceFormSheetInner({
       }
 
       toast.success(
-        editingInvoice
-          ? `Invoice ${res.data.invoiceNumber} updated.`
-          : `Invoice ${res.data.invoiceNumber} created.`
+        isDraftMode
+          ? `Saved ${res.data.invoiceNumber} to Draft Invoices.`
+          : editingInvoice
+            ? `Invoice ${res.data.invoiceNumber} updated.`
+            : `Invoice ${res.data.invoiceNumber} created.`
       );
       onOpenChange(false);
       onCreated();
     } finally {
       setSubmitting(false);
+      setSubmitAction(null);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveInvoice("submit");
   };
 
   return (
@@ -318,89 +351,92 @@ function InvoiceFormSheetInner({
         </div>
 
         <form className="flex flex-col flex-1 min-h-0" onSubmit={handleSubmit}>
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-client">Client *</Label>
-                <Select value={clientId} onValueChange={handleClientChange}>
-                  <SelectTrigger id="inv-client">
-                    <SelectValue placeholder="Select a client" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.companyName || c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<Receipt />} title="Invoice Details">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="inv-client">Client *</Label>
+                  <Select value={clientId} onValueChange={handleClientChange}>
+                    <SelectTrigger id="inv-client">
+                      <SelectValue placeholder="Select a client" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {clients.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.companyName || c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="inv-service">Linked Service (Optional)</Label>
+                  <Select value={serviceId} onValueChange={handleServiceChange}>
+                    <SelectTrigger id="inv-service">
+                      <SelectValue placeholder="None (Standalone)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none">None (Standalone)</SelectItem>
+                      {clientServices.map((svc) => (
+                        <SelectItem key={svc.id} value={svc.id}>
+                          {svc.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-service">Linked Service (Optional)</Label>
-                <Select value={serviceId} onValueChange={handleServiceChange}>
-                  <SelectTrigger id="inv-service">
-                    <SelectValue placeholder="None (Standalone)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none">None (Standalone)</SelectItem>
-                    {clientServices.map((svc) => (
-                      <SelectItem key={svc.id} value={svc.id}>
-                        {svc.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-title">Invoice Title / Subject *</Label>
-                <Input
-                  id="inv-title"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Website Maintenance — January 2027"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="inv-title">Invoice Title / Subject *</Label>
+                  <Input
+                    id="inv-title"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Website Maintenance — January 2027"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="inv-currency">Currency</Label>
+                  <Select value={currency} onValueChange={setCurrency}>
+                    <SelectTrigger id="inv-currency">
+                      <SelectValue placeholder="Currency" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="BDT">BDT (৳)</SelectItem>
+                      <SelectItem value="USD">USD ($)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-currency">Currency</Label>
-                <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger id="inv-currency">
-                    <SelectValue placeholder="Currency" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BDT">BDT (৳)</SelectItem>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>Issue Date *</Label>
-                <FlatDatePicker
-                  date={issueDate}
-                  onChange={setIssueDate}
-                  placeholder="Select issue date"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Issue Date *</Label>
+                  <FlatDatePicker
+                    date={issueDate}
+                    onChange={setIssueDate}
+                    placeholder="Select issue date"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Due Date *</Label>
+                  <FlatDatePicker
+                    date={dueDate}
+                    onChange={setDueDate}
+                    placeholder="Select due date"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>Due Date *</Label>
-                <FlatDatePicker
-                  date={dueDate}
-                  onChange={setDueDate}
-                  placeholder="Select due date"
-                />
-              </div>
-            </div>
+            </SheetSectionCard>
 
             {/* Line Items Builder with Dynamic Suggestions */}
-            <div className="space-y-2.5 rounded-xl border border-border/60 bg-muted/20 p-3.5">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold uppercase tracking-wider">Line Items</Label>
+            <SheetSectionCard
+              icon={<ListChecks />}
+              title="Line Items"
+              action={
                 <Button
                   type="button"
                   variant="outline"
@@ -410,7 +446,8 @@ function InvoiceFormSheetInner({
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add Item
                 </Button>
-              </div>
+              }
+            >
 
               {items.map((item, idx) => {
                 const query = item.description.trim().toLowerCase();
@@ -510,103 +547,141 @@ function InvoiceFormSheetInner({
                   </div>
                 );
               })}
-            </div>
+            </SheetSectionCard>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-discount">Discount ({currency})</Label>
-                <Input
-                  id="inv-discount"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={discount}
-                  onChange={(e) => setDiscount(e.target.value)}
-                  placeholder="e.g. 0"
-                />
+            <SheetSectionCard icon={<Calculator />} title="Adjustments & Summary">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="inv-discount">Discount ({currency})</Label>
+                  <Input
+                    id="inv-discount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={discount}
+                    onChange={(e) => setDiscount(e.target.value)}
+                    placeholder="e.g. 0"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="inv-tax-rate">Tax / VAT (%)</Label>
+                  <Input
+                    id="inv-tax-rate"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={taxRate}
+                    onChange={(e) => setTaxRate(e.target.value)}
+                    placeholder="e.g. 0 or 15"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-tax-rate">Tax / VAT (%)</Label>
-                <Input
-                  id="inv-tax-rate"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={taxRate}
-                  onChange={(e) => setTaxRate(e.target.value)}
-                  placeholder="e.g. 0 or 15"
-                />
-              </div>
-            </div>
 
-            {(!editingInvoice || editingInvoice.paidAmount === 0) && (
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-status">Status</Label>
-                <Select value={status} onValueChange={(v) => setStatus(v as "DRAFT" | "SENT")}>
-                  <SelectTrigger id="inv-status">
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="SENT">SENT (Visible in Client Portal)</SelectItem>
-                    <SelectItem value="DRAFT">DRAFT (Internal only)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="inv-notes">Notes (Optional)</Label>
-              <Textarea
-                id="inv-notes"
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Please include invoice number in your bank/bKash reference."
-              />
-            </div>
-
-            {/* Live Totals Preview */}
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 space-y-1 text-xs">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Subtotal</span>
-                <span className="font-mono">{formatCurrency(totals.subtotal, currency)}</span>
-              </div>
-              {totals.disc > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Discount</span>
-                  <span className="font-mono text-emerald-600">
-                    -{formatCurrency(totals.disc, currency)}
-                  </span>
+              {(!editingInvoice || editingInvoice.paidAmount === 0) && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="inv-status">Status</Label>
+                  <Select value={status} onValueChange={(v) => setStatus(v as "DRAFT" | "SENT")}>
+                    <SelectTrigger id="inv-status">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="SENT">SENT (Visible in Client Portal)</SelectItem>
+                      <SelectItem value="DRAFT">DRAFT (Internal only)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
-              {totals.tax > 0 && (
+
+              {/* Live Totals Preview */}
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 space-y-1 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Tax ({taxRate}%)</span>
-                  <span className="font-mono">{formatCurrency(totals.tax, currency)}</span>
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="font-mono">{formatCurrency(totals.subtotal, currency)}</span>
                 </div>
-              )}
-              <div className="flex justify-between pt-1.5 border-t border-primary/15 text-sm font-bold">
-                <span>Grand Total</span>
-                <span className="font-mono">{formatCurrency(totals.grandTotal, currency)}</span>
+                {totals.disc > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Discount</span>
+                    <span className="font-mono text-emerald-600">
+                      -{formatCurrency(totals.disc, currency)}
+                    </span>
+                  </div>
+                )}
+                {totals.tax > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Tax ({taxRate}%)</span>
+                    <span className="font-mono">{formatCurrency(totals.tax, currency)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-1.5 border-t border-primary/15 text-sm font-bold">
+                  <span>Grand Total</span>
+                  <span className="font-mono">{formatCurrency(totals.grandTotal, currency)}</span>
+                </div>
               </div>
-            </div>
+            </SheetSectionCard>
+
+            <SheetSectionCard icon={<FileText />} title="Notes">
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-notes">Notes (Optional)</Label>
+                <Textarea
+                  id="inv-notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. Please include invoice number in your bank/bKash reference."
+                />
+              </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">
-            <SheetFooter>
-              <Button type="submit" className="w-full cursor-pointer" disabled={submitting}>
-                {submitting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {isEditing ? "Saving Changes..." : "Creating Invoice..."}
-                  </>
-                ) : isEditing ? (
-                  "Save Invoice Changes"
-                ) : (
-                  "Create Invoice"
-                )}
-              </Button>
+            <SheetFooter className="sm:justify-stretch">
+              <div className="grid grid-cols-2 gap-3 w-full">
+                <div className="relative">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={submitting}
+                    onClick={() => void saveInvoice("draft")}
+                    className="w-full h-10 rounded-xl border-amber-500/35 bg-amber-500/[0.08] text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 hover:border-amber-500/55 font-semibold cursor-pointer"
+                  >
+                    {submitting && submitAction === "draft" ? (
+                      <>
+                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <FileClock className="mr-1.5 h-4 w-4" />
+                        Draft
+                      </>
+                    )}
+                  </Button>
+                  <span
+                    aria-label={`${draftCount} draft invoices`}
+                    className="pointer-events-none absolute -top-2 -right-1.5 inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold font-mono tabular-nums text-white shadow-sm ring-2 ring-background"
+                  >
+                    {draftCount}
+                  </span>
+                </div>
+
+                <Button
+                  type="submit"
+                  className="w-full h-10 rounded-xl gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 font-semibold cursor-pointer"
+                  disabled={submitting}
+                >
+                  {submitting && submitAction === "save" ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                      {isEditing ? "Saving..." : "Creating..."}
+                    </>
+                  ) : isEditing ? (
+                    "Save Invoice Changes"
+                  ) : (
+                    "Create Invoice"
+                  )}
+                </Button>
+              </div>
             </SheetFooter>
           </div>
         </form>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CalendarClock, CreditCard, ListOrdered, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import type { BillingCycle, BillingType, ServiceStatus } from "@prisma/client";
 import {
@@ -27,6 +27,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { toLocalDateString } from "@/lib/format";
@@ -228,232 +229,238 @@ export function ServiceFormSheet({
         </div>
 
         <form className="flex flex-col flex-1 min-h-0" onSubmit={handleSubmit}>
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="svc-client">Client *</Label>
-              <Select
-                value={clientId}
-                onValueChange={setClientId}
-                disabled={Boolean(editingService)}
-              >
-                <SelectTrigger id="svc-client">
-                  <SelectValue placeholder="Select a client account" />
-                </SelectTrigger>
-                <SelectContent>
-                  {clients.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.companyName || c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="svc-name">Service Name *</Label>
-              <Input
-                id="svc-name"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. MACS School ERP — Monthly License"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<CreditCard />} title="Service Identity">
               <div className="space-y-1.5">
-                <Label htmlFor="svc-type">Service Type</Label>
-                <Select value={serviceType} onValueChange={setServiceType}>
-                  <SelectTrigger id="svc-type" className="capitalize">
-                    <SelectValue placeholder="Select service type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DEFAULT_SERVICE_TYPES.map((t) => (
-                      <SelectItem key={t} value={t} className="capitalize">
-                        {t.replace(/_/g, " ")}
-                      </SelectItem>
-                    ))}
-                    {customServiceTypes.map((t) => (
-                      <SelectItem key={t} value={t} className="capitalize">
-                        {t.replace(/_/g, " ")}
-                      </SelectItem>
-                    ))}
-                    <SelectItem
-                      value="create_new"
-                      className="font-semibold text-primary cursor-pointer border-t border-border mt-1"
-                    >
-                      + Create New Type...
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="svc-billing-type">Billing Model</Label>
+                <Label htmlFor="svc-client">Client *</Label>
                 <Select
-                  value={billingType}
-                  onValueChange={(v) => setBillingType(v as BillingType)}
+                  value={clientId}
+                  onValueChange={setClientId}
                   disabled={Boolean(editingService)}
                 >
-                  <SelectTrigger id="svc-billing-type">
-                    <SelectValue placeholder="Select billing type" />
+                  <SelectTrigger id="svc-client">
+                    <SelectValue placeholder="Select a client account" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="RECURRING">Recurring Subscription</SelectItem>
-                    <SelectItem value="INSTALLMENT">Installment Plan</SelectItem>
-                    <SelectItem value="ONE_TIME">One-Time Project</SelectItem>
+                    {clients.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.companyName || c.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
-            </div>
 
-            {serviceType === "create_new" && (
-              <div className="space-y-1.5 bg-primary/5 p-3 rounded-xl border border-primary/10">
-                <Label htmlFor="svc-custom-type">Custom Service Type</Label>
-                <Input
-                  id="svc-custom-type"
-                  value={newServiceType}
-                  onChange={(e) => setNewServiceType(e.target.value)}
-                  placeholder="e.g. Cloud Backup Retainer"
-                />
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="svc-currency">Currency</Label>
-                <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger id="svc-currency">
-                    <SelectValue placeholder="Currency" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BDT">BDT (৳)</SelectItem>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="svc-amount">Amount *</Label>
+                <Label htmlFor="svc-name">Service Name *</Label>
                 <Input
-                  id="svc-amount"
-                  type="number"
-                  min="1"
-                  step="0.01"
+                  id="svc-name"
                   required
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="e.g. 15000"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. MACS School ERP — Monthly License"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>Start Date *</Label>
-                <FlatDatePicker
-                  date={startDate}
-                  onChange={setStartDate}
-                  placeholder="Select start date"
-                />
-              </div>
-              {billingType === "RECURRING" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
-                  <Label htmlFor="svc-cycle">Billing Cycle</Label>
-                  <Select
-                    value={billingCycle}
-                    onValueChange={(v) => setBillingCycle(v as BillingCycle)}
-                  >
-                    <SelectTrigger id="svc-cycle">
-                      <SelectValue placeholder="Select cycle" />
+                  <Label htmlFor="svc-type">Service Type</Label>
+                  <Select value={serviceType} onValueChange={setServiceType}>
+                    <SelectTrigger id="svc-type" className="capitalize">
+                      <SelectValue placeholder="Select service type" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="MONTHLY">Monthly</SelectItem>
-                      <SelectItem value="QUARTERLY">Quarterly</SelectItem>
-                      <SelectItem value="HALF_YEARLY">Half-Yearly</SelectItem>
-                      <SelectItem value="YEARLY">Yearly</SelectItem>
+                      {DEFAULT_SERVICE_TYPES.map((t) => (
+                        <SelectItem key={t} value={t} className="capitalize">
+                          {t.replace(/_/g, " ")}
+                        </SelectItem>
+                      ))}
+                      {customServiceTypes.map((t) => (
+                        <SelectItem key={t} value={t} className="capitalize">
+                          {t.replace(/_/g, " ")}
+                        </SelectItem>
+                      ))}
+                      <SelectItem
+                        value="create_new"
+                        className="font-semibold text-primary cursor-pointer border-t border-border mt-1"
+                      >
+                        + Create New Type...
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="svc-billing-type">Billing Model</Label>
+                  <Select
+                    value={billingType}
+                    onValueChange={(v) => setBillingType(v as BillingType)}
+                    disabled={Boolean(editingService)}
+                  >
+                    <SelectTrigger id="svc-billing-type">
+                      <SelectValue placeholder="Select billing type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="RECURRING">Recurring Subscription</SelectItem>
+                      <SelectItem value="INSTALLMENT">Installment Plan</SelectItem>
+                      <SelectItem value="ONE_TIME">One-Time Project</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {serviceType === "create_new" && (
+                <div className="space-y-1.5 bg-primary/5 p-3 rounded-xl border border-primary/10">
+                  <Label htmlFor="svc-custom-type">Custom Service Type</Label>
+                  <Input
+                    id="svc-custom-type"
+                    value={newServiceType}
+                    onChange={(e) => setNewServiceType(e.target.value)}
+                    placeholder="e.g. Cloud Backup Retainer"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="svc-currency">Currency</Label>
+                  <Select value={currency} onValueChange={setCurrency}>
+                    <SelectTrigger id="svc-currency">
+                      <SelectValue placeholder="Currency" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="BDT">BDT (৳)</SelectItem>
+                      <SelectItem value="USD">USD ($)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="svc-amount">Amount *</Label>
+                  <Input
+                    id="svc-amount"
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="e.g. 15000"
+                  />
+                </div>
+              </div>
+            </SheetSectionCard>
+
+            <SheetSectionCard icon={<CalendarClock />} title="Schedule & Kill-Switch">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Start Date *</Label>
+                  <FlatDatePicker
+                    date={startDate}
+                    onChange={setStartDate}
+                    placeholder="Select start date"
+                  />
+                </div>
+                {billingType === "RECURRING" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="svc-cycle">Billing Cycle</Label>
+                    <Select
+                      value={billingCycle}
+                      onValueChange={(v) => setBillingCycle(v as BillingCycle)}
+                    >
+                      <SelectTrigger id="svc-cycle">
+                        <SelectValue placeholder="Select cycle" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="MONTHLY">Monthly</SelectItem>
+                        <SelectItem value="QUARTERLY">Quarterly</SelectItem>
+                        <SelectItem value="HALF_YEARLY">Half-Yearly</SelectItem>
+                        <SelectItem value="YEARLY">Yearly</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+
+              {billingType === "RECURRING" && (
+                <div className="space-y-1.5">
+                  <Label>Next Billing Date</Label>
+                  <FlatDatePicker
+                    date={nextBillingDate}
+                    onChange={setNextBillingDate}
+                    placeholder="Select next billing date"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="svc-auto-days">Auto-Invoice Days Before</Label>
+                  <Input
+                    id="svc-auto-days"
+                    type="number"
+                    min="0"
+                    max="60"
+                    value={autoInvoiceDaysBefore}
+                    onChange={(e) => setAutoInvoiceDaysBefore(e.target.value)}
+                    placeholder="e.g. 5"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="svc-grace-days">Grace Days Before Lock</Label>
+                  <Input
+                    id="svc-grace-days"
+                    type="number"
+                    min="0"
+                    max="90"
+                    value={graceDays}
+                    onChange={(e) => setGraceDays(e.target.value)}
+                    placeholder="e.g. 5"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-3">
+                <div className="space-y-0.5 pr-3">
+                  <Label htmlFor="svc-auto-suspend" className="text-sm font-medium">
+                    Auto-Suspend Kill-Switch
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Lock linked software instance automatically after grace days expire.
+                  </p>
+                </div>
+                <Switch
+                  id="svc-auto-suspend"
+                  checked={autoSuspendEnabled}
+                  onCheckedChange={setAutoSuspendEnabled}
+                />
+              </div>
+
+              {editingService && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="svc-status">Service Status</Label>
+                  <Select value={status} onValueChange={(v) => setStatus(v as ServiceStatus)}>
+                    <SelectTrigger id="svc-status">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ACTIVE">Active</SelectItem>
+                      <SelectItem value="PAUSED">Paused</SelectItem>
+                      <SelectItem value="COMPLETED">Completed</SelectItem>
+                      <SelectItem value="CANCELLED">Cancelled</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               )}
-            </div>
-
-            {billingType === "RECURRING" && (
-              <div className="space-y-1.5">
-                <Label>Next Billing Date</Label>
-                <FlatDatePicker
-                  date={nextBillingDate}
-                  onChange={setNextBillingDate}
-                  placeholder="Select next billing date"
-                />
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="svc-auto-days">Auto-Invoice Days Before</Label>
-                <Input
-                  id="svc-auto-days"
-                  type="number"
-                  min="0"
-                  max="60"
-                  value={autoInvoiceDaysBefore}
-                  onChange={(e) => setAutoInvoiceDaysBefore(e.target.value)}
-                  placeholder="e.g. 5"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="svc-grace-days">Grace Days Before Lock</Label>
-                <Input
-                  id="svc-grace-days"
-                  type="number"
-                  min="0"
-                  max="90"
-                  value={graceDays}
-                  onChange={(e) => setGraceDays(e.target.value)}
-                  placeholder="e.g. 5"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-border/50 bg-card/45 p-3">
-              <div className="space-y-0.5 pr-3">
-                <Label htmlFor="svc-auto-suspend" className="text-sm font-medium">
-                  Auto-Suspend Kill-Switch
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Lock linked software instance automatically after grace days expire.
-                </p>
-              </div>
-              <Switch
-                id="svc-auto-suspend"
-                checked={autoSuspendEnabled}
-                onCheckedChange={setAutoSuspendEnabled}
-              />
-            </div>
-
-            {editingService && (
-              <div className="space-y-1.5">
-                <Label htmlFor="svc-status">Service Status</Label>
-                <Select value={status} onValueChange={(v) => setStatus(v as ServiceStatus)}>
-                  <SelectTrigger id="svc-status">
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ACTIVE">Active</SelectItem>
-                    <SelectItem value="PAUSED">Paused</SelectItem>
-                    <SelectItem value="COMPLETED">Completed</SelectItem>
-                    <SelectItem value="CANCELLED">Cancelled</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+            </SheetSectionCard>
 
             {!editingService && billingType === "INSTALLMENT" && (
-              <InstallmentScheduleBuilder
-                rows={installments}
-                currency={currency}
-                targetAmount={Number(amount) || 0}
-                onChange={setInstallments}
-              />
+              <SheetSectionCard icon={<ListOrdered />} title="Installment Schedule">
+                <InstallmentScheduleBuilder
+                  rows={installments}
+                  currency={currency}
+                  targetAmount={Number(amount) || 0}
+                  onChange={setInstallments}
+                />
+              </SheetSectionCard>
             )}
           </div>
 

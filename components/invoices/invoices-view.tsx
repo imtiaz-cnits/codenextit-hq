@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -88,6 +88,12 @@ export function InvoicesView({
   const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
   const [paymentTarget, setPaymentTarget] = useState<RecordPaymentTarget | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const tabsSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const draftCount = useMemo(
+    () => invoices.filter((i) => i.status === "DRAFT").length,
+    [invoices]
+  );
 
   const handleOpenEdit = async (invoiceId: string) => {
     const res = await getInvoiceDetail(invoiceId);
@@ -223,38 +229,38 @@ export function InvoicesView({
   return (
     <div className="space-y-4">
       {/* Modern Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] via-card/85 to-primary-glow/[0.05] backdrop-blur-sm p-4 sm:p-5 shadow-[0_8px_28px_-14px_color-mix(in_oklab,var(--primary)_24%,transparent)] dark:shadow-[0_10px_30px_-14px_color-mix(in_oklab,var(--primary)_32%,transparent)]">
+      <div className="cnit-hero-banner relative overflow-hidden rounded-2xl border border-white/15 p-4 sm:p-5">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-12 -top-12 h-36 w-36 rounded-full bg-primary/15 blur-3xl"
+          className="pointer-events-none absolute -left-16 -top-16 h-44 w-44 rounded-full bg-white/15 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/12 blur-3xl"
+          className="pointer-events-none absolute -right-12 -top-14 h-48 w-48 rounded-full bg-fuchsia-400/25 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/3 -bottom-16 h-32 w-44 rounded-full bg-primary-glow/12 blur-3xl"
+          className="pointer-events-none absolute left-1/3 -bottom-20 h-36 w-52 rounded-full bg-sky-400/20 blur-3xl"
         />
 
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl gradient-primary text-primary-foreground shadow-elegant">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/16 border border-white/25 text-white backdrop-blur-md shadow-inner">
               <Receipt className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight leading-tight">
+                <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight leading-tight text-white">
                   Invoices
                 </h1>
                 <Badge
                   variant="outline"
-                  className="rounded-full bg-primary/10 text-primary border-primary/20 text-[11px] font-medium px-2.5 py-0.5"
+                  className="rounded-full bg-white/18 text-white border-white/30 text-[11px] font-medium px-2.5 py-0.5"
                 >
                   {invoices.length} Total
                 </Badge>
               </div>
-              <p className="text-sm text-muted-foreground mt-0.5">
+              <p className="text-sm text-white/85 mt-0.5">
                 Multi-currency billing, payment collection, and client proof verification.
               </p>
             </div>
@@ -262,14 +268,29 @@ export function InvoicesView({
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {kpis.bdt.billed > 0 && (
-              <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.07] px-3 py-2 text-xs">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span className="text-muted-foreground">Collected</span>
-                <span className="font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+              <div className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/14 backdrop-blur-md px-3 py-2 text-xs text-white">
+                <span className="h-2 w-2 rounded-full bg-emerald-300" />
+                <span className="text-white/85">Collected</span>
+                <span className="font-mono tabular-nums font-semibold text-white">
                   {kpis.collectionRate}%
                 </span>
               </div>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setTab("draft_void");
+                tabsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="h-10 px-3.5 rounded-xl border-amber-500/35 bg-amber-500/[0.08] text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 hover:border-amber-500/55 font-medium cursor-pointer"
+            >
+              <Archive className="mr-1.5 h-4 w-4" />
+              Draft Invoices
+              <span className="ml-1 inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold font-mono tabular-nums text-white shadow-sm">
+                {draftCount}
+              </span>
+            </Button>
             <Button
               asChild
               variant="outline"
@@ -482,7 +503,10 @@ export function InvoicesView({
       </div>
 
       {/* Unified Modern Pill Tab Bar + Search Toolbar */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div
+        ref={tabsSectionRef}
+        className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 scroll-mt-20"
+      >
         <Tabs value={tab} onValueChange={(v) => setTab(v as InvoiceTab)} className="min-w-0">
           <div className="overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 scrollbar-hide bg-transparent border-none">
             <TabsList className="inline-flex w-auto h-auto p-1 bg-card/70 border border-border/60 rounded-2xl shadow-sm backdrop-blur-sm gap-1 whitespace-nowrap">
@@ -586,6 +610,7 @@ export function InvoicesView({
         services={services}
         lineItemSuggestions={lineItemSuggestions}
         editingInvoice={editingInvoice}
+        draftCount={draftCount}
         onCreated={() => void refreshAll()}
       />
 

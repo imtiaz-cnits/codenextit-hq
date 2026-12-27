@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Plus, Save } from "lucide-react";
+import { CalendarClock, Globe, Loader2, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   createDomain,
@@ -25,6 +25,7 @@ import {
   SheetDescription,
   SheetFooter,
   SheetHeader,
+  SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
@@ -125,120 +126,124 @@ export function DomainFormSheet({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto p-6 pt-3 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="dom-name">Domain Name</Label>
-              <Input
-                id="dom-name"
-                required
-                value={domainName}
-                onChange={(e) => setDomainName(e.target.value)}
-                placeholder="e.g. codenextit.com"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex-1 overflow-y-auto p-[10px] sm:p-4 space-y-[10px] sm:space-y-3.5">
+            <SheetSectionCard icon={<Globe />} title="Domain Identity">
               <div className="space-y-1.5">
-                <Label>Client</Label>
-                <Select value={clientId} onValueChange={setClientId}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue placeholder="Select client" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Internal / Office</SelectItem>
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.companyName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="dom-reg">Registrar</Label>
+                <Label htmlFor="dom-name">Domain Name</Label>
                 <Input
-                  id="dom-reg"
-                  value={registrar}
-                  onChange={(e) => setRegistrar(e.target.value)}
-                  placeholder="e.g. Namecheap, Cloudflare, GoDaddy"
+                  id="dom-name"
+                  required
+                  value={domainName}
+                  onChange={(e) => setDomainName(e.target.value)}
+                  placeholder="e.g. codenextit.com"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Renewal / Expiry Date</Label>
-                <FlatDatePicker
-                  date={renewalDate}
-                  onChange={setRenewalDate}
-                  placeholder="Select renewal date"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="dom-rem">Remind Days Before</Label>
-                <Input
-                  id="dom-rem"
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={reminderDays}
-                  onChange={(e) => setReminderDays(e.target.value)}
-                  placeholder="e.g. 30"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="dom-price">Renewal Cost (Optional)</Label>
-                <Input
-                  id="dom-price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder="e.g. 14.98"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Currency</Label>
-                <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                    <SelectItem value="BDT">BDT (৳)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-border/50 bg-muted/20 p-3">
-              <div>
-                <div className="text-sm font-medium">Auto-Renew Enabled</div>
-                <div className="text-xs text-muted-foreground">
-                  Indicate whether the registrar renews this domain automatically.
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Client</Label>
+                  <Select value={clientId} onValueChange={setClientId}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue placeholder="Select client" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Internal / Office</SelectItem>
+                      {clients.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.companyName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="dom-reg">Registrar</Label>
+                  <Input
+                    id="dom-reg"
+                    value={registrar}
+                    onChange={(e) => setRegistrar(e.target.value)}
+                    placeholder="e.g. Namecheap, Cloudflare, GoDaddy"
+                  />
                 </div>
               </div>
-              <Switch
-                checked={autoRenew}
-                onCheckedChange={setAutoRenew}
-                aria-label="Toggle auto-renew"
-              />
-            </div>
+            </SheetSectionCard>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="dom-notes">Notes</Label>
-              <Textarea
-                id="dom-notes"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. DNS managed on Cloudflare; client billed annually"
-              />
-            </div>
+            <SheetSectionCard icon={<CalendarClock />} title="Renewal & Notes">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label>Renewal / Expiry Date</Label>
+                  <FlatDatePicker
+                    date={renewalDate}
+                    onChange={setRenewalDate}
+                    placeholder="Select renewal date"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="dom-rem">Remind Days Before</Label>
+                  <Input
+                    id="dom-rem"
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={reminderDays}
+                    onChange={(e) => setReminderDays(e.target.value)}
+                    placeholder="e.g. 30"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="dom-price">Renewal Cost (Optional)</Label>
+                  <Input
+                    id="dom-price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    placeholder="e.g. 14.98"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Currency</Label>
+                  <Select value={currency} onValueChange={setCurrency}>
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="USD">USD ($)</SelectItem>
+                      <SelectItem value="BDT">BDT (৳)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-3">
+                <div>
+                  <div className="text-sm font-medium">Auto-Renew Enabled</div>
+                  <div className="text-xs text-muted-foreground">
+                    Indicate whether the registrar renews this domain automatically.
+                  </div>
+                </div>
+                <Switch
+                  checked={autoRenew}
+                  onCheckedChange={setAutoRenew}
+                  aria-label="Toggle auto-renew"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="dom-notes">Notes</Label>
+                <Textarea
+                  id="dom-notes"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. DNS managed on Cloudflare; client billed annually"
+                />
+              </div>
+            </SheetSectionCard>
           </div>
 
           <div className="py-3.5 px-6 border-t border-primary/15 shrink-0 bg-muted/20 backdrop-blur-sm">
