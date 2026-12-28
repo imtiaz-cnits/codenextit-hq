@@ -60,8 +60,6 @@ function measureDrawerProgress(root: HTMLElement): {
   headerEl: HTMLElement | null;
   scrollEl: HTMLElement | null;
   scrollPct: number;
-  formPct: number;
-  hasForm: boolean;
 } {
   const firstDiv = root.querySelector<HTMLElement>(":scope > div");
   const headerEl =
@@ -78,40 +76,15 @@ function measureDrawerProgress(root: HTMLElement): {
   let scrollPct = 0;
   if (scrollEl) {
     const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
-    if (maxScroll > 10) {
-      scrollPct = Math.min(100, Math.max(0, Math.round((scrollEl.scrollTop / maxScroll) * 100)));
+    if (maxScroll > 2) {
+      scrollPct = Math.min(
+        100,
+        Math.max(0, Math.round((scrollEl.scrollTop / maxScroll) * 100)),
+      );
     }
   }
 
-  const form = root.querySelector<HTMLFormElement>("form");
-  if (!form) {
-    return { headerEl, scrollEl, scrollPct, formPct: 0, hasForm: false };
-  }
-
-  const controls = Array.from(
-    form.querySelectorAll<HTMLElement>(
-      'input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, button[role="combobox"]',
-    ),
-  ).filter((el) => el.offsetParent !== null);
-
-  if (controls.length === 0) {
-    return { headerEl, scrollEl, scrollPct, formPct: 0, hasForm: false };
-  }
-
-  let filled = 0;
-  for (const el of controls) {
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-      const val = el.value.trim();
-      if (val.length > 0 && val !== "0") filled += 1;
-    } else if (el.getAttribute("role") === "combobox") {
-      if (!el.hasAttribute("data-placeholder") && (el.textContent?.trim().length ?? 0) > 0) {
-        filled += 1;
-      }
-    }
-  }
-
-  const formPct = Math.min(100, Math.round((filled / controls.length) * 100));
-  return { headerEl, scrollEl, scrollPct, formPct, hasForm: true };
+  return { headerEl, scrollEl, scrollPct };
 }
 
 function SheetDynamicProgressBar({
@@ -121,8 +94,6 @@ function SheetDynamicProgressBar({
 }) {
   const [headerTarget, setHeaderTarget] = React.useState<HTMLElement | null>(null);
   const [scrollPct, setScrollPct] = React.useState(0);
-  const [formPct, setFormPct] = React.useState(0);
-  const [hasForm, setHasForm] = React.useState(false);
 
   React.useEffect(() => {
     const root = contentRef.current;
@@ -130,6 +101,7 @@ function SheetDynamicProgressBar({
 
     let rafId = 0;
     let currentScrollEl: HTMLElement | null = null;
+    let resizeObserver: ResizeObserver | null = null;
 
     const sync = () => {
       const node = contentRef.current;
@@ -137,16 +109,22 @@ function SheetDynamicProgressBar({
       const metrics = measureDrawerProgress(node);
       setHeaderTarget((prev) => (prev === metrics.headerEl ? prev : metrics.headerEl));
       setScrollPct(metrics.scrollPct);
-      setFormPct(metrics.formPct);
-      setHasForm(metrics.hasForm);
 
       if (metrics.scrollEl !== currentScrollEl) {
         if (currentScrollEl) {
           currentScrollEl.removeEventListener("scroll", scheduleSync);
         }
+        resizeObserver?.disconnect();
         currentScrollEl = metrics.scrollEl;
         if (currentScrollEl) {
           currentScrollEl.addEventListener("scroll", scheduleSync, { passive: true });
+          if (typeof ResizeObserver !== "undefined") {
+            resizeObserver = new ResizeObserver(scheduleSync);
+            resizeObserver.observe(currentScrollEl);
+            for (const child of Array.from(currentScrollEl.children)) {
+              resizeObserver.observe(child);
+            }
+          }
         }
       }
     };
@@ -158,27 +136,21 @@ function SheetDynamicProgressBar({
 
     scheduleSync();
 
-    root.addEventListener("input", scheduleSync, true);
-    root.addEventListener("change", scheduleSync, true);
-    root.addEventListener("click", scheduleSync, true);
-
     const observer = new MutationObserver(scheduleSync);
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-placeholder", "data-state"] });
+    observer.observe(root, { childList: true, subtree: true });
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
-      root.removeEventListener("input", scheduleSync, true);
-      root.removeEventListener("change", scheduleSync, true);
-      root.removeEventListener("click", scheduleSync, true);
       if (currentScrollEl) {
         currentScrollEl.removeEventListener("scroll", scheduleSync);
       }
+      resizeObserver?.disconnect();
       observer.disconnect();
     };
   }, [contentRef]);
 
-  const progressPct = hasForm ? Math.max(scrollPct, formPct) : scrollPct;
-  const activeIdx = progressPct >= 75 ? 2 : progressPct >= 34 ? 1 : 0;
+  const progressPct = scrollPct;
+  const activeIdx = progressPct >= 98 ? 2 : progressPct >= 50 ? 1 : 0;
 
   const jumpToStep = (ratio: number) => {
     const node = contentRef.current;
@@ -238,8 +210,8 @@ function SheetDynamicProgressBar({
             {idx < AUTO_STEPS.length - 1 && (
               <div className="flex-1 h-[2px] rounded-full bg-slate-200/85 dark:bg-white/10 overflow-hidden min-w-3">
                 <div
-                  className="h-full rounded-full bg-[#564EE3] transition-all duration-300"
-                  style={{ width: `${Math.max(idx === 0 && isActive ? 35 : 0, lineFill)}%` }}
+                  className="h-full rounded-full bg-[#564EE3] transition-[width] duration-150"
+                  style={{ width: `${lineFill}%` }}
                 />
               </div>
             )}

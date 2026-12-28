@@ -219,9 +219,9 @@ export function FloatingProjectChat({
               : "Project Chats"
           }
           className={cn(
-            "relative flex h-12 w-12 items-center justify-center rounded-full shadow-xl ring-2 ring-white/85 dark:ring-background transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95",
+            "relative flex h-12 w-12 items-center justify-center rounded-full shadow-xl ring-2 ring-primary/30 transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95",
             open
-              ? "bg-slate-900 text-white shadow-slate-950/30"
+              ? "bg-slate-900 text-white shadow-slate-950/35"
               : "bg-gradient-to-br from-[#564EE3] to-[#7467EF] text-white shadow-primary/35"
           )}
         >
@@ -254,10 +254,10 @@ export function FloatingProjectChat({
               role="dialog"
               aria-label="Project Chats"
               className={cn(
-                "fixed z-[45] flex flex-col rounded-2xl border border-primary/20 bg-popover/98 backdrop-blur-xl shadow-2xl shadow-primary/20 overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150 print:hidden",
+                "fixed z-[45] flex flex-col rounded-2xl border-2 border-primary/30 bg-popover/98 backdrop-blur-xl shadow-xl shadow-primary/35 overflow-hidden animate-in fade-in-0 slide-in-from-bottom-3 duration-150 print:hidden",
                 isMobile
-                  ? "inset-x-3 top-16 bottom-[84px]"
-                  : "bottom-[142px] right-5 w-[410px] h-[590px] max-h-[calc(100dvh-165px)]"
+                  ? "inset-x-3 top-16 bottom-[144px]"
+                  : "bottom-5 right-[84px] w-[400px] h-[540px] max-h-[calc(100dvh-96px)]"
               )}
             >
               {!activeProjectId ? (

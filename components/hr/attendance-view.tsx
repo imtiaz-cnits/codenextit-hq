@@ -357,7 +357,14 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
 
       {/* Self Clock-In / Clock-Out Gradient Hero Card */}
       {myRoster && (
-        <Card className="bg-gradient-to-br from-background via-card/70 to-primary/5 border border-border/60 shadow-md">
+        <Card
+          className={cn(
+            "border shadow-md transition-all",
+            myLog?.clockIn && !myLog?.clockOut
+              ? "cnit-clocked-in-purple"
+              : "bg-gradient-to-br from-background via-card/70 to-primary/5 border-border/60"
+          )}
+        >
           <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -597,10 +604,14 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                           : 0;
                       const empStart = item.employee.officeStart ?? data.officeSettings.officeStart;
                       const empBeforeStart = isBeforeDhakaTime(nowMs, empStart);
+                      const isClockedInActive = Boolean(item.log?.clockIn && !item.log?.clockOut);
                       return (
                         <TableRow
                           key={item.employee.id}
-                          className="hover:bg-muted/10 transition-colors"
+                          className={cn(
+                            "hover:bg-muted/10 transition-colors",
+                            isClockedInActive && "cnit-clocked-in-purple-row"
+                          )}
                         >
                           <TableCell>
                             <div className="flex items-center gap-3">
@@ -738,10 +749,16 @@ export function AttendanceView({ initialData }: AttendanceViewProps) {
                       : 0;
                   const empStart = item.employee.officeStart ?? data.officeSettings.officeStart;
                   const empBeforeStart = isBeforeDhakaTime(nowMs, empStart);
+                  const isClockedInActive = Boolean(item.log?.clockIn && !item.log?.clockOut);
                   return (
                     <div
                       key={item.employee.id}
-                      className="bg-muted/10 rounded-xl p-4 border border-muted-foreground/10 space-y-3"
+                      className={cn(
+                        "rounded-xl p-4 border space-y-3 transition-all",
+                        isClockedInActive
+                          ? "cnit-clocked-in-purple"
+                          : "bg-muted/10 border-muted-foreground/10"
+                      )}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-3 min-w-0">

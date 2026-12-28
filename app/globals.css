@@ -806,3 +806,54 @@ li[data-type="taskItem"][data-checked="true"] > .task-content {
   }
 }
 
+/* Active Clocked-In Live Purple Gradient Effect */
+@keyframes cnitClockedInPurple {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.cnit-clocked-in-purple {
+  background: linear-gradient(
+    125deg,
+    rgba(86, 78, 227, 0.22) 0%,
+    rgba(124, 58, 237, 0.16) 34%,
+    rgba(168, 85, 247, 0.24) 68%,
+    rgba(86, 78, 227, 0.22) 100%
+  ) !important;
+  background-size: 300% 300% !important;
+  animation: cnitClockedInPurple 4.8s ease-in-out infinite;
+  border-color: rgba(109, 94, 243, 0.5) !important;
+  box-shadow: 0 8px 26px -10px rgba(109, 94, 243, 0.36) !important;
+}
+
+.dark .cnit-clocked-in-purple {
+  background: linear-gradient(
+    125deg,
+    rgba(109, 94, 243, 0.30) 0%,
+    rgba(139, 92, 246, 0.22) 36%,
+    rgba(168, 85, 247, 0.28) 70%,
+    rgba(109, 94, 243, 0.30) 100%
+  ) !important;
+  background-size: 300% 300% !important;
+  border-color: rgba(167, 139, 250, 0.5) !important;
+  box-shadow: 0 10px 30px -12px rgba(124, 58, 237, 0.45) !important;
+}
+
+.cnit-clocked-in-purple-row {
+  background: linear-gradient(
+    90deg,
+    rgba(86, 78, 227, 0.14) 0%,
+    rgba(168, 85, 247, 0.12) 50%,
+    rgba(86, 78, 227, 0.14) 100%
+  );
+  background-size: 260% 260%;
+  animation: cnitClockedInPurple 4.8s ease-in-out infinite;
+}
+

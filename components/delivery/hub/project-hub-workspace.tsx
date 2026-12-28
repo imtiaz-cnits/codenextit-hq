@@ -14,15 +14,12 @@ import {
   X,
 } from "lucide-react";
 import { syncProjectHubState } from "@/app/actions/project-hub";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FlatDatePicker } from "@/components/ui/flat-date-picker";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { SearchClearButton } from "@/components/ui/search-clear-button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { initials } from "@/lib/format";
 import {
   formatShortDisplayDate,
   isDailyTaskCompleted,
@@ -56,9 +53,6 @@ export function ProjectHubWorkspace({
 }) {
   const [messages, setMessages] = React.useState<HubMessageDto[]>(initialData.messages);
   const [tasks, setTasks] = React.useState<HubDailyTaskDto[]>(initialData.dailyTasks);
-  const [projectProgress, setProjectProgress] = React.useState<number>(
-    initialData.project.progress
-  );
   const [searchQuery, setSearchQuery] = React.useState("");
   const [dateFilter, setDateFilter] = React.useState("");
   const [messageFilter, setMessageFilter] = React.useState<HubMessageFilter>("all");
@@ -75,7 +69,6 @@ export function ProjectHubWorkspace({
       if (!active || !res.ok) return;
       setMessages(res.data.messages);
       setTasks(res.data.dailyTasks);
-      setProjectProgress(res.data.projectProgress);
     };
     const timer = window.setInterval(() => {
       void poll();
@@ -85,14 +78,6 @@ export function ProjectHubWorkspace({
       window.clearInterval(timer);
     };
   }, [initialData.project.id]);
-
-  const staffByName = React.useMemo(() => {
-    const map = new Map<string, ProjectHubWorkspaceData["staffOptions"][number]>();
-    for (const s of initialData.staffOptions) {
-      map.set(s.name, s);
-    }
-    return map;
-  }, [initialData.staffOptions]);
 
   const createdDisplay = formatShortDisplayDate(initialData.project.createdAt);
   const totalTasksCount = tasks.length;
@@ -108,8 +93,8 @@ export function ProjectHubWorkspace({
 
   return (
     <div className="space-y-3 lg:space-y-3 lg:h-[calc(100dvh-96px)] lg:flex lg:flex-col lg:overflow-hidden">
-      {/* Unified Smooth Indigo Hero Header */}
-      <div className="cnit-hero-banner shrink-0 relative overflow-hidden rounded-2xl border border-white/15 p-3.5 sm:p-4 space-y-2.5">
+      {/* Ultra-Compact Unified Smooth Indigo Hero Header */}
+      <div className="cnit-hero-banner w-full shrink-0 relative overflow-hidden rounded-2xl border border-white/15 px-3 py-2.5 sm:px-4 sm:py-3">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -left-16 -top-16 h-44 w-44 rounded-full bg-white/15 blur-3xl"
@@ -119,129 +104,113 @@ export function ProjectHubWorkspace({
           className="pointer-events-none absolute -right-12 -top-14 h-48 w-48 rounded-full bg-fuchsia-400/20 blur-3xl"
         />
 
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Left: Icon-only Back button + Project Identity */}
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <Button
-              asChild
-              variant="outline"
-              size="icon"
-              aria-label="Back to Project Hub"
-              title="Back to Project Hub"
-              className="h-9 w-9 rounded-xl shrink-0 cursor-pointer"
-            >
-              <Link href="/projects" aria-label="Back to Project Hub">
-                <ArrowLeft className="h-4 w-4" />
-              </Link>
-            </Button>
+        <div className="relative w-full flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3">
+          {/* Line 1: Back + Desktop Title/Status/Date (hidden on mobile!) & mobile icon tabs on right */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <Button
+                asChild
+                variant="outline"
+                size="icon"
+                aria-label="Back to Project Hub"
+                title="Back to Project Hub"
+                className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl shrink-0 cursor-pointer"
+              >
+                <Link href="/projects" aria-label="Back to Project Hub">
+                  <ArrowLeft className="h-4 w-4" />
+                </Link>
+              </Button>
 
-            <div className="min-w-0 space-y-0.5 sm:space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight leading-tight text-white truncate">
-                  {initialData.project.name}
-                </h1>
-                <Badge
-                  variant="outline"
-                  className="rounded-full capitalize text-[10.5px] font-semibold px-2.5 py-0.5"
-                >
-                  {statusLabel(initialData.project.status)}
-                </Badge>
+              <div className="hidden sm:block min-w-0 leading-tight">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <h1 className="text-xl font-bold tracking-tight leading-tight text-white truncate">
+                    {initialData.project.name}
+                  </h1>
+                  <Badge
+                    variant="outline"
+                    className="rounded-full capitalize text-[10.5px] font-semibold px-2.5 py-0.5 shrink-0"
+                  >
+                    {statusLabel(initialData.project.status)}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-1 text-[11px] text-white/85 mt-0.5">
+                  <Clock className="h-3 w-3 shrink-0" />
+                  <span>Created on {createdDisplay}</span>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-white/85">
-                <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                <span className="sm:hidden">Created {createdDisplay}</span>
-                <span className="hidden sm:inline">Created on {createdDisplay}</span>
-              </div>
+            </div>
+
+            {/* Mobile Line 1 Right: Compact Icon-Only Filter Tabs */}
+            <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+              {FILTER_OPTIONS.map((opt) => {
+                const active = messageFilter === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    title={opt.label}
+                    aria-label={opt.label}
+                    onClick={() => {
+                      setMessageFilter(opt.key);
+                      setMobileTab("chat");
+                    }}
+                    className={cn(
+                      "inline-flex items-center justify-center rounded-full border h-8 w-8 transition-all cursor-pointer shrink-0",
+                      active ? "bg-secondary" : ""
+                    )}
+                  >
+                    {opt.icon}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Right: Team Avatars + Progress Pill */}
-          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto shrink-0">
-            <div className="w-full sm:w-auto sm:min-w-[170px] flex-1 lg:flex-none rounded-xl border border-white/25 bg-white/14 backdrop-blur-md px-3 py-1.5 space-y-1">
-              <div className="flex items-center justify-between text-[10.5px] text-white/90">
-                <span>
-                  Progress {totalTasksCount > 0 ? `(${doneTasksCount}/${totalTasksCount})` : ""}
-                </span>
-                <span className="font-mono font-bold text-white">{projectProgress}%</span>
-              </div>
-              <Progress value={projectProgress} className="h-1.5 w-full bg-white/25" />
+          {/* Desktop Right (flush right via lg:ml-auto!) / Mobile Line 2 (Search + Date in 1 compact row) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 lg:ml-auto lg:shrink-0">
+            <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+              {FILTER_OPTIONS.map((opt) => {
+                const active = messageFilter === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    title={opt.label}
+                    aria-label={opt.label}
+                    onClick={() => {
+                      setMessageFilter(opt.key);
+                      setMobileTab("chat");
+                    }}
+                    className={cn(
+                      "inline-flex items-center justify-center gap-1.5 rounded-full border h-9 w-9 min-[1400px]:w-auto min-[1400px]:px-3 text-xs font-medium transition-all cursor-pointer shrink-0 whitespace-nowrap",
+                      active ? "bg-secondary" : ""
+                    )}
+                  >
+                    {opt.icon}
+                    <span className="hidden min-[1400px]:inline">{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {initialData.project.teamMembers.length > 0 && (
-              <div className="flex items-center -space-x-2">
-                {initialData.project.teamMembers.slice(0, 5).map((memberName) => {
-                  const info = staffByName.get(memberName);
-                  return (
-                    <Avatar
-                      key={memberName}
-                      title={memberName}
-                      className="h-8 w-8 ring-2 ring-[#5B51E3] shadow-xs"
-                    >
-                      {info?.avatarUrl && (
-                        <AvatarImage src={info.avatarUrl} className="object-cover" />
-                      )}
-                      <AvatarFallback className="bg-white text-[#4941CC] text-[10px] font-bold">
-                        {initials(memberName)}
-                      </AvatarFallback>
-                    </Avatar>
-                  );
-                })}
-                {initialData.project.teamMembers.length > 5 && (
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/20 border border-white/35 text-[10px] font-bold text-white ring-2 ring-[#5B51E3]">
-                    +{initialData.project.teamMembers.length - 5}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Quick Filter Tabs + Searchbar (right after Task Updates) + Far-Right Date Picker */}
-        <div className="relative flex flex-col xl:flex-row xl:items-center gap-2.5 pt-2 border-t border-white/15">
-          <div className="flex items-center gap-1.5 shrink-0">
-            {FILTER_OPTIONS.map((opt) => {
-              const active = messageFilter === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  title={opt.label}
-                  aria-label={opt.label}
-                  onClick={() => {
-                    setMessageFilter(opt.key);
-                    setMobileTab("chat");
-                  }}
-                  className={cn(
-                    "inline-flex items-center justify-center gap-1.5 rounded-full border h-9 w-9 sm:w-auto sm:px-3 text-xs font-medium transition-all cursor-pointer shrink-0",
-                    active ? "bg-secondary" : ""
-                  )}
-                >
-                  {opt.icon}
-                  <span className="hidden sm:inline">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-row items-center gap-2 flex-1 min-w-0">
-            <div className="relative flex-1 min-w-0 sm:flex-none sm:w-64 lg:w-72">
-              <Search className="h-4 w-4 !text-white z-10 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="relative flex-1 min-w-0 sm:flex-none sm:w-48 xl:w-48 min-[1400px]:w-52">
+              <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4 !text-white z-10 pointer-events-none absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search messages, files, tasks..."
-                className="relative z-0 h-9 rounded-xl pl-9 pr-9 text-xs"
+                className="relative z-0 h-8 sm:h-9 rounded-xl pl-8 sm:pl-9 pr-8 text-xs"
               />
               {searchQuery && <SearchClearButton onClick={() => setSearchQuery("")} />}
             </div>
 
-            <div className="flex items-center gap-1.5 sm:ml-auto shrink-0">
-              <div className="w-[132px] sm:w-[190px]">
+            <div className="flex items-center gap-1 shrink-0">
+              <div className="w-[126px] sm:w-[152px]">
                 <FlatDatePicker
                   date={dateFilter}
                   onChange={setDateFilter}
                   placeholder="Filter by date"
-                  className="h-9 rounded-xl text-xs px-2.5 sm:px-3"
+                  className="h-8 sm:h-9 rounded-xl text-xs px-2 sm:px-2.5"
                 />
               </div>
               {dateFilter && (
@@ -252,9 +221,9 @@ export function ProjectHubWorkspace({
                   onClick={() => setDateFilter("")}
                   title="Clear date filter"
                   aria-label="Clear date filter"
-                  className="h-9 w-9 rounded-xl shrink-0 cursor-pointer"
+                  className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl shrink-0 cursor-pointer"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </Button>
               )}
             </div>
@@ -306,9 +275,8 @@ export function ProjectHubWorkspace({
             messageFilter={messageFilter}
             setupRequired={false}
             onMessagesChange={setMessages}
-            onTaskCreated={(task, progress) => {
+            onTaskCreated={(task) => {
               setTasks((prev) => [task, ...prev]);
-              if (progress !== null) setProjectProgress(progress);
             }}
             onJumpToTask={handleJumpToTask}
           />
@@ -333,9 +301,7 @@ export function ProjectHubWorkspace({
               setMessages((prev) => [...prev, newMsg]);
               setMobileTab("chat");
             }}
-            onProjectProgressChange={(pct) => {
-              if (pct !== null) setProjectProgress(pct);
-            }}
+            onProjectProgressChange={() => {}}
           />
         </div>
       </div>

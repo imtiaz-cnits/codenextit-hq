@@ -278,18 +278,8 @@ export function LetterheadInvoicePaper({
 
           <div className="relative z-10 flex items-center justify-between gap-6">
             {/* Official CodeNext IT SVG Logo (Smart Color Adaptation) */}
-            <div className="flex flex-col items-start gap-1">
-              <CodeNextInvoiceLogo headerHex={accent} className="h-[46px] w-auto shrink-0" />
-              <EditableLine
-                value={draft.tagline}
-                onChange={(v) => onChange({ tagline: v })}
-                ariaLabel="Company tagline"
-                className={
-                  bright
-                    ? "w-[220px] text-[10px] font-medium tracking-wide text-slate-500 py-0"
-                    : "w-[220px] text-[10px] font-medium tracking-wide text-white/90 py-0 focus:bg-white/20 hover:border-white/40"
-                }
-              />
+            <div className="flex items-center">
+              <CodeNextInvoiceLogo headerHex={accent} className="h-[32px] w-auto shrink-0" />
             </div>
 
             {/* Right Heading */}

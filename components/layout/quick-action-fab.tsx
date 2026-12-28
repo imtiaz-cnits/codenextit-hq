@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   FileSpreadsheet,
   FileText,
@@ -60,6 +60,8 @@ export function QuickActionFab({
   initialAuth: AuthMeResponse;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const isProjectChatPage = /^\/projects\/[^/]+$/.test(pathname ?? "");
   const { canAccess, loading } = useAuth();
   const [open, setOpen] = useState(false);
 
@@ -95,7 +97,12 @@ export function QuickActionFab({
         )}
       />
 
-      <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3 pointer-events-none print:hidden">
+      <div
+        className={cn(
+          "fixed right-5 z-50 flex flex-col items-end gap-3 pointer-events-none print:hidden",
+          isProjectChatPage ? "bottom-[96px] lg:bottom-5" : "bottom-5"
+        )}
+      >
         {/* Stacked Animated Quick Actions */}
         <div
           className={cn(

@@ -1477,7 +1477,9 @@ export function HubChatPanel({
             className={cn(
               "h-10 shrink-0 rounded-xl border-indigo-200/90 bg-indigo-50/70 text-[#4941CC] hover:bg-indigo-100 hover:border-indigo-300 dark:border-indigo-500/35 dark:bg-indigo-500/15 dark:text-indigo-200 text-xs font-semibold cursor-pointer",
               compact ? "w-10 px-0" : "px-2.5 sm:px-3",
-              selectedMsgIds.length > 0 && "bg-[#564EE3] text-white hover:bg-[#4941CC]"
+              selectedMsgIds.length > 0
+                ? "inline-flex bg-[#564EE3] text-white hover:bg-[#4941CC]"
+                : "hidden sm:inline-flex"
             )}
           >
             {convertingTask ? (
@@ -1507,11 +1509,7 @@ export function HubChatPanel({
                 void handleSend();
               }
             }}
-            placeholder={
-              compact
-                ? "Message or Ctrl+V image..."
-                : "Write a message, or paste a screenshot (Ctrl+V)..."
-            }
+            placeholder="Type here..."
             className="min-h-[40px] max-h-28 resize-none rounded-xl border-slate-200 dark:border-white/12 py-2.5 text-sm flex-1"
           />
 

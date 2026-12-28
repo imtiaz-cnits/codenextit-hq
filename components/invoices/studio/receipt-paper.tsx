@@ -48,7 +48,7 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
         }}
       >
         <div className="pt-0.5">
-          <CodeNextInvoiceLogo headerHex={accent} className="h-[40px] w-auto shrink-0" />
+          <CodeNextInvoiceLogo headerHex={accent} className="h-[28px] w-auto shrink-0" />
         </div>
         <div className="text-right space-y-0.5 min-w-[200px]">
           <EditableLine

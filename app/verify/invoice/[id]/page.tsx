@@ -139,7 +139,7 @@ export default async function VerifyInvoicePage({
         <Card className="w-full max-w-md rounded-2xl border-rose-500/25 bg-card/80 shadow-lg overflow-hidden">
           <CardContent className="p-6 text-center space-y-4">
             <div className="flex justify-center">
-              <CodeNextInvoiceLogo headerHex="#FFFFFF" className="h-9 w-auto" />
+              <CodeNextInvoiceLogo headerHex="#FFFFFF" className="h-6 w-auto" />
             </div>
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
               <ShieldX className="h-7 w-7" />
@@ -178,7 +178,7 @@ export default async function VerifyInvoicePage({
         <Card className="rounded-2xl border-border/60 bg-card/85 backdrop-blur-sm shadow-lg overflow-hidden">
           {/* Header Brand Band */}
           <div className="flex items-center justify-between gap-3 border-b border-border/50 bg-white dark:bg-card px-5 py-4">
-            <CodeNextInvoiceLogo headerHex="#FFFFFF" className="h-8 w-auto shrink-0" />
+            <CodeNextInvoiceLogo headerHex="#FFFFFF" className="h-5 w-auto shrink-0" />
             <Badge
               variant="outline"
               className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold px-2.5 py-0.5"
