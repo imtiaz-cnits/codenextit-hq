@@ -1400,7 +1400,7 @@ export function HubChatPanel({
         )}
 
         {/* Composer Controls Row */}
-        <div className="flex items-end gap-2">
+        <div className="flex items-center gap-2">
           <input
             ref={fileInputRef}
             type="file"
@@ -1413,84 +1413,83 @@ export function HubChatPanel({
             }}
           />
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={setupRequired}
-            title="Attach images or files (Max 10 MB each)"
-            className="h-10 w-10 shrink-0 rounded-xl border-slate-200 dark:border-white/12 cursor-pointer"
-          >
-            <Paperclip className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={setupRequired}
+              title="Attach images or files (Max 10 MB each)"
+              aria-label="Attach images or files"
+              className="inline-flex items-center justify-center bg-transparent border-0 p-0 text-muted-foreground hover:text-[#564EE3] disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <Paperclip className="h-[18px] w-[18px]" />
+            </button>
 
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={setupRequired}
-                title="Insert or send emoji reaction"
-                className="h-10 w-10 shrink-0 rounded-xl border-slate-200 dark:border-white/12 cursor-pointer"
-              >
-                <Smile className="h-4 w-4" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-72 p-3 rounded-2xl space-y-2" side="top" align="start">
-              <p className="text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
-                Insert Emoji (Shift+Click sends big)
-              </p>
-              <div className="grid grid-cols-8 gap-1">
-                {FULL_EMOJI_PICKER_LIST.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    onClick={(e) => {
-                      if (e.shiftKey) {
-                        void handleSend(em);
-                      } else {
-                        setComposerText((prev) => `${prev}${em}`);
-                        textareaRef.current?.focus();
-                      }
-                    }}
-                    className="h-8 w-8 rounded-lg text-lg hover:bg-muted transition-transform hover:scale-110 cursor-pointer"
-                  >
-                    {em}
-                  </button>
-                ))}
-              </div>
-            </PopoverContent>
-          </Popover>
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  disabled={setupRequired}
+                  title="Insert or send emoji reaction"
+                  aria-label="Insert emoji"
+                  className="inline-flex items-center justify-center bg-transparent border-0 p-0 text-muted-foreground hover:text-[#564EE3] disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <Smile className="h-[18px] w-[18px]" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-72 p-3 rounded-2xl space-y-2" side="top" align="start">
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Insert Emoji (Shift+Click sends big)
+                </p>
+                <div className="grid grid-cols-8 gap-1">
+                  {FULL_EMOJI_PICKER_LIST.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={(e) => {
+                        if (e.shiftKey) {
+                          void handleSend(em);
+                        } else {
+                          setComposerText((prev) => `${prev}${em}`);
+                          textareaRef.current?.focus();
+                        }
+                      }}
+                      className="h-8 w-8 rounded-lg text-lg hover:bg-muted transition-transform hover:scale-110 cursor-pointer"
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
 
-          <Button
-            type="button"
-            variant="outline"
-            disabled={setupRequired || convertingTask}
-            onClick={() => void handleAddTaskAction()}
-            title={
-              selectedMsgIds.length > 0
-                ? "Convert selected messages to a Daily Task"
-                : "Add message as a Daily Task"
-            }
-            className={cn(
-              "h-10 shrink-0 rounded-xl border-indigo-200/90 bg-indigo-50/70 text-[#4941CC] hover:bg-indigo-100 hover:border-indigo-300 dark:border-indigo-500/35 dark:bg-indigo-500/15 dark:text-indigo-200 text-xs font-semibold cursor-pointer",
-              compact ? "w-10 px-0" : "px-2.5 sm:px-3",
-              selectedMsgIds.length > 0
-                ? "inline-flex bg-[#564EE3] text-white hover:bg-[#4941CC]"
-                : "hidden sm:inline-flex"
-            )}
-          >
-            {convertingTask ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <>
-                <ListChecks className={cn("h-4 w-4", !compact && "sm:mr-1")} />
-                {!compact && <span className="hidden sm:inline">Add Task</span>}
-              </>
-            )}
-          </Button>
+            <button
+              type="button"
+              disabled={setupRequired || convertingTask}
+              onClick={() => void handleAddTaskAction()}
+              title={
+                selectedMsgIds.length > 0
+                  ? "Convert selected messages to a Daily Task"
+                  : "Add message as a Daily Task"
+              }
+              aria-label="Add Task"
+              className={cn(
+                "items-center justify-center bg-transparent border-0 p-0 disabled:opacity-50 transition-colors cursor-pointer",
+                compact || selectedMsgIds.length > 0
+                  ? "inline-flex"
+                  : "hidden sm:inline-flex",
+                selectedMsgIds.length > 0
+                  ? "text-[#564EE3] dark:text-indigo-300"
+                  : "text-muted-foreground hover:text-[#564EE3]"
+              )}
+            >
+              {convertingTask ? (
+                <Loader2 className="h-[18px] w-[18px] animate-spin" />
+              ) : (
+                <ListChecks className="h-[18px] w-[18px]" />
+              )}
+            </button>
+          </div>
 
           <Textarea
             ref={textareaRef}
@@ -1510,7 +1509,7 @@ export function HubChatPanel({
               }
             }}
             placeholder="Type here..."
-            className="min-h-[40px] max-h-28 resize-none rounded-xl border-slate-200 dark:border-white/12 py-2.5 text-sm flex-1"
+            className="h-10 min-h-[40px] max-h-28 resize-none rounded-xl border-slate-200 dark:border-white/12 py-2.5 leading-tight text-sm flex-1"
           />
 
           <Button

@@ -61,9 +61,11 @@ function formatListTimestamp(iso: string | null): string {
 export function FloatingProjectChat({
   hidden = false,
   allowed = true,
+  onOpenChange,
 }: {
   hidden?: boolean;
   allowed?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
   const isMobile = React.useSyncExternalStore(
@@ -132,6 +134,10 @@ export function FloatingProjectChat({
       window.clearInterval(id);
     };
   }, [open, activeProjectId]);
+
+  React.useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -256,7 +262,7 @@ export function FloatingProjectChat({
               className={cn(
                 "fixed z-[45] flex flex-col rounded-2xl border-2 border-primary/30 bg-popover/98 backdrop-blur-xl shadow-xl shadow-primary/35 overflow-hidden animate-in fade-in-0 slide-in-from-bottom-3 duration-150 print:hidden",
                 isMobile
-                  ? "inset-x-3 top-16 bottom-[144px]"
+                  ? "inset-x-2 top-16 bottom-3"
                   : "bottom-5 right-[84px] w-[400px] h-[540px] max-h-[calc(100dvh-96px)]"
               )}
             >

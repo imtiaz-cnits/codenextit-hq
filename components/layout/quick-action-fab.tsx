@@ -64,6 +64,7 @@ export function QuickActionFab({
   const isProjectChatPage = /^\/projects\/[^/]+$/.test(pathname ?? "");
   const { canAccess, loading } = useAuth();
   const [open, setOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -99,8 +100,8 @@ export function QuickActionFab({
 
       <div
         className={cn(
-          "fixed right-5 z-50 flex flex-col items-end gap-3 pointer-events-none print:hidden",
-          isProjectChatPage ? "bottom-[96px] lg:bottom-5" : "bottom-5"
+          "fixed bottom-5 right-5 z-50 flex-col items-end gap-3 pointer-events-none print:hidden",
+          isProjectChatPage || chatOpen ? "hidden lg:flex" : "flex"
         )}
       >
         {/* Stacked Animated Quick Actions */}
@@ -154,6 +155,7 @@ export function QuickActionFab({
         <FloatingProjectChat
           hidden={open}
           allowed={effectiveCanAccess("projects")}
+          onOpenChange={setChatOpen}
         />
 
         {/* Main Floating Toggle Button */}
