@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ProjectStatus } from "@prisma/client";
 import {
   ArrowLeft,
+  Calendar,
   Clock,
   FileText,
   Image as ImageIcon,
@@ -16,6 +17,13 @@ import {
 import { syncProjectHubState } from "@/app/actions/project-hub";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { FlatDatePicker } from "@/components/ui/flat-date-picker";
 import { Input } from "@/components/ui/input";
 import { SearchClearButton } from "@/components/ui/search-clear-button";
@@ -58,6 +66,7 @@ export function ProjectHubWorkspace({
   const [messageFilter, setMessageFilter] = React.useState<HubMessageFilter>("all");
   const [mobileTab, setMobileTab] = React.useState<"chat" | "tasks">("chat");
   const [highlightedTaskId, setHighlightedTaskId] = React.useState<string | null>(null);
+  const [mobileFilterModal, setMobileFilterModal] = React.useState<"search" | "date" | null>(null);
 
   // Lightweight live polling so multiple users chatting in the same project see updates automatically
   React.useEffect(() => {
@@ -140,7 +149,7 @@ export function ProjectHubWorkspace({
               </div>
             </div>
 
-            {/* Mobile Line 1 Right: Compact Icon-Only Filter Tabs */}
+            {/* Mobile Line 1 Right: Compact Icon-Only Filter Tabs + Search & Date Icons (1 single row!) */}
             <div className="flex sm:hidden items-center gap-1.5 shrink-0">
               {FILTER_OPTIONS.map((opt) => {
                 const active = messageFilter === opt.key;
@@ -163,12 +172,42 @@ export function ProjectHubWorkspace({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                title="Search messages"
+                aria-label="Search messages"
+                onClick={() => setMobileFilterModal("search")}
+                className={cn(
+                  "relative inline-flex items-center justify-center rounded-full border h-8 w-8 transition-all cursor-pointer shrink-0",
+                  searchQuery ? "bg-secondary" : ""
+                )}
+              >
+                <Search className="h-3.5 w-3.5" />
+                {searchQuery && (
+                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-400 ring-1 ring-white" />
+                )}
+              </button>
+              <button
+                type="button"
+                title="Filter by date"
+                aria-label="Filter by date"
+                onClick={() => setMobileFilterModal("date")}
+                className={cn(
+                  "relative inline-flex items-center justify-center rounded-full border h-8 w-8 transition-all cursor-pointer shrink-0",
+                  dateFilter ? "bg-secondary" : ""
+                )}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                {dateFilter && (
+                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-400 ring-1 ring-white" />
+                )}
+              </button>
             </div>
           </div>
 
-          {/* Desktop Right (flush right via lg:ml-auto!) / Mobile Line 2 (Search + Date in 1 compact row) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 lg:ml-auto lg:shrink-0">
-            <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+          {/* Desktop Right (flush right via lg:ml-auto!) — hidden on mobile (opened via floating modal!) */}
+          <div className="hidden sm:flex items-center gap-2 min-w-0 lg:ml-auto lg:shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               {FILTER_OPTIONS.map((opt) => {
                 const active = messageFilter === opt.key;
                 return (
@@ -230,6 +269,98 @@ export function ProjectHubWorkspace({
           </div>
         </div>
       </div>
+
+      {/* Mobile Floating Search / Date Filter Modal */}
+      <Dialog
+        open={mobileFilterModal !== null}
+        onOpenChange={(open) => {
+          if (!open) setMobileFilterModal(null);
+        }}
+      >
+        <DialogContent className="max-w-sm rounded-2xl p-4 gap-3">
+          <DialogHeader className="space-y-1 text-left">
+            <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              {mobileFilterModal === "search" ? (
+                <>
+                  <Search className="h-4 w-4 text-primary" /> Search Messages &amp; Tasks
+                </>
+              ) : (
+                <>
+                  <Calendar className="h-4 w-4 text-primary" /> Filter by Date
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              {mobileFilterModal === "search"
+                ? "Find messages, attached files, or daily task updates."
+                : "Show only chat messages and daily tasks from a specific date."}
+            </DialogDescription>
+          </DialogHeader>
+
+          {mobileFilterModal === "search" ? (
+            <div className="space-y-3">
+              <div className="relative">
+                <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search messages, files, tasks..."
+                  className="h-10 rounded-xl pl-9 pr-9 text-sm"
+                />
+                {searchQuery && <SearchClearButton onClick={() => setSearchQuery("")} />}
+              </div>
+              <div className="flex items-center gap-2">
+                {searchQuery && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSearchQuery("")}
+                    className="h-9 flex-1 rounded-xl text-xs cursor-pointer"
+                  >
+                    Clear
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  onClick={() => setMobileFilterModal(null)}
+                  className="h-9 flex-1 rounded-xl bg-[#564EE3] hover:bg-[#4941CC] text-white text-xs cursor-pointer"
+                >
+                  Apply
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <FlatDatePicker
+                date={dateFilter}
+                onChange={setDateFilter}
+                placeholder="Pick a date"
+                className="h-10 rounded-xl text-sm"
+              />
+              <div className="flex items-center gap-2">
+                {dateFilter && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setDateFilter("")}
+                    className="h-9 flex-1 rounded-xl text-xs cursor-pointer"
+                  >
+                    Clear Date
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  onClick={() => setMobileFilterModal(null)}
+                  className="h-9 flex-1 rounded-xl bg-[#564EE3] hover:bg-[#4941CC] text-white text-xs cursor-pointer"
+                >
+                  Done
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Mobile Tab Switcher */}
       <div className="lg:hidden overflow-x-auto pb-1 scrollbar-hide bg-transparent border-none">

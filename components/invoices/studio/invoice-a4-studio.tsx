@@ -90,10 +90,25 @@ import {
   type StudioGradientConfig,
   type WorkspaceBrandingInfo,
 } from "@/lib/invoice-templates";
+import {
+  QUOTATION_TEMPLATES,
+  QUOTATION_TEMPLATE_MAP,
+  applyQuotationTemplateToDraft,
+  isValidQuotationTemplateId,
+  type QuotationTemplateId,
+} from "@/lib/quote-templates";
 import { downloadV2InvoicePdf, downloadV2ReceiptPdf } from "@/lib/pdf/v2-helpers";
 import { cn } from "@/lib/utils";
 import { LetterheadInvoicePaper } from "./letterhead-invoice-paper";
 import { ReceiptPaper } from "./receipt-paper";
+
+const QUOTE_TEMPLATE_ICONS: Record<QuotationTemplateId, typeof Globe> = {
+  school_sms_proposal: Layers,
+  school_website_bundle: Globe,
+  school_maintenance_sms: Wrench,
+  school_rfid_attendance: FileCheck2,
+  ecommerce_growth_proposal: FileSpreadsheet,
+};
 
 const TEMPLATE_ICONS: Record<InvoiceTemplateId, typeof Globe> = {
   domain_hosting_sms: Globe,
@@ -254,6 +269,9 @@ export function InvoiceA4Studio({
   const storagePrefix = isQuote ? "cnit-quote-studio" : "cnit-invoice-studio";
 
   const validInitialTemplate = isValidTemplateId(initialTemplate) ? initialTemplate : null;
+  const validInitialQuoteTemplate: QuotationTemplateId = isValidQuotationTemplateId(initialTemplate)
+    ? initialTemplate
+    : "school_sms_proposal";
   const [selectedDetail, setSelectedDetail] = useState<SerializedInvoiceDetail | null>(
     initialDetail
   );
@@ -269,11 +287,21 @@ export function InvoiceA4Studio({
     ? `${storagePrefix}-${selectedDetail.id}`
     : `${storagePrefix}-blank`;
 
+  const [quoteTemplateId, setQuoteTemplateId] = useState<QuotationTemplateId>(
+    validInitialQuoteTemplate
+  );
   const [draft, setDraft] = useState<InvoiceStudioDraft>(() => {
     const base = initialDetail
       ? buildInitialStudioDraft(initialDetail, branding, validInitialTemplate)
       : buildBlankStudioDraft(branding, validInitialTemplate);
-    return isQuote ? applyQuotationLabels(base) : base;
+    if (isQuote) {
+      return applyQuotationTemplateToDraft(
+        applyQuotationLabels(base),
+        validInitialQuoteTemplate,
+        initialDetail
+      );
+    }
+    return base;
   });
   const [mobilePane, setMobilePane] = useState<"preview" | "tools">("preview");
   const [zoom, setZoom] = useState<number>(0.85);
@@ -769,7 +797,11 @@ export function InvoiceA4Studio({
       const loadedDraft = applyQuotationLabels(
         buildInitialStudioDraft(mapped, branding, null)
       );
-      setDraft(loadedDraft);
+      setDraft(
+        isQuote
+          ? applyQuotationTemplateToDraft(loadedDraft, quoteTemplateId, mapped)
+          : loadedDraft
+      );
       hydratedKeyRef.current = `${storagePrefix}-${mapped.id}`;
       toast.success(`Loaded ${mapped.invoiceNumber} — ${mapped.clientName}`);
     } finally {
@@ -855,7 +887,15 @@ export function InvoiceA4Studio({
         watermarkSize: draft.watermarkSize,
         showWatermark: draft.showWatermark,
       };
-      setDraft(isQuote ? applyQuotationLabels(cleared) : cleared);
+      setDraft(
+        isQuote
+          ? applyQuotationTemplateToDraft(
+              applyQuotationLabels(cleared),
+              quoteTemplateId,
+              null
+            )
+          : cleared
+      );
       hydratedKeyRef.current = `${storagePrefix}-blank`;
       toast.success("Cleared A4 sheet to blank mode.");
       return;
@@ -886,6 +926,19 @@ export function InvoiceA4Studio({
       window.history.replaceState({}, "", url.toString());
     }
     toast.success(`Switched design to ${TEMPLATE_MAP[nextId].label}`);
+  };
+
+  const handleSelectQuotationTemplate = (nextId: QuotationTemplateId) => {
+    setQuoteTemplateId(nextId);
+    setDraft((prev) =>
+      applyQuotationTemplateToDraft(prev, nextId, selectedDetail)
+    );
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("template", nextId);
+      window.history.replaceState({}, "", url.toString());
+    }
+    toast.success(`Switched proposal to ${QUOTATION_TEMPLATE_MAP[nextId].label}`);
   };
 
   const handleWatermarkImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1298,36 +1351,69 @@ export function InvoiceA4Studio({
                 htmlFor="studio-subject-design"
                 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
               >
-                Subject Design
+                {isQuote ? "Proposal Design" : "Subject Design"}
               </Label>
-              <Select
-                value={draft.templateId}
-                onValueChange={(v) => handleSelectTemplate(v as InvoiceTemplateId)}
-              >
-                <SelectTrigger
-                  id="studio-subject-design"
-                  className="h-9 rounded-xl w-full bg-background/80 text-xs font-medium"
+              {isQuote ? (
+                <Select
+                  value={quoteTemplateId}
+                  onValueChange={(v) =>
+                    handleSelectQuotationTemplate(v as QuotationTemplateId)
+                  }
                 >
-                  <SelectValue placeholder="Choose invoice subject design" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  {INVOICE_TEMPLATES.map((tpl) => {
-                    const Icon = TEMPLATE_ICONS[tpl.id];
-                    return (
-                      <SelectItem key={tpl.id} value={tpl.id} className="cursor-pointer">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: tpl.defaultColor }}
-                          />
-                          <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span>{tpl.label}</span>
-                        </div>
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
+                  <SelectTrigger
+                    id="studio-subject-design"
+                    className="h-9 rounded-xl w-full bg-background/80 text-xs font-medium"
+                  >
+                    <SelectValue placeholder="Choose proposal design" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    {QUOTATION_TEMPLATES.map((tpl) => {
+                      const Icon = QUOTE_TEMPLATE_ICONS[tpl.id];
+                      return (
+                        <SelectItem key={tpl.id} value={tpl.id} className="cursor-pointer">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: tpl.defaultColor }}
+                            />
+                            <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            <span>{tpl.label}</span>
+                          </div>
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Select
+                  value={draft.templateId}
+                  onValueChange={(v) => handleSelectTemplate(v as InvoiceTemplateId)}
+                >
+                  <SelectTrigger
+                    id="studio-subject-design"
+                    className="h-9 rounded-xl w-full bg-background/80 text-xs font-medium"
+                  >
+                    <SelectValue placeholder="Choose invoice subject design" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    {INVOICE_TEMPLATES.map((tpl) => {
+                      const Icon = TEMPLATE_ICONS[tpl.id];
+                      return (
+                        <SelectItem key={tpl.id} value={tpl.id} className="cursor-pointer">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: tpl.defaultColor }}
+                            />
+                            <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            <span>{tpl.label}</span>
+                          </div>
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             {/* Editable Theme Color Palette (Add, Edit, Remove & Restore Defaults) */}
@@ -2127,7 +2213,7 @@ export function InvoiceA4Studio({
                 transform: `scale(${activeZoom})`,
               }}
             >
-              {activeMeta.kind === "receipt" ? (
+              {!isQuote && activeMeta.kind === "receipt" ? (
                 <ReceiptPaper draft={draft} onChange={patchDraft} />
               ) : (
                 <LetterheadInvoicePaper
