@@ -173,6 +173,22 @@ export async function POST(req: NextRequest) {
     const rawShares = v.sharedStaff ?? v.shared_staff ?? [];
     const ipAddress = extractIp(req);
 
+    if (attachmentFileId) {
+      const file = await prisma.storedFile.findUnique({
+        where: { id: attachmentFileId },
+        select: { id: true, scope: true, uploadedById: true, entityId: true },
+      });
+      if (!file || file.scope !== "VAULT_ATTACHMENT") {
+        return NextResponse.json({ error: "Invalid vault attachment file" }, { status: 400 });
+      }
+      if (file.uploadedById !== auth.userId || file.entityId !== null) {
+        return NextResponse.json(
+          { error: "Forbidden. Attachment file is not owned by you or is already linked." },
+          { status: 403 }
+        );
+      }
+    }
+
     const created = await prisma.$transaction(async (tx) => {
       const cred = await tx.vaultCredential.create({
         data: {
@@ -189,6 +205,13 @@ export async function POST(req: NextRequest) {
         },
         select: { id: true },
       });
+
+      if (attachmentFileId) {
+        await tx.storedFile.update({
+          where: { id: attachmentFileId },
+          data: { entityId: cred.id },
+        });
+      }
 
       const deduped = new Map<string, SharePermissionLevel>();
       for (const s of rawShares) {
@@ -284,6 +307,25 @@ export async function PUT(req: NextRequest) {
     const nextAttachment =
       v.attachmentFileId !== undefined ? v.attachmentFileId : v.attachment_file_id;
     if (nextAttachment !== undefined) {
+      if (nextAttachment !== null) {
+        const file = await prisma.storedFile.findUnique({
+          where: { id: nextAttachment },
+          select: { id: true, scope: true, uploadedById: true, entityId: true },
+        });
+        if (!file || file.scope !== "VAULT_ATTACHMENT") {
+          return NextResponse.json({ error: "Invalid vault attachment file" }, { status: 400 });
+        }
+        const alreadyLinkedToSelf = file.entityId === v.id;
+        if (
+          !alreadyLinkedToSelf &&
+          (file.uploadedById !== auth.userId || file.entityId !== null)
+        ) {
+          return NextResponse.json(
+            { error: "Forbidden. Attachment file is not owned by you or is already linked." },
+            { status: 403 }
+          );
+        }
+      }
       updateData.attachmentFileId = nextAttachment;
     }
 
@@ -299,6 +341,13 @@ export async function PUT(req: NextRequest) {
         where: { id: v.id },
         data: updateData,
       });
+
+      if (nextAttachment) {
+        await tx.storedFile.update({
+          where: { id: nextAttachment },
+          data: { entityId: v.id },
+        });
+      }
 
       // Partial-update safety: only modify sharing when explicitly passed
       if (rawShares !== undefined) {

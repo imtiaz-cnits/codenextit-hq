@@ -128,24 +128,23 @@ export async function generateNextInvoiceNumber(
   const year = getDhakaTodayIso(issueDate).slice(0, 4);
   const prefix = `INV-${year}-`;
 
-  const latest = await tx.invoice.findFirst({
+  const rows = await tx.invoice.findMany({
     where: {
       invoiceNumber: { startsWith: prefix },
     },
-    orderBy: { invoiceNumber: "desc" },
     select: { invoiceNumber: true },
   });
 
-  let nextSequence = 1;
-  if (latest?.invoiceNumber) {
-    const suffix = latest.invoiceNumber.slice(prefix.length);
+  let maxSequence = 0;
+  for (const row of rows) {
+    const suffix = row.invoiceNumber.slice(prefix.length);
     const parsed = Number.parseInt(suffix, 10);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      nextSequence = parsed + 1;
+    if (Number.isFinite(parsed) && parsed > maxSequence) {
+      maxSequence = parsed;
     }
   }
 
-  return `${prefix}${String(nextSequence).padStart(4, "0")}`;
+  return `${prefix}${String(maxSequence + 1).padStart(4, "0")}`;
 }
 
 export function hashSha256(input: string): string {
@@ -197,16 +196,44 @@ export function isPrismaUniqueError(err: unknown): boolean {
   );
 }
 
+function isPrivateOrLoopbackIp(host: string): boolean {
+  const normalized = host.replace(/^\[|\]$/g, "").toLowerCase();
+  if (
+    normalized === "localhost" ||
+    normalized === "0.0.0.0" ||
+    normalized === "::1" ||
+    normalized.endsWith(".local") ||
+    normalized.endsWith(".internal") ||
+    normalized === "metadata.google.internal" ||
+    normalized.startsWith("fc") ||
+    normalized.startsWith("fd") ||
+    normalized.startsWith("fe80:")
+  ) {
+    return true;
+  }
+
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(normalized);
+  if (ipv4Match) {
+    const a = Number.parseInt(ipv4Match[1], 10);
+    const b = Number.parseInt(ipv4Match[2], 10);
+    if (a === 127 || a === 10 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+  }
+
+  return false;
+}
+
 export function validateWebhookUrl(url: string): string {
   const trimmed = url.trim();
   const parsed = new URL(trimmed);
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     throw new Error("Webhook URL must use http:// or https://");
   }
-  // Block cloud metadata IP ranges
   const host = parsed.hostname.toLowerCase();
-  if (host === "169.254.169.254" || host === "metadata.google.internal") {
-    throw new Error("Webhook URL points to a blocked internal metadata host");
+  if (isPrivateOrLoopbackIp(host)) {
+    throw new Error("Webhook URL points to a blocked private, loopback, or metadata host");
   }
   return parsed.toString();
 }

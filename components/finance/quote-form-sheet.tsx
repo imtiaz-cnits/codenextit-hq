@@ -80,7 +80,7 @@ export function QuoteFormSheet({
       setClientId(editing.clientId ?? "none");
       setProjectId(editing.projectId ?? "none");
       setTitle(editing.title);
-      setCurrency(editing.currency);
+      setCurrency("BDT");
       setStatus(editing.status);
       setIssuedAt(editing.issuedAt);
       setValidUntil(editing.validUntil ?? "");
@@ -157,7 +157,7 @@ export function QuoteFormSheet({
       clientId: clientId === "none" ? null : clientId,
       projectId: projectId === "none" ? null : projectId,
       title,
-      currency,
+      currency: "BDT",
       taxRate: Number(taxRate) || 0,
       status,
       issuedAt: issuedAt || toLocalDateString(),
@@ -224,8 +224,6 @@ export function QuoteFormSheet({
                     onValueChange={(v) => {
                       setClientId(v);
                       setProjectId("none");
-                      const found = clients.find((c) => c.id === v);
-                      if (found && !editing) setCurrency(found.currency);
                     }}
                   >
                     <SelectTrigger className="cursor-pointer">
@@ -272,16 +270,14 @@ export function QuoteFormSheet({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
-                  <Label>Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger className="cursor-pointer">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BDT">BDT (৳)</SelectItem>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="qt-currency">Currency</Label>
+                  <Input
+                    id="qt-currency"
+                    value="BDT (৳)"
+                    readOnly
+                    disabled
+                    placeholder="BDT (৳)"
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Status</Label>

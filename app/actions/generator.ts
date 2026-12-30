@@ -667,38 +667,40 @@ export async function startGeneratorRun(
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const v = parsed.data;
-    const [generator, existingActive] = await Promise.all([
-      prisma.generator.findUnique({ where: { id: v.generatorId }, select: { id: true } }),
-      prisma.generatorRunLog.findFirst({
-        where: { generatorId: v.generatorId, stoppedAt: null },
-        select: { id: true },
-      }),
-    ]);
-
-    if (!generator) return fail("Generator not found");
-    if (existingActive) {
-      return fail(
-        "This generator already has an active running session. Please stop it before starting a new run."
-      );
-    }
-
     const now = new Date();
     const todayIso = getDhakaTodayIso(now);
     const onTime = formatDhaka12hTime(now);
 
-    const created = await prisma.generatorRunLog.create({
-      data: {
-        generatorId: v.generatorId,
-        startedAt: now,
-        stoppedAt: null,
-        date: parseIsoDateOnly(todayIso),
-        onTime,
-        offTime: null,
-        durationMinutes: null,
-        operatorName: v.operatorName,
-        purpose: v.purpose,
-        notes: v.notes || null,
-      },
+    const created = await prisma.$transaction(async (tx) => {
+      const [generator, existingActive] = await Promise.all([
+        tx.generator.findUnique({ where: { id: v.generatorId }, select: { id: true } }),
+        tx.generatorRunLog.findFirst({
+          where: { generatorId: v.generatorId, stoppedAt: null },
+          select: { id: true },
+        }),
+      ]);
+
+      if (!generator) throw new Error("Generator not found");
+      if (existingActive) {
+        throw new Error(
+          "This generator already has an active running session. Please stop it before starting a new run."
+        );
+      }
+
+      return tx.generatorRunLog.create({
+        data: {
+          generatorId: v.generatorId,
+          startedAt: now,
+          stoppedAt: null,
+          date: parseIsoDateOnly(todayIso),
+          onTime,
+          offTime: null,
+          durationMinutes: null,
+          operatorName: v.operatorName,
+          purpose: v.purpose,
+          notes: v.notes || null,
+        },
+      });
     });
 
     revalidatePath("/infrastructure/generator");
@@ -744,10 +746,13 @@ export async function stopGeneratorRun(
         },
       });
 
-      const nextHours = toMoney(serializeDecimal(run.generator.currentHours) + durationMinutes / 60);
       await tx.generator.update({
         where: { id: run.generatorId },
-        data: { currentHours: toPrismaDecimal(nextHours) },
+        data: {
+          currentHours: {
+            increment: toPrismaDecimal(durationMinutes / 60),
+          },
+        },
       });
 
       return updatedRun;
@@ -781,11 +786,24 @@ export async function createManualRunLog(
     );
 
     const created = await prisma.$transaction(async (tx) => {
-      const gen = await tx.generator.findUnique({
-        where: { id: v.generatorId },
-        select: { id: true, currentHours: true },
-      });
+      const [gen, overlapping] = await Promise.all([
+        tx.generator.findUnique({
+          where: { id: v.generatorId },
+          select: { id: true },
+        }),
+        tx.generatorRunLog.findFirst({
+          where: {
+            generatorId: v.generatorId,
+            stoppedAt: { not: null, gt: startedAt },
+            startedAt: { lt: stoppedAt },
+          },
+          select: { id: true },
+        }),
+      ]);
       if (!gen) throw new Error("Generator not found");
+      if (overlapping) {
+        throw new Error("This run overlaps with an existing recorded generator session.");
+      }
 
       const run = await tx.generatorRunLog.create({
         data: {
@@ -803,10 +821,13 @@ export async function createManualRunLog(
         },
       });
 
-      const nextHours = toMoney(serializeDecimal(gen.currentHours) + durationMinutes / 60);
       await tx.generator.update({
         where: { id: gen.id },
-        data: { currentHours: toPrismaDecimal(nextHours) },
+        data: {
+          currentHours: {
+            increment: toPrismaDecimal(durationMinutes / 60),
+          },
+        },
       });
 
       return run;
@@ -845,6 +866,24 @@ export async function updateRunLog(
         include: { generator: { select: { id: true, currentHours: true } } },
       });
       if (!existing) throw new Error("Run log not found");
+      if (existing.stoppedAt === null) {
+        throw new Error(
+          "Cannot manually edit an active running session. Stop the generator first."
+        );
+      }
+
+      const overlapping = await tx.generatorRunLog.findFirst({
+        where: {
+          id: { not: existing.id },
+          generatorId: existing.generatorId,
+          stoppedAt: { not: null, gt: startedAt },
+          startedAt: { lt: stoppedAt },
+        },
+        select: { id: true },
+      });
+      if (overlapping) {
+        throw new Error("Updated run times overlap with another recorded session.");
+      }
 
       const oldDuration = existing.durationMinutes ?? 0;
       const deltaMinutes = newDuration - oldDuration;
@@ -866,13 +905,23 @@ export async function updateRunLog(
       });
 
       if (deltaMinutes !== 0) {
-        const nextHours = toMoney(
-          Math.max(0, serializeDecimal(existing.generator.currentHours) + deltaMinutes / 60)
-        );
-        await tx.generator.update({
-          where: { id: existing.generatorId },
-          data: { currentHours: toPrismaDecimal(nextHours) },
-        });
+        const deltaHours = deltaMinutes / 60;
+        const currentHoursNum = serializeDecimal(existing.generator.currentHours);
+        if (currentHoursNum + deltaHours < 0) {
+          await tx.generator.update({
+            where: { id: existing.generatorId },
+            data: { currentHours: toPrismaDecimal(0) },
+          });
+        } else {
+          await tx.generator.update({
+            where: { id: existing.generatorId },
+            data: {
+              currentHours: {
+                increment: toPrismaDecimal(deltaHours),
+              },
+            },
+          });
+        }
       }
 
       return run;

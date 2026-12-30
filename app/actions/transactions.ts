@@ -34,7 +34,12 @@ const listTransactionsFilterSchema = z
 const transactionInputSchema = z.object({
   type: z.enum(TRANSACTION_TYPE_VALUES),
   amount: z.coerce.number().positive("Amount must be greater than 0"),
-  currency: z.string().trim().min(3).max(10).default("BDT"),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .default("BDT"),
   category: z.string().trim().min(1, "Category is required").max(80),
   description: z
     .string()
@@ -50,9 +55,17 @@ const transactionInputSchema = z.object({
   founderUserId: z.string().uuid().optional().nullable(),
 });
 
-const updateTransactionSchema = transactionInputSchema.extend({
-  id: z.string().uuid("Invalid transaction ID"),
-});
+const updateTransactionSchema = transactionInputSchema
+  .omit({ currency: true })
+  .extend({
+    id: z.string().uuid("Invalid transaction ID"),
+    currency: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+      .optional(),
+  });
 
 export interface SerializedTransaction {
   id: string;
@@ -87,11 +100,8 @@ export interface FounderEquityRow {
 
 export interface TransactionsLedgerSummary {
   incomeBDT: number;
-  incomeUSD: number;
   expenseBDT: number;
-  expenseUSD: number;
   netBDT: number;
-  netUSD: number;
 }
 
 export interface TransactionsLedgerPayload {
@@ -157,6 +167,7 @@ export async function listTransactions(
       }),
       prisma.transaction.findMany({
         where: {
+          currency: "BDT",
           type: { in: ["INVESTMENT", "FOUNDER_REPAYMENT"] },
         },
         select: {
@@ -169,18 +180,16 @@ export async function listTransactions(
     ]);
 
     let incomeBDT = 0;
-    let incomeUSD = 0;
     let expenseBDT = 0;
-    let expenseUSD = 0;
 
     const transactions: SerializedTransaction[] = rows.map((row) => {
       const amt = serializeDecimal(row.amount);
-      if (row.type === "INCOME") {
-        if (row.currency === "USD") incomeUSD = toMoney(incomeUSD + amt);
-        else incomeBDT = toMoney(incomeBDT + amt);
-      } else if (row.type === "EXPENSE") {
-        if (row.currency === "USD") expenseUSD = toMoney(expenseUSD + amt);
-        else expenseBDT = toMoney(expenseBDT + amt);
+      if (row.currency === "BDT") {
+        if (row.type === "INCOME") {
+          incomeBDT = toMoney(incomeBDT + amt);
+        } else if (row.type === "EXPENSE") {
+          expenseBDT = toMoney(expenseBDT + amt);
+        }
       }
 
       return {
@@ -236,11 +245,8 @@ export async function listTransactions(
       transactions,
       summary: {
         incomeBDT,
-        incomeUSD,
         expenseBDT,
-        expenseUSD,
         netBDT: toMoney(incomeBDT - expenseBDT),
-        netUSD: toMoney(incomeUSD - expenseUSD),
       },
       founderEquity,
     });
@@ -266,7 +272,7 @@ export async function createTransaction(
       data: {
         type: d.type,
         amount: toPrismaDecimal(d.amount),
-        currency: d.currency.toUpperCase(),
+        ...(d.currency ? { currency: d.currency } : {}),
         category: d.category.toLowerCase().replace(/\s+/g, "_"),
         description: d.description,
         date: parseIsoDateOnly(d.date),
@@ -301,12 +307,25 @@ export async function updateTransaction(
       return fail("Please select the founder account for this equity entry.");
     }
 
+    const existing = await prisma.transaction.findUnique({
+      where: { id: d.id },
+      select: { id: true, paymentId: true },
+    });
+    if (!existing) {
+      return fail("Transaction not found.");
+    }
+    if (existing.paymentId !== null) {
+      return fail(
+        "This ledger entry is linked to a verified payment. Manage it from Invoices / Payments instead."
+      );
+    }
+
     await prisma.transaction.update({
       where: { id: d.id },
       data: {
         type: d.type,
         amount: toPrismaDecimal(d.amount),
-        currency: d.currency.toUpperCase(),
+        ...(d.currency ? { currency: d.currency } : {}),
         category: d.category.toLowerCase().replace(/\s+/g, "_"),
         description: d.description,
         date: parseIsoDateOnly(d.date),
@@ -333,6 +352,19 @@ export async function deleteTransaction(
     await requireModule("finance_transactions");
     if (!z.string().uuid().safeParse(id).success) {
       return fail("Invalid transaction ID.");
+    }
+
+    const existing = await prisma.transaction.findUnique({
+      where: { id },
+      select: { id: true, paymentId: true },
+    });
+    if (!existing) {
+      return fail("Transaction not found.");
+    }
+    if (existing.paymentId !== null) {
+      return fail(
+        "This ledger entry is linked to a verified payment. Manage it from Invoices / Payments instead."
+      );
     }
 
     await prisma.transaction.delete({ where: { id } });

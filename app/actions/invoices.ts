@@ -8,6 +8,7 @@ import { requireClientPortal, requireModule } from "@/lib/rbac";
 import {
   formatDateOnlyIso,
   generateNextInvoiceNumber,
+  isPrismaUniqueError,
   parseIsoDateOnly,
   serializeDecimal,
   toMoney,
@@ -38,7 +39,12 @@ const createManualInvoiceSchema = z.object({
   serviceId: z.string().uuid("Invalid service ID").optional().nullable(),
   projectId: z.string().uuid("Invalid project ID").optional().nullable(),
   title: z.string().trim().min(1, "Invoice title is required").max(191),
-  currency: z.string().trim().min(3).max(10).default("BDT"),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .default("BDT"),
   discount: z.coerce.number().min(0).default(0),
   taxRate: z.coerce.number().min(0).max(100).default(0),
   issueDate: z.string().trim().min(8, "Issue date is required"),
@@ -316,14 +322,19 @@ export async function getInvoiceDetail(
       pendingPaymentsCount: inv.payments.filter((p) => p.verificationStatus === "PENDING").length,
       createdAt: inv.createdAt.toISOString(),
       client: inv.client,
-      items: inv.items.map((item) => ({
-        id: item.id,
-        description: item.description,
-        quantity: serializeDecimal(item.quantity),
-        unitPrice: serializeDecimal(item.unitPrice),
-        lineTotal: serializeDecimal(item.lineTotal),
-        position: item.position,
-      })),
+      items: inv.items.map((item) => {
+        const quantity = serializeDecimal(item.quantity);
+        const unitPrice = serializeDecimal(item.unitPrice);
+        const rawLine = serializeDecimal(item.lineTotal);
+        return {
+          id: item.id,
+          description: item.description,
+          quantity,
+          unitPrice,
+          lineTotal: rawLine > 0 ? rawLine : toMoney(quantity * unitPrice),
+          position: item.position,
+        };
+      }),
       payments: inv.payments.map((p) => ({
         id: p.id,
         amount: serializeDecimal(p.amount),
@@ -380,62 +391,81 @@ export async function createManualInvoice(
       return fail("Invoice total amount must be greater than 0.");
     }
 
-    const created = await prisma.$transaction(async (tx) => {
-      const [client, service] = await Promise.all([
-        tx.client.findUnique({ where: { id: input.clientId }, select: { id: true } }),
-        input.serviceId
-          ? tx.clientService.findUnique({
-              where: { id: input.serviceId },
-              select: { id: true, clientId: true },
-            })
-          : Promise.resolve(null),
-      ]);
+    let created: { id: string; invoiceNumber: string; totalAmount: number } | null = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        created = await prisma.$transaction(async (tx) => {
+          const [client, service, project] = await Promise.all([
+            tx.client.findUnique({ where: { id: input.clientId }, select: { id: true } }),
+            input.serviceId
+              ? tx.clientService.findUnique({
+                  where: { id: input.serviceId },
+                  select: { id: true, clientId: true },
+                })
+              : Promise.resolve(null),
+            input.projectId
+              ? tx.project.findUnique({
+                  where: { id: input.projectId },
+                  select: { id: true, clientId: true },
+                })
+              : Promise.resolve(null),
+          ]);
 
-      if (!client) throw new Error("Client not found.");
-      if (input.serviceId && (!service || service.clientId !== input.clientId)) {
-        throw new Error("Selected service does not belong to this client.");
+          if (!client) throw new Error("Client not found.");
+          if (input.serviceId && (!service || service.clientId !== input.clientId)) {
+            throw new Error("Selected service does not belong to this client.");
+          }
+          if (input.projectId && (!project || (project.clientId && project.clientId !== input.clientId))) {
+            throw new Error("Selected project does not belong to this client.");
+          }
+
+          const invoiceNumber = await generateNextInvoiceNumber(tx, issueDate);
+
+          const invoice = await tx.invoice.create({
+            data: {
+              invoiceNumber,
+              clientId: input.clientId,
+              serviceId: input.serviceId ?? null,
+              projectId: input.projectId ?? null,
+              title: input.title,
+              currency: "BDT",
+              subtotal: toPrismaDecimal(subtotal),
+              discount: toPrismaDecimal(discount),
+              taxRate: toPrismaDecimal(input.taxRate),
+              tax: toPrismaDecimal(tax),
+              totalAmount: toPrismaDecimal(totalAmount),
+              paidAmount: toPrismaDecimal(0),
+              issueDate,
+              dueDate,
+              status: input.status,
+              notes: input.notes ?? null,
+              createdById: ctx.userId,
+              items: {
+                create: computedItems.map((ci) => ({
+                  description: ci.description,
+                  quantity: ci.quantity,
+                  unitPrice: ci.unitPrice,
+                  lineTotal: ci.lineTotal,
+                  position: ci.position,
+                })),
+              },
+            },
+            select: { id: true, invoiceNumber: true },
+          });
+
+          if (input.serviceId && input.status === "SENT") {
+            await evaluateServiceLicenseState(input.serviceId, tx);
+          }
+
+          return { id: invoice.id, invoiceNumber: invoice.invoiceNumber, totalAmount };
+        });
+        break;
+      } catch (err: unknown) {
+        if (isPrismaUniqueError(err) && attempt < 4) continue;
+        throw err;
       }
-
-      const invoiceNumber = await generateNextInvoiceNumber(tx, issueDate);
-
-      const invoice = await tx.invoice.create({
-        data: {
-          invoiceNumber,
-          clientId: input.clientId,
-          serviceId: input.serviceId ?? null,
-          projectId: input.projectId ?? null,
-          title: input.title,
-          currency: input.currency,
-          subtotal: toPrismaDecimal(subtotal),
-          discount: toPrismaDecimal(discount),
-          taxRate: toPrismaDecimal(input.taxRate),
-          tax: toPrismaDecimal(tax),
-          totalAmount: toPrismaDecimal(totalAmount),
-          paidAmount: toPrismaDecimal(0),
-          issueDate,
-          dueDate,
-          status: input.status,
-          notes: input.notes ?? null,
-          createdById: ctx.userId,
-          items: {
-            create: computedItems.map((ci) => ({
-              description: ci.description,
-              quantity: ci.quantity,
-              unitPrice: ci.unitPrice,
-              lineTotal: ci.lineTotal,
-              position: ci.position,
-            })),
-          },
-        },
-        select: { id: true, invoiceNumber: true },
-      });
-
-      if (input.serviceId && input.status === "SENT") {
-        await evaluateServiceLicenseState(input.serviceId, tx);
-      }
-
-      return { id: invoice.id, invoiceNumber: invoice.invoiceNumber, totalAmount };
-    });
+    }
+    if (!created) return fail("Failed to allocate unique invoice number.");
 
     revalidatePath("/finance/invoices");
     revalidatePath("/billing/licenses");
@@ -544,22 +574,31 @@ export async function updateInvoice(
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      const [existing, client, service] = await Promise.all([
+      const [existing, existingPaymentsCount, client, service, project] = await Promise.all([
         tx.invoice.findUnique({
           where: { id: input.id },
           select: {
             id: true,
             invoiceNumber: true,
+            currency: true,
             status: true,
             paidAmount: true,
             serviceId: true,
             paidAt: true,
+            installment: { select: { id: true, status: true } },
           },
         }),
+        tx.payment.count({ where: { invoiceId: input.id } }),
         tx.client.findUnique({ where: { id: input.clientId }, select: { id: true } }),
         input.serviceId
           ? tx.clientService.findUnique({
               where: { id: input.serviceId },
+              select: { id: true, clientId: true },
+            })
+          : Promise.resolve(null),
+        input.projectId
+          ? tx.project.findUnique({
+              where: { id: input.projectId },
               select: { id: true, clientId: true },
             })
           : Promise.resolve(null),
@@ -576,8 +615,19 @@ export async function updateInvoice(
       if (input.serviceId && (!service || service.clientId !== input.clientId)) {
         throw new Error("Selected service does not belong to this client.");
       }
+      if (input.projectId && (!project || (project.clientId && project.clientId !== input.clientId))) {
+        throw new Error("Selected project does not belong to this client.");
+      }
 
       const paidAmount = serializeDecimal(existing.paidAmount);
+      if (
+        existing.currency.toUpperCase() !== input.currency.toUpperCase() &&
+        (paidAmount > 0 || existingPaymentsCount > 0)
+      ) {
+        throw new Error(
+          "Cannot change invoice currency when payments already exist on this invoice."
+        );
+      }
       if (paidAmount > 0 && totalAmount < paidAmount) {
         throw new Error(
           `Invoice total cannot be less than already verified paid amount (${paidAmount}).`
@@ -608,8 +658,9 @@ export async function updateInvoice(
         data: {
           clientId: input.clientId,
           serviceId: input.serviceId ?? null,
+          ...(input.projectId !== undefined ? { projectId: input.projectId ?? null } : {}),
           title: input.title,
-          currency: input.currency,
+          currency: "BDT",
           subtotal: toPrismaDecimal(subtotal),
           discount: toPrismaDecimal(discount),
           taxRate: toPrismaDecimal(input.taxRate),
@@ -623,6 +674,17 @@ export async function updateInvoice(
         },
         select: { id: true, invoiceNumber: true, status: true, serviceId: true },
       });
+
+      if (
+        nextStatus === "PAID" &&
+        existing.installment &&
+        existing.installment.status !== "PAID"
+      ) {
+        await tx.projectInstallment.update({
+          where: { id: existing.installment.id },
+          data: { status: "PAID" },
+        });
+      }
 
       const affectedServices = new Set<string>();
       if (existing.serviceId) affectedServices.add(existing.serviceId);
@@ -731,13 +793,18 @@ export async function listClientPortalInvoices(): Promise<
         paidAt: inv.paidAt ? inv.paidAt.toISOString() : null,
         notes: inv.notes,
         status: inv.status,
-        items: inv.items.map((item) => ({
-          id: item.id,
-          description: item.description,
-          quantity: serializeDecimal(item.quantity),
-          unitPrice: serializeDecimal(item.unitPrice),
-          lineTotal: serializeDecimal(item.lineTotal),
-        })),
+        items: inv.items.map((item) => {
+          const quantity = serializeDecimal(item.quantity);
+          const unitPrice = serializeDecimal(item.unitPrice);
+          const rawLine = serializeDecimal(item.lineTotal);
+          return {
+            id: item.id,
+            description: item.description,
+            quantity,
+            unitPrice,
+            lineTotal: rawLine > 0 ? rawLine : toMoney(quantity * unitPrice),
+          };
+        }),
         payments: inv.payments.map((p) => ({
           id: p.id,
           amount: serializeDecimal(p.amount),

@@ -52,13 +52,6 @@ import {
 import { FlatDatePicker } from "@/components/ui/flat-date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -121,7 +114,6 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
   const [renewTarget, setRenewTarget] = useState<SerializedDomain | null>(null);
   const [renewDate, setRenewDate] = useState("");
   const [renewCost, setRenewCost] = useState("");
-  const [renewCurrency, setRenewCurrency] = useState("USD");
   const [recordExpense, setRecordExpense] = useState(true);
   const [renewNotes, setRenewNotes] = useState("");
   const [renewing, setRenewing] = useState(false);
@@ -133,13 +125,28 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
     let expiring30 = 0;
     let expiring60 = 0;
     let healthy = 0;
+    let legacyNonBdtCount = 0;
+    let annualBdtTotal = 0;
     for (const d of domains) {
       if (d.urgency === "EXPIRED") expired += 1;
       else if (d.urgency === "EXPIRING_30") expiring30 += 1;
       else if (d.urgency === "EXPIRING_60") expiring60 += 1;
       else healthy += 1;
+      if ((d.currency || "BDT").toUpperCase() === "BDT") {
+        annualBdtTotal += d.price ?? 0;
+      } else {
+        legacyNonBdtCount += 1;
+      }
     }
-    return { total: domains.length, expired, expiring30, expiring60, healthy };
+    return {
+      total: domains.length,
+      expired,
+      expiring30,
+      expiring60,
+      healthy,
+      legacyNonBdtCount,
+      annualBdtTotal,
+    };
   }, [domains]);
 
   const filtered = useMemo(() => {
@@ -169,10 +176,10 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
   }
 
   function openRenew(domain: SerializedDomain) {
+    const isLegacyNonBdt = (domain.currency || "BDT").toUpperCase() !== "BDT";
     setRenewTarget(domain);
     setRenewDate(addOneYearIso(domain.renewalDate));
-    setRenewCost(domain.price !== null ? String(domain.price) : "");
-    setRenewCurrency(domain.currency || "USD");
+    setRenewCost(!isLegacyNonBdt && domain.price !== null ? String(domain.price) : "");
     setRecordExpense(true);
     setRenewNotes("");
   }
@@ -185,7 +192,7 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
       id: renewTarget.id,
       newRenewalDate: renewDate,
       cost: renewCost.trim() === "" ? null : Number(renewCost),
-      currency: renewCurrency,
+      currency: "BDT",
       recordExpense,
       notes: renewNotes,
     });
@@ -233,7 +240,11 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
             {kpis.total} Total
           </Badge>
         }
-        description="Monitor client and agency domain expiries, registrars, and 1-click annual renewals."
+        description={
+          kpis.legacyNonBdtCount > 0
+            ? `Monitor client and agency domain expiries in BDT (৳). ${kpis.legacyNonBdtCount} legacy non-BDT record(s) preserved read-only.`
+            : "Monitor client and agency domain expiries, registrars, and 1-click annual renewals (BDT ৳)."
+        }
         actions={
           <Button
             onClick={() => {
@@ -441,7 +452,18 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right font-mono text-xs">
-                            {d.price !== null ? formatCurrency(d.price, d.currency) : "—"}
+                            {d.price !== null ? (
+                              <div className="inline-flex items-center gap-1.5 justify-end">
+                                {d.currency.toUpperCase() !== "BDT" && (
+                                  <Badge variant="outline" className="text-[9px] py-0 px-1 text-amber-600 border-amber-500/30">
+                                    Legacy {d.currency}
+                                  </Badge>
+                                )}
+                                <span>{formatCurrency(d.price, d.currency)}</span>
+                              </div>
+                            ) : (
+                              "—"
+                            )}
                           </TableCell>
                           <TableCell className="text-right whitespace-nowrap">
                             <div className="flex justify-end gap-1">
@@ -608,7 +630,7 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="ren-cost" className="text-xs">
-                  Renewal Cost
+                  Renewal Cost (BDT ৳)
                 </Label>
                 <Input
                   id="ren-cost"
@@ -617,22 +639,27 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
                   step="0.01"
                   value={renewCost}
                   onChange={(e) => setRenewCost(e.target.value)}
-                  placeholder="e.g. 14.98"
+                  placeholder="e.g. 1800"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Currency</Label>
-                <Select value={renewCurrency} onValueChange={setRenewCurrency}>
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                    <SelectItem value="BDT">BDT (৳)</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="ren-currency" className="text-xs">
+                  Ledger Currency
+                </Label>
+                <Input
+                  id="ren-currency"
+                  value="BDT (৳)"
+                  readOnly
+                  disabled
+                  placeholder="BDT (৳)"
+                />
               </div>
             </div>
+            {renewTarget && renewTarget.currency.toUpperCase() !== "BDT" && (
+              <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                Legacy {renewTarget.currency} domain ({renewTarget.price ?? 0} {renewTarget.currency}) is preserved. Enter a BDT (৳) amount above to log the renewal expense.
+              </p>
+            )}
             <div className="flex items-center justify-between rounded-lg border border-border/50 bg-muted/20 p-2.5">
               <span className="text-xs font-medium">Log expense in Transactions Ledger</span>
               <Switch

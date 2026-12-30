@@ -213,11 +213,17 @@ export async function triggerLicenseUnlockWebhook(
     timestamp: new Date().toISOString(),
   });
 
-  const signingSecret =
-    instance.webhookSecretHash ||
-    process.env.LICENSE_WEBHOOK_SECRET ||
-    process.env.CRON_SECRET ||
-    "cnit-license-unlock";
+  const signingSecret = process.env.LICENSE_WEBHOOK_SECRET?.trim();
+  if (!signingSecret) {
+    console.warn(
+      `[license-unlock-webhook] LICENSE_WEBHOOK_SECRET is not configured — skipping unlock webhook for instance ${instance.id}`
+    );
+    return {
+      triggered: false,
+      ok: false,
+      reason: "no_license_webhook_secret",
+    };
+  }
   const signature = `sha256=${hmacSha256Hex(signingSecret, payload)}`;
 
   const controller = new AbortController();

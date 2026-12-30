@@ -745,20 +745,11 @@ function ProjectFormSheetContent({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
-                  <Label htmlFor="proj-budget">Budget & Currency</Label>
+                  <Label htmlFor="proj-budget">Budget (BDT)</Label>
                   <div className="flex h-10 items-center overflow-hidden rounded-xl border border-[#e2e5f0] dark:border-white/12 bg-white dark:bg-white/[0.04] shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/15 transition-all">
-                    <Select value={currency} onValueChange={setCurrency}>
-                      <SelectTrigger
-                        data-borderless="true"
-                        className="h-full w-[104px] shrink-0 rounded-none border-0 border-r border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] px-2.5 text-xs font-semibold shadow-none focus:ring-0"
-                      >
-                        <SelectValue placeholder="BDT" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="BDT">BDT (৳)</SelectItem>
-                        <SelectItem value="USD">USD ($)</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <span className="flex h-full w-[82px] shrink-0 items-center justify-center border-r border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] px-2.5 text-xs font-semibold text-muted-foreground">
+                      BDT (৳)
+                    </span>
                     <Input
                       id="proj-budget"
                       data-borderless="true"

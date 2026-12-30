@@ -120,13 +120,7 @@ export function ReportsView({ initialReport }: ReportsViewProps) {
               <p className="text-2xl font-bold text-rose-500">
                 {formatCurrency(report.kpis.totalClientDuesBDT, "BDT")}
               </p>
-              {report.kpis.totalClientDuesUSD > 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  +{formatCurrency(report.kpis.totalClientDuesUSD, "USD")} USD
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">Unpaid / partial invoices</p>
-              )}
+              <p className="text-xs text-muted-foreground">Unpaid / partial invoices (BDT)</p>
             </div>
             <div className="h-9 w-9 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center border border-rose-500/20">
               <AlertTriangle className="h-5 w-5" />

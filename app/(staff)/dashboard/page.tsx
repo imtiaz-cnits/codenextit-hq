@@ -107,7 +107,6 @@ export default async function DashboardPage() {
     workspaceSetting,
     activeClients,
     paidInvoicesBdt,
-    paidInvoicesUsd,
     activeServices,
     activeLicenses,
     alertLicenses,
@@ -133,17 +132,11 @@ export default async function DashboardPage() {
       select: { officeStart: true, officeEnd: true, weekendDay: true },
     }),
     canViewClients
-      ? prisma.client.count({ where: { status: { not: "ARCHIVED" } } })
+      ? prisma.client.count({ where: { status: { not: "archived" } } })
       : Promise.resolve(0),
     canViewFinance
       ? prisma.invoice.aggregate({
           where: { currency: "BDT", status: "PAID" },
-          _sum: { paidAmount: true },
-        })
-      : Promise.resolve({ _sum: { paidAmount: null } }),
-    canViewFinance
-      ? prisma.invoice.aggregate({
-          where: { currency: "USD", status: "PAID" },
           _sum: { paidAmount: true },
         })
       : Promise.resolve({ _sum: { paidAmount: null } }),
@@ -160,7 +153,7 @@ export default async function DashboardPage() {
       : Promise.resolve(0),
     canViewFinance
       ? prisma.invoice.aggregate({
-          where: { status: { in: ["SENT", "PARTIAL", "OVERDUE"] } },
+          where: { currency: "BDT", status: { in: ["SENT", "PARTIAL", "OVERDUE"] } },
           _count: { _all: true },
           _sum: { totalAmount: true, paidAmount: true },
         })
@@ -169,11 +162,11 @@ export default async function DashboardPage() {
           _sum: { totalAmount: null, paidAmount: null },
         }),
     canViewFinance
-      ? prisma.invoice.count({ where: { status: "OVERDUE" } })
+      ? prisma.invoice.count({ where: { currency: "BDT", status: "OVERDUE" } })
       : Promise.resolve(0),
     canViewFinance
       ? prisma.payment.aggregate({
-          where: { verificationStatus: "PENDING" },
+          where: { currency: "BDT", verificationStatus: "PENDING" },
           _count: { _all: true },
           _sum: { amount: true },
         })
@@ -439,7 +432,6 @@ export default async function DashboardPage() {
       canViewLicenses={canViewLicenses}
       canViewRenewals={canViewRenewals}
       revenueBDT={Number(paidInvoicesBdt._sum.paidAmount ?? 0)}
-      revenueUSD={Number(paidInvoicesUsd._sum.paidAmount ?? 0)}
       metrics={{
         activeClients,
         activeServices,

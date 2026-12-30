@@ -47,11 +47,8 @@ export default async function TransactionsPage() {
         transactions: [],
         summary: {
           incomeBDT: 0,
-          incomeUSD: 0,
           expenseBDT: 0,
-          expenseUSD: 0,
           netBDT: 0,
-          netUSD: 0,
         },
         founderEquity: [],
       };

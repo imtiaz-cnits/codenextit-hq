@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 const ALL_MODULE_KEYS = [
-  // Existing STAFF_GROUPS (20 unique module keys)
+  // Active STAFF_GROUPS module keys (18 live modules)
   "dashboard",
   "vault",
   "notes",
@@ -13,21 +13,16 @@ const ALL_MODULE_KEYS = [
   "infrastructure_generator",
   "domain_tracker",
   "reminders_renewals",
-  "leads_pipeline",
   "clients",
   "agreements",
   "projects",
-  "tasks",
   "finance_quotes",
   "finance_invoices",
   "finance_transactions",
-  "payroll",
   "finance_reports",
   "settings",
-  // New v2 module keys
   "billing_services",
   "billing_licenses",
-  "support_tickets",
 ] as const;
 
 type ModuleKey = (typeof ALL_MODULE_KEYS)[number];
@@ -62,16 +57,13 @@ const SYSTEM_ROLES: readonly SystemRoleSeed[] = [
       "infrastructure_generator",
       "domain_tracker",
       "reminders_renewals",
-      "leads_pipeline",
       "clients",
       "agreements",
       "projects",
-      "tasks",
       "finance_quotes",
       "finance_invoices",
       "billing_services",
       "billing_licenses",
-      "support_tickets",
       "settings",
     ],
   },
@@ -85,8 +77,6 @@ const SYSTEM_ROLES: readonly SystemRoleSeed[] = [
       "attendance",
       "leave",
       "projects",
-      "tasks",
-      "support_tickets",
       "settings",
     ],
   },

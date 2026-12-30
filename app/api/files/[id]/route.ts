@@ -1,9 +1,12 @@
 import { Readable } from "stream";
 import { NextRequest, NextResponse } from "next/server";
 import type { FileScope } from "@prisma/client";
+import { canAccessNote } from "@/lib/notes/access";
 import { prisma } from "@/lib/prisma";
+import { canAccessProject } from "@/lib/projects/access";
 import { getEffectivePermissions, getServerSession, type EffectiveAccess } from "@/lib/rbac";
 import { getStorageProvider } from "@/lib/storage";
+import { canAccessCredential } from "@/lib/vault/access";
 
 const INLINE_SAFE_MIME_PREFIXES = [
   "image/png",
@@ -61,78 +64,48 @@ async function canAccessVaultAttachment(
   userId: string,
   access: EffectiveAccess,
   fileId: string,
-  entityId: string | null
+  entityId: string | null,
+  uploadedById: string | null
 ): Promise<boolean> {
   if (!access.isStaff) return false;
   if (!access.isSuperAdmin && !access.permissions.includes("vault")) return false;
-  if (access.isAdmin) return true;
 
   const credential = entityId
     ? await prisma.vaultCredential.findUnique({
         where: { id: entityId },
-        select: { id: true, createdById: true, folderId: true },
+        select: { id: true },
       })
     : await prisma.vaultCredential.findFirst({
         where: { attachmentFileId: fileId },
-        select: { id: true, createdById: true, folderId: true },
+        select: { id: true },
       });
 
-  if (!credential) return false;
-  if (credential.createdById === userId) return true;
+  // Unlinked vault uploads remain private strictly to the uploader
+  if (!credential) {
+    return uploadedById === userId;
+  }
 
-  const [credShare, folderShare, folder] = await Promise.all([
-    prisma.vaultCredentialAccess.findUnique({
-      where: { credentialId_userId: { credentialId: credential.id, userId } },
-      select: { id: true },
-    }),
-    credential.folderId
-      ? prisma.vaultFolderAccess.findUnique({
-          where: { folderId_userId: { folderId: credential.folderId, userId } },
-          select: { id: true },
-        })
-      : Promise.resolve(null),
-    credential.folderId
-      ? prisma.vaultFolder.findUnique({
-          where: { id: credential.folderId },
-          select: { createdById: true },
-        })
-      : Promise.resolve(null),
-  ]);
-
-  return Boolean(credShare || folderShare || folder?.createdById === userId);
+  // Delegate directly to canonical Vault ACL (preserves personal/unfiled privacy from admins + walks ancestors)
+  const perm = await canAccessCredential(userId, credential.id, access.isAdmin);
+  return perm !== null;
 }
 
 async function canAccessNoteAsset(
   userId: string,
   access: EffectiveAccess,
-  entityId: string | null
+  entityId: string | null,
+  uploadedById: string | null
 ): Promise<boolean> {
   if (!access.isStaff) return false;
   if (!access.isSuperAdmin && !access.permissions.includes("notes")) return false;
-  if (access.isAdmin || !entityId) return true;
 
-  const note = await prisma.note.findUnique({
-    where: { id: entityId },
-    select: { id: true, createdById: true, folderId: true },
-  });
+  // Unlinked note assets remain private strictly to the uploader
+  if (!entityId) {
+    return uploadedById === userId;
+  }
 
-  if (!note) return false;
-  if (note.createdById === userId) return true;
-
-  const [noteShare, folderShare] = await Promise.all([
-    prisma.noteAccess.findUnique({
-      where: { noteId_userId: { noteId: note.id, userId } },
-      select: { id: true },
-    }),
-    note.folderId
-      ? prisma.noteFolderAccess.findUnique({
-          where: { folderId_userId: { folderId: note.folderId, userId } },
-          select: { id: true },
-        })
-      : Promise.resolve(null),
-  ]);
-
-  return Boolean(noteShare || folderShare);
+  const perm = await canAccessNote(userId, entityId, access.isAdmin);
+  return perm !== null;
 }
 
 async function canAccessPaymentProof(
@@ -167,26 +140,14 @@ async function canAccessPaymentProof(
   return Boolean(payment && payment.clientId === userClientId);
 }
 
-async function canAccessTicketAttachment(
+async function canAccessProjectAttachment(
   userId: string,
-  userClientId: string | null,
   access: EffectiveAccess,
-  entityId: string | null,
-  uploadedById: string | null
+  entityId: string | null
 ): Promise<boolean> {
-  if (access.isStaff) {
-    return access.isSuperAdmin || access.permissions.includes("support_tickets");
-  }
-
-  if (uploadedById === userId) return true;
-  if (!access.isClient || !userClientId || !entityId) return false;
-
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: entityId },
-    select: { clientId: true },
-  });
-
-  return Boolean(ticket && ticket.clientId === userClientId);
+  if (!entityId || !access.isStaff) return false;
+  if (!access.isSuperAdmin && !access.permissions.includes("projects")) return false;
+  return canAccessProject({ userId, access }, entityId);
 }
 
 async function authorizeStoredFile(params: {
@@ -205,16 +166,37 @@ async function authorizeStoredFile(params: {
     case "AVATAR":
       return access.isStaff || access.isClient;
     case "VAULT_ATTACHMENT":
-      return canAccessVaultAttachment(userId, access, fileId, entityId);
+      return canAccessVaultAttachment(userId, access, fileId, entityId, uploadedById);
     case "NOTE_ASSET":
-      return canAccessNoteAsset(userId, access, entityId);
+      return canAccessNoteAsset(userId, access, entityId, uploadedById);
     case "PAYMENT_PROOF":
       return canAccessPaymentProof(userId, userClientId, access, fileId, entityId, uploadedById);
     case "TICKET_ATTACHMENT":
-      return canAccessTicketAttachment(userId, userClientId, access, entityId, uploadedById);
+      // Support Tickets module has been removed — deny access to legacy ticket attachments
+      return false;
+    case "PROJECT_ATTACHMENT":
+      return canAccessProjectAttachment(userId, access, entityId);
     case "GENERAL":
-    default:
+    default: {
+      // Prevent legacy GENERAL-scoped project attachments from bypassing per-project ACL
+      const [msgAtt, linkedProject] = await Promise.all([
+        prisma.projectMessageAttachment.findFirst({
+          where: { fileId },
+          select: { message: { select: { projectId: true } } },
+        }),
+        entityId
+          ? prisma.project.findUnique({
+              where: { id: entityId },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+      ]);
+      const targetProjectId = msgAtt?.message.projectId ?? linkedProject?.id ?? null;
+      if (targetProjectId) {
+        return canAccessProjectAttachment(userId, access, targetProjectId);
+      }
       return access.isStaff || uploadedById === userId;
+    }
   }
 }
 

@@ -125,6 +125,8 @@ export function ClientFormSheet({
 
     setSubmitting(true);
     try {
+      const isLegacyNonBdt =
+        Boolean(editingClient) && editingClient!.currency.toUpperCase() !== "BDT";
       const result = editingClient
         ? await updateClient({
             id: editingClient.id,
@@ -135,7 +137,7 @@ export function ClientFormSheet({
             whatsapp: whatsapp || null,
             category: finalCategory,
             status,
-            currency,
+            ...(isLegacyNonBdt ? {} : { currency: "BDT" }),
             address: address || null,
             notes: notes || null,
           })
@@ -146,7 +148,7 @@ export function ClientFormSheet({
             phone: phone || null,
             whatsapp: whatsapp || null,
             category: finalCategory,
-            currency,
+            currency: "BDT",
             address: address || null,
             notes: notes || null,
           });
@@ -237,16 +239,18 @@ export function ClientFormSheet({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="client-currency">Default Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger id="client-currency">
-                      <SelectValue placeholder="Select currency" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BDT">BDT (৳ Taka)</SelectItem>
-                      <SelectItem value="USD">USD ($ Dollar)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="client-currency">Billing Currency</Label>
+                  <Input
+                    id="client-currency"
+                    value={
+                      editingClient && editingClient.currency.toUpperCase() !== "BDT"
+                        ? `${editingClient.currency} (Legacy — new billing is BDT ৳)`
+                        : "BDT (৳ Taka)"
+                    }
+                    readOnly
+                    disabled
+                    placeholder="BDT (৳ Taka)"
+                  />
                 </div>
               </div>
             </SheetSectionCard>

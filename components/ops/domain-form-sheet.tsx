@@ -55,7 +55,7 @@ export function DomainFormSheet({
   const [reminderDays, setReminderDays] = useState("30");
   const [autoRenew, setAutoRenew] = useState(false);
   const [price, setPrice] = useState("");
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState("BDT");
   const [notes, setNotes] = useState("");
 
   useEffect(() => {
@@ -78,10 +78,12 @@ export function DomainFormSheet({
       setReminderDays("30");
       setAutoRenew(false);
       setPrice("");
-      setCurrency("USD");
+      setCurrency("BDT");
       setNotes("");
     }
   }, [open, editing]);
+
+  const isLegacyNonBdt = Boolean(editing) && editing!.currency.toUpperCase() !== "BDT";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -94,7 +96,7 @@ export function DomainFormSheet({
       reminderDays: Number(reminderDays) || 30,
       autoRenew,
       price: price.trim() === "" ? null : Number(price),
-      currency,
+      ...(isLegacyNonBdt ? {} : { currency: "BDT" }),
       notes,
     };
 
@@ -206,16 +208,18 @@ export function DomainFormSheet({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger className="cursor-pointer">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                      <SelectItem value="BDT">BDT (৳)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="dom-currency">Currency</Label>
+                  <Input
+                    id="dom-currency"
+                    value={
+                      isLegacyNonBdt
+                        ? `Legacy (${currency}) — preserved`
+                        : "BDT (৳)"
+                    }
+                    readOnly
+                    disabled
+                    placeholder="BDT (৳)"
+                  />
                 </div>
               </div>
 

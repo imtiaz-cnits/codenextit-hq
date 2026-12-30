@@ -30,7 +30,12 @@ const reminderInputSchema = z.object({
   category: z.string().trim().min(1, "Category is required").max(64).default("other"),
   provider: optionalTrimmed(120),
   cost: z.coerce.number().min(0).default(0),
-  currency: z.string().trim().min(3).max(10).default("BDT"),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .default("BDT"),
   dueDate: z.string().trim().min(8, "Due date is required"),
   dueTime: optionalTrimmed(16),
   billingCycle: z
@@ -44,9 +49,17 @@ const reminderInputSchema = z.object({
   notes: optionalTrimmed(3000),
 });
 
-const updateReminderSchema = reminderInputSchema.extend({
-  id: z.string().uuid("Invalid reminder ID"),
-});
+const updateReminderSchema = reminderInputSchema
+  .omit({ currency: true })
+  .extend({
+    id: z.string().uuid("Invalid reminder ID"),
+    currency: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+      .optional(),
+  });
 
 export interface SerializedReminder {
   id: string;
@@ -165,7 +178,7 @@ export async function createReminder(
         category: d.category.toLowerCase().replace(/\s+/g, "_"),
         provider: d.provider,
         cost: toPrismaDecimal(d.cost),
-        currency: d.currency.toUpperCase(),
+        ...(d.currency ? { currency: d.currency } : {}),
         dueDate: parseIsoDateOnly(d.dueDate),
         dueTime: d.dueTime,
         billingCycle: d.billingCycle,
@@ -204,7 +217,7 @@ export async function updateReminder(
         category: d.category.toLowerCase().replace(/\s+/g, "_"),
         provider: d.provider,
         cost: toPrismaDecimal(d.cost),
-        currency: d.currency.toUpperCase(),
+        ...(d.currency ? { currency: d.currency } : {}),
         dueDate: parseIsoDateOnly(d.dueDate),
         dueTime: d.dueTime,
         billingCycle: d.billingCycle,
@@ -255,13 +268,31 @@ export async function completeAndAdvanceReminder(
       });
       if (!rem) throw new Error("Reminder not found.");
 
+      const isOneTime = rem.billingCycle.trim().toLowerCase() === "one_time";
+      const alreadyCompletedOneTime =
+        isOneTime && Boolean(rem.notes?.includes("[Completed "));
+      if (alreadyCompletedOneTime) {
+        throw new Error(
+          "This one-time reminder has already been completed and cannot post a duplicate expense."
+        );
+      }
+
       const nextDue = advanceReminderDueDate(rem.dueDate, rem.billingCycle);
+      const nextNotes = isOneTime
+        ? [rem.notes, `[Completed ${formatDateOnlyIso(todayDate)}]`]
+            .filter(Boolean)
+            .join("\n")
+        : rem.notes;
+
       await tx.recurringReminder.update({
         where: { id: rem.id },
-        data: { dueDate: nextDue },
+        data: {
+          dueDate: nextDue,
+          ...(isOneTime ? { notes: nextNotes } : {}),
+        },
       });
 
-      if (rem.domainId) {
+      if (rem.domainId && !isOneTime) {
         await tx.clientDomain.update({
           where: { id: rem.domainId },
           data: { renewalDate: nextDue },
@@ -269,8 +300,9 @@ export async function completeAndAdvanceReminder(
       }
 
       const costVal = serializeDecimal(rem.cost);
+      const isBdtReminder = (rem.currency || "BDT").toUpperCase() === "BDT";
       let expenseLogged = false;
-      if (recordExpense && costVal > 0) {
+      if (recordExpense && costVal > 0 && isBdtReminder) {
         let txCategory = "other";
         if (rem.category === "utility") txCategory = "utility";
         else if (rem.category === "domain") txCategory = "domain_renewal";
@@ -282,7 +314,7 @@ export async function completeAndAdvanceReminder(
           data: {
             type: "EXPENSE",
             amount: rem.cost,
-            currency: rem.currency || "BDT",
+            currency: "BDT",
             category: txCategory,
             description: `Paid Bill: ${rem.name}${rem.provider ? ` (${rem.provider})` : ""}${rem.notes ? ` — ${rem.notes}` : ""}`,
             date: todayDate,

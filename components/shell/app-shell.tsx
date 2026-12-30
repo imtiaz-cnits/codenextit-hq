@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Users, UserCircle,
-  Clock, CalendarDays, Wallet, FileText, Receipt, LifeBuoy, FolderLock,
+  Clock, CalendarDays, Wallet, FileText, Receipt, FolderLock,
   Settings, Search, Bell, Moon, Sun, LogOut, Sparkles, ChevronLeft, Menu,
   Briefcase, TrendingUp, FileSpreadsheet, Globe, Zap, CreditCard, KeyRound, MessagesSquare, X,
 } from "lucide-react";
@@ -98,7 +98,6 @@ export const STAFF_GROUPS: { label: string; items: NavItem[] }[] = [
 const CLIENT_NAV: NavItem[] = [
   { to: "/portal", label: "My Projects", icon: Briefcase },
   { to: "/portal/invoices", label: "Invoices", icon: Receipt },
-  { to: "/portal/tickets", label: "Support", icon: LifeBuoy },
 ];
 
 export function AppShell({

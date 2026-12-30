@@ -14,7 +14,12 @@ const reminderBodySchema = z.object({
   category: z.string().trim().min(1).max(64).default("other"),
   provider: z.string().trim().max(120).optional().nullable(),
   cost: z.coerce.number().min(0).optional(),
-  currency: z.string().trim().min(3).max(10).optional(),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .optional(),
   due_date: z.string().trim().min(8),
   due_time: z.string().trim().max(16).optional().nullable(),
   billing_cycle: z.string().trim().max(32).optional(),
@@ -30,8 +35,8 @@ function authErrorResponse(err: unknown) {
   if (err instanceof AuthError) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }
-  const message = err instanceof Error ? err.message : "Internal server error";
-  return NextResponse.json({ error: message }, { status: 500 });
+  console.error("/api/reminders error:", err);
+  return NextResponse.json({ error: "Internal server error" }, { status: 500 });
 }
 
 export async function GET(req: NextRequest) {
@@ -105,7 +110,7 @@ export async function POST(req: NextRequest) {
         category: d.category,
         provider: d.provider || null,
         cost: toPrismaDecimal(d.cost ?? 0),
-        currency: (d.currency || "BDT").toUpperCase(),
+        currency: "BDT",
         dueDate: parseIsoDateOnly(d.due_date),
         dueTime: d.due_time || null,
         billingCycle: d.billing_cycle || "monthly",

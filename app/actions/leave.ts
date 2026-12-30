@@ -206,7 +206,13 @@ export async function listLeaveRequests(
       isAdmin,
       currentEmployeeId: selfEmployeeId,
       leaves: leavesRaw.map(serialize),
-      teamApprovedCalendar: teamApprovedRaw.map(serialize),
+      teamApprovedCalendar: teamApprovedRaw.map((row) => {
+        const dto = serialize(row);
+        if (!isAdmin && row.employeeId !== selfEmployeeId) {
+          dto.reason = null;
+        }
+        return dto;
+      }),
       employees: employeesRaw,
     });
   } catch (err: unknown) {

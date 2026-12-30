@@ -206,11 +206,6 @@ export function TransactionsView({
               <p className="text-2xl font-bold text-emerald-500">
                 {formatCurrency(data.summary.incomeBDT, "BDT")}
               </p>
-              {data.summary.incomeUSD > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  +{formatCurrency(data.summary.incomeUSD, "USD")}
-                </p>
-              )}
             </div>
             <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center border border-emerald-500/20">
               <ArrowUpRight className="h-5 w-5" />
@@ -227,11 +222,6 @@ export function TransactionsView({
               <p className="text-2xl font-bold text-rose-500">
                 {formatCurrency(data.summary.expenseBDT, "BDT")}
               </p>
-              {data.summary.expenseUSD > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  +{formatCurrency(data.summary.expenseUSD, "USD")}
-                </p>
-              )}
             </div>
             <div className="h-9 w-9 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center border border-rose-500/20">
               <ArrowDownRight className="h-5 w-5" />
@@ -252,11 +242,6 @@ export function TransactionsView({
               >
                 {formatCurrency(data.summary.netBDT, "BDT")}
               </p>
-              {data.summary.netUSD !== 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {formatCurrency(data.summary.netUSD, "USD")} USD
-                </p>
-              )}
             </div>
             <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center border border-primary/20">
               <Wallet className="h-5 w-5" />

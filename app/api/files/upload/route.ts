@@ -3,6 +3,7 @@ import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import type { FileScope } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { canAccessProject } from "@/lib/projects/access";
 import { getEffectivePermissions, getServerSession, type EffectiveAccess } from "@/lib/rbac";
 import { getActiveStorageDriver, getStorageProvider } from "@/lib/storage";
 
@@ -13,12 +14,12 @@ const VALID_SCOPES = new Set<FileScope>([
   "NOTE_ASSET",
   "PAYMENT_PROOF",
   "BRANDING",
-  "TICKET_ATTACHMENT",
+  "PROJECT_ATTACHMENT",
   "AVATAR",
   "GENERAL",
 ]);
 
-const CLIENT_ALLOWED_SCOPES = new Set<FileScope>(["PAYMENT_PROOF", "TICKET_ATTACHMENT"]);
+const CLIENT_ALLOWED_SCOPES = new Set<FileScope>(["PAYMENT_PROOF"]);
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -136,10 +137,10 @@ function getAllowedMimesForScope(scope: FileScope): Set<string> {
     case "AVATAR":
       return AVATAR_MIMES;
     case "PAYMENT_PROOF":
-    case "TICKET_ATTACHMENT":
       return BASE_PROOF_AND_TICKET_MIMES;
     case "VAULT_ATTACHMENT":
     case "NOTE_ASSET":
+    case "PROJECT_ATTACHMENT":
     case "GENERAL":
     default:
       return EXTENDED_DOCUMENT_MIMES;
@@ -151,7 +152,7 @@ function canUploadForScope(access: EffectiveAccess, scope: FileScope): boolean {
     return false;
   }
 
-  // Client portal users may ONLY upload payment proofs or support ticket attachments
+  // Client portal users may ONLY upload payment proofs
   if (access.isClient && !access.isStaff) {
     return CLIENT_ALLOWED_SCOPES.has(scope);
   }
@@ -170,10 +171,10 @@ function canUploadForScope(access: EffectiveAccess, scope: FileScope): boolean {
           access.permissions.includes("finance_invoices") ||
           access.permissions.includes("billing_services"))
       );
-    case "TICKET_ATTACHMENT":
+    case "PROJECT_ATTACHMENT":
       return (
         access.isStaff &&
-        (access.isSuperAdmin || access.permissions.includes("support_tickets"))
+        (access.isSuperAdmin || access.permissions.includes("projects"))
       );
     case "AVATAR":
     case "GENERAL":
@@ -224,7 +225,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Invalid or missing scope. Allowed scopes: VAULT_ATTACHMENT, NOTE_ASSET, PAYMENT_PROOF, BRANDING, TICKET_ATTACHMENT, AVATAR, GENERAL.",
+            "Invalid or missing scope. Allowed scopes: VAULT_ATTACHMENT, NOTE_ASSET, PAYMENT_PROOF, BRANDING, PROJECT_ATTACHMENT, AVATAR, GENERAL.",
         },
         { status: 400 }
       );
@@ -247,17 +248,23 @@ export async function POST(req: NextRequest) {
       entityId = candidate;
     }
 
-    // If a client attaches a file directly to an existing ticket, enforce ownership
-    if (access.isClient && !access.isStaff && scope === "TICKET_ATTACHMENT" && entityId) {
-      if (!userRecord.clientId) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Enforce project ID + per-project ACL for PROJECT_ATTACHMENT uploads
+    if (scope === "PROJECT_ATTACHMENT") {
+      if (!entityId) {
+        return NextResponse.json(
+          { error: "entityId (projectId) is required for PROJECT_ATTACHMENT uploads" },
+          { status: 400 }
+        );
       }
-      const ticket = await prisma.ticket.findUnique({
-        where: { id: entityId },
-        select: { clientId: true },
-      });
-      if (!ticket || ticket.clientId !== userRecord.clientId) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      const allowedProject = await canAccessProject(
+        { userId: session.user.id, access },
+        entityId
+      );
+      if (!allowedProject) {
+        return NextResponse.json(
+          { error: "Forbidden. You do not have access to this project." },
+          { status: 403 }
+        );
       }
     }
 

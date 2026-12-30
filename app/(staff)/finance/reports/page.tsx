@@ -23,13 +23,11 @@ export default async function FinancialReportsPage() {
         endDate: "",
         kpis: {
           totalClientDuesBDT: 0,
-          totalClientDuesUSD: 0,
           totalFounderDueBDT: 0,
           currentMonthIncomeBDT: 0,
           currentMonthExpenseBDT: 0,
           currentMonthNetBDT: 0,
           rangeExpenseTotalBDT: 0,
-          rangeExpenseTotalUSD: 0,
         },
         monthlyPnl: [],
         expenseBreakdown: [],

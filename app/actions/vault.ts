@@ -547,10 +547,13 @@ export async function createVaultCredential(
     if (v.attachmentFileId) {
       const file = await prisma.storedFile.findUnique({
         where: { id: v.attachmentFileId },
-        select: { id: true, scope: true },
+        select: { id: true, scope: true, uploadedById: true, entityId: true },
       });
       if (!file || file.scope !== "VAULT_ATTACHMENT") {
         return fail("Invalid vault attachment file.");
+      }
+      if (file.uploadedById !== auth.userId || file.entityId !== null) {
+        return fail("Forbidden. Attachment file is not owned by you or is already linked.");
       }
     }
 
@@ -642,10 +645,17 @@ export async function updateVaultCredential(
     if (v.attachmentFileId) {
       const file = await prisma.storedFile.findUnique({
         where: { id: v.attachmentFileId },
-        select: { id: true, scope: true },
+        select: { id: true, scope: true, uploadedById: true, entityId: true },
       });
       if (!file || file.scope !== "VAULT_ATTACHMENT") {
         return fail("Invalid vault attachment file.");
+      }
+      const alreadyLinkedToSelf = file.entityId === v.id;
+      if (
+        !alreadyLinkedToSelf &&
+        (file.uploadedById !== auth.userId || file.entityId !== null)
+      ) {
+        return fail("Forbidden. Attachment file is not owned by you or is already linked.");
       }
     }
 
@@ -804,10 +814,17 @@ export async function attachVaultFile(
 
     const file = await prisma.storedFile.findUnique({
       where: { id: fileId },
-      select: { id: true, scope: true },
+      select: { id: true, scope: true, uploadedById: true, entityId: true },
     });
     if (!file || file.scope !== "VAULT_ATTACHMENT") {
       return fail("Invalid vault attachment file.");
+    }
+    const alreadyLinkedToSelf = file.entityId === credentialId;
+    if (
+      !alreadyLinkedToSelf &&
+      (file.uploadedById !== auth.userId || file.entityId !== null)
+    ) {
+      return fail("Forbidden. Attachment file is not owned by you or is already linked.");
     }
 
     await prisma.$transaction([

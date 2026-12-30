@@ -10,6 +10,7 @@ import {
   formatDateOnlyIso,
   generateNextInvoiceNumber,
   getDhakaTodayIso,
+  isPrismaUniqueError,
   parseIsoDateOnly,
   serializeDecimal,
   toMoney,
@@ -30,7 +31,12 @@ const createQuoteSchema = z.object({
   clientId: z.string().uuid("Invalid client ID").optional().nullable(),
   projectId: z.string().uuid("Invalid project ID").optional().nullable(),
   title: z.string().trim().min(1, "Quotation title is required").max(191),
-  currency: z.string().trim().min(3).max(10).default("BDT"),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .default("BDT"),
   taxRate: z.coerce.number().min(0).max(100).default(0),
   status: z.enum(QUOTE_STATUS_VALUES).default("DRAFT"),
   issuedAt: z.string().trim().min(8, "Issue date is required"),
@@ -98,21 +104,20 @@ async function generateNextQuoteNumber(
   const year = getDhakaTodayIso(issueDate).slice(0, 4);
   const prefix = `QT-${year}-`;
 
-  const latest = await tx.quote.findFirst({
+  const rows = await tx.quote.findMany({
     where: { number: { startsWith: prefix } },
-    orderBy: { number: "desc" },
     select: { number: true },
   });
 
-  let nextSeq = 1;
-  if (latest?.number) {
-    const parsed = Number.parseInt(latest.number.slice(prefix.length), 10);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      nextSeq = parsed + 1;
+  let maxSeq = 0;
+  for (const row of rows) {
+    const parsed = Number.parseInt(row.number.slice(prefix.length), 10);
+    if (Number.isFinite(parsed) && parsed > maxSeq) {
+      maxSeq = parsed;
     }
   }
 
-  return `${prefix}${String(nextSeq).padStart(4, "0")}`;
+  return `${prefix}${String(maxSeq + 1).padStart(4, "0")}`;
 }
 
 export async function listQuotes(): Promise<ActionResult<SerializedQuote[]>> {
@@ -236,37 +241,47 @@ export async function createQuote(
     const taxAmount = toMoney((subtotal * d.taxRate) / 100);
     const totalAmount = toMoney(subtotal + taxAmount);
 
-    const created = await prisma.$transaction(async (tx) => {
-      const number = await generateNextQuoteNumber(tx, issueDate);
-      return tx.quote.create({
-        data: {
-          number,
-          clientId: d.clientId ?? null,
-          projectId: d.projectId ?? null,
-          title: d.title,
-          currency: d.currency.toUpperCase(),
-          subtotal: toPrismaDecimal(subtotal),
-          taxRate: toPrismaDecimal(d.taxRate),
-          taxAmount: toPrismaDecimal(taxAmount),
-          totalAmount: toPrismaDecimal(totalAmount),
-          status: d.status,
-          issuedAt: issueDate,
-          validUntil,
-          notes: d.notes,
-          createdById: ctx.userId,
-          items: {
-            create: preparedItems.map((it) => ({
-              description: it.description,
-              quantity: it.quantity,
-              unitPrice: it.unitPrice,
-              lineTotal: it.lineTotal,
-              position: it.position,
-            })),
-          },
-        },
-        select: { id: true, number: true },
-      });
-    });
+    let created: { id: string; number: string } | null = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        created = await prisma.$transaction(async (tx) => {
+          const number = await generateNextQuoteNumber(tx, issueDate);
+          return tx.quote.create({
+            data: {
+              number,
+              clientId: d.clientId ?? null,
+              projectId: d.projectId ?? null,
+              title: d.title,
+              currency: "BDT",
+              subtotal: toPrismaDecimal(subtotal),
+              taxRate: toPrismaDecimal(d.taxRate),
+              taxAmount: toPrismaDecimal(taxAmount),
+              totalAmount: toPrismaDecimal(totalAmount),
+              status: d.status,
+              issuedAt: issueDate,
+              validUntil,
+              notes: d.notes,
+              createdById: ctx.userId,
+              items: {
+                create: preparedItems.map((it) => ({
+                  description: it.description,
+                  quantity: it.quantity,
+                  unitPrice: it.unitPrice,
+                  lineTotal: it.lineTotal,
+                  position: it.position,
+                })),
+              },
+            },
+            select: { id: true, number: true },
+          });
+        });
+        break;
+      } catch (err: unknown) {
+        if (isPrismaUniqueError(err) && attempt < 4) continue;
+        throw err;
+      }
+    }
+    if (!created) return fail("Failed to allocate unique quotation number.");
 
     revalidatePath("/finance/quotes");
     return ok(created);
@@ -310,7 +325,7 @@ export async function updateQuote(
           clientId: d.clientId ?? null,
           projectId: d.projectId ?? null,
           title: d.title,
-          currency: d.currency.toUpperCase(),
+          currency: "BDT",
           subtotal: toPrismaDecimal(subtotal),
           taxRate: toPrismaDecimal(d.taxRate),
           taxAmount: toPrismaDecimal(taxAmount),
@@ -390,85 +405,98 @@ export async function convertQuoteToInvoice(
       return fail("Invalid quotation ID.");
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const [quote, existingInvoice] = await Promise.all([
-        tx.quote.findUnique({
-          where: { id: quoteId },
-          include: { items: { orderBy: { position: "asc" } } },
-        }),
-        tx.invoice.findFirst({
-          where: { quoteId },
-          select: { id: true, invoiceNumber: true },
-        }),
-      ]);
+    let result: { id: string; invoiceNumber: string } | null = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        result = await prisma.$transaction(async (tx) => {
+          const [quote, existingInvoice] = await Promise.all([
+            tx.quote.findUnique({
+              where: { id: quoteId },
+              include: { items: { orderBy: { position: "asc" } } },
+            }),
+            tx.invoice.findFirst({
+              where: { quoteId },
+              select: { id: true, invoiceNumber: true },
+            }),
+          ]);
 
-      if (!quote) {
-        throw new Error("Quotation not found.");
+          if (!quote) {
+            throw new Error("Quotation not found.");
+          }
+          if (existingInvoice) {
+            throw new Error(
+              `Quotation was already converted to invoice ${existingInvoice.invoiceNumber}.`
+            );
+          }
+          if (!quote.clientId) {
+            throw new Error("Please assign a client to this quotation before converting to an invoice.");
+          }
+          if (quote.currency.toUpperCase() !== "BDT") {
+            throw new Error("Only BDT (৳) quotations can be converted to invoices.");
+          }
+
+          const today = parseIsoDateOnly(getDhakaTodayIso());
+          const dueDate = addDaysToDateOnly(today, 15);
+          const invoiceNumber = await generateNextInvoiceNumber(tx, today);
+
+          const itemsToCreate =
+            quote.items.length > 0
+              ? quote.items.map((it, idx) => ({
+                  description: it.description,
+                  quantity: it.quantity,
+                  unitPrice: it.unitPrice,
+                  lineTotal: it.lineTotal,
+                  position: idx,
+                }))
+              : [
+                  {
+                    description: quote.title,
+                    quantity: toPrismaDecimal(1),
+                    unitPrice: quote.totalAmount,
+                    lineTotal: quote.totalAmount,
+                    position: 0,
+                  },
+                ];
+
+          const invoice = await tx.invoice.create({
+            data: {
+              invoiceNumber,
+              idempotencyKey: `quote_conv_${quote.id}`,
+              clientId: quote.clientId,
+              projectId: quote.projectId,
+              quoteId: quote.id,
+              title: quote.title,
+              currency: quote.currency,
+              subtotal: quote.subtotal,
+              discount: toPrismaDecimal(0),
+              taxRate: quote.taxRate,
+              tax: quote.taxAmount,
+              totalAmount: quote.totalAmount,
+              paidAmount: toPrismaDecimal(0),
+              issueDate: today,
+              dueDate,
+              status: "SENT",
+              notes: quote.notes,
+              createdById: ctx.userId,
+              items: { create: itemsToCreate },
+            },
+            select: { id: true, invoiceNumber: true },
+          });
+
+          await tx.quote.update({
+            where: { id: quote.id },
+            data: { status: "ACCEPTED" },
+          });
+
+          return invoice;
+        });
+        break;
+      } catch (err: unknown) {
+        if (isPrismaUniqueError(err) && attempt < 4) continue;
+        throw err;
       }
-      if (existingInvoice) {
-        throw new Error(
-          `Quotation was already converted to invoice ${existingInvoice.invoiceNumber}.`
-        );
-      }
-      if (!quote.clientId) {
-        throw new Error("Please assign a client to this quotation before converting to an invoice.");
-      }
-
-      const today = parseIsoDateOnly(getDhakaTodayIso());
-      const dueDate = addDaysToDateOnly(today, 15);
-      const invoiceNumber = await generateNextInvoiceNumber(tx, today);
-
-      const itemsToCreate =
-        quote.items.length > 0
-          ? quote.items.map((it, idx) => ({
-              description: it.description,
-              quantity: it.quantity,
-              unitPrice: it.unitPrice,
-              lineTotal: it.lineTotal,
-              position: idx,
-            }))
-          : [
-              {
-                description: quote.title,
-                quantity: toPrismaDecimal(1),
-                unitPrice: quote.totalAmount,
-                lineTotal: quote.totalAmount,
-                position: 0,
-              },
-            ];
-
-      const invoice = await tx.invoice.create({
-        data: {
-          invoiceNumber,
-          idempotencyKey: `quote_conv_${quote.id}`,
-          clientId: quote.clientId,
-          projectId: quote.projectId,
-          quoteId: quote.id,
-          title: quote.title,
-          currency: quote.currency,
-          subtotal: quote.subtotal,
-          discount: toPrismaDecimal(0),
-          taxRate: quote.taxRate,
-          tax: quote.taxAmount,
-          totalAmount: quote.totalAmount,
-          paidAmount: toPrismaDecimal(0),
-          issueDate: today,
-          dueDate,
-          status: "SENT",
-          notes: quote.notes,
-          createdById: ctx.userId,
-          items: { create: itemsToCreate },
-        },
-        select: { id: true, invoiceNumber: true },
-      });
-
-      await tx.quote.update({
-        where: { id: quote.id },
-        data: { status: "ACCEPTED" },
-      });
-
-      return invoice;
-    });
+    }
+    if (!result) return fail("Failed to allocate unique invoice number.");
 
     revalidatePath("/finance/quotes");
     revalidatePath("/finance/invoices");

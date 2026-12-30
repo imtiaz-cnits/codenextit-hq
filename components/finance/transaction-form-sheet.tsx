@@ -177,10 +177,12 @@ export function TransactionFormSheet({
     }
 
     setSubmitting(true);
+    const isLegacyNonBdt =
+      Boolean(editing) && editing!.currency.toUpperCase() !== "BDT";
     const payload = {
       type,
       amount: numericAmount,
-      currency,
+      ...(isLegacyNonBdt ? {} : { currency: "BDT" }),
       category: finalCategory,
       description,
       date: date || toLocalDateString(),
@@ -264,16 +266,18 @@ export function TransactionFormSheet({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger className="cursor-pointer">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BDT">BDT (৳)</SelectItem>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="tx-currency">Currency</Label>
+                  <Input
+                    id="tx-currency"
+                    value={
+                      editing && editing.currency.toUpperCase() !== "BDT"
+                        ? `${editing.currency} (Legacy — preserved)`
+                        : "BDT (৳)"
+                    }
+                    readOnly
+                    disabled
+                    placeholder="BDT (৳)"
+                  />
                 </div>
               </div>
 

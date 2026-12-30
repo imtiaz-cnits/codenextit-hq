@@ -113,7 +113,19 @@ export async function requireStaff(requestHeaders?: Headers): Promise<Authorized
     throw new AuthError("Unauthorized", 401);
   }
 
-  const access = await getEffectivePermissions(session.user.id);
+  const [access, userRecord] = await Promise.all([
+    getEffectivePermissions(session.user.id),
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { isActive: true },
+    }),
+  ]);
+
+  // Immediate deactivation check bypasses Better Auth's 5-minute cookieCache
+  if (!userRecord?.isActive) {
+    throw new AuthError("Unauthorized", 401);
+  }
+
   if (!access.isStaff) {
     throw new AuthError("Forbidden. Staff access required.", 403);
   }

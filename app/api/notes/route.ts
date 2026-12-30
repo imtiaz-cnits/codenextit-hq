@@ -147,6 +147,17 @@ export async function POST(req: NextRequest) {
     }
 
     const safeContent = sanitizeNoteHtml(v.content);
+    const rawAudioUrl = v.audioUrl ?? v.audio_url ?? null;
+    if (rawAudioUrl && !rawAudioUrl.trim().startsWith("/api/files/")) {
+      try {
+        const parsedUrl = new URL(rawAudioUrl.trim());
+        if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+          return NextResponse.json({ error: "Invalid audio URL scheme" }, { status: 400 });
+        }
+      } catch {
+        return NextResponse.json({ error: "Invalid audio URL" }, { status: 400 });
+      }
+    }
     const rawShares = v.sharedStaff ?? v.shared_staff ?? [];
 
     const created = await prisma.$transaction(async (tx) => {
@@ -211,8 +222,32 @@ export async function PUT(req: NextRequest) {
     }
 
     const nextFolder = v.folderId !== undefined ? v.folderId : v.folder_id;
+    if (nextFolder) {
+      const targetFolderPerm = await canAccessNoteFolder(
+        auth.userId,
+        nextFolder,
+        auth.access.isAdmin
+      );
+      if (targetFolderPerm !== "EDIT") {
+        return NextResponse.json(
+          { error: "Forbidden. You do not have edit access to the target folder." },
+          { status: 403 }
+        );
+      }
+    }
+
     const nextClient = v.clientId !== undefined ? v.clientId : v.client_id;
     const nextAudio = v.audioUrl !== undefined ? v.audioUrl : v.audio_url;
+    if (nextAudio && !nextAudio.trim().startsWith("/api/files/")) {
+      try {
+        const parsedUrl = new URL(nextAudio.trim());
+        if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+          return NextResponse.json({ error: "Invalid audio URL scheme" }, { status: 400 });
+        }
+      } catch {
+        return NextResponse.json({ error: "Invalid audio URL" }, { status: 400 });
+      }
+    }
     const rawShares = v.sharedStaff !== undefined ? v.sharedStaff : v.shared_staff;
 
     await prisma.$transaction(async (tx) => {

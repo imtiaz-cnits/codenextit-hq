@@ -166,7 +166,6 @@ export interface DashboardViewProps {
   canViewLicenses: boolean;
   canViewRenewals: boolean;
   revenueBDT: number;
-  revenueUSD: number;
   metrics: DashboardMetrics;
   employees: DashboardEmployeeItem[];
   currentEmployeeId: string | null;
@@ -261,7 +260,6 @@ export function DashboardView({
   canViewLicenses,
   canViewRenewals,
   revenueBDT,
-  revenueUSD,
   metrics,
   employees,
   currentEmployeeId,
@@ -643,14 +641,6 @@ export function DashboardView({
               icon={TrendingUp}
               accent="success"
               onClick={() => router.push("/finance/transactions")}
-            />
-            <KpiCard
-              label="Monthly Revenue (USD)"
-              value={formatCurrency(revenueUSD, "USD")}
-              delta="Collected USD total"
-              icon={TrendingUp}
-              accent="primary"
-              onClick={() => router.push("/finance/invoices")}
             />
             {canViewClients && (
               <KpiCard

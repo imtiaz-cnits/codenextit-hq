@@ -5,10 +5,15 @@ import { prisma } from "@/lib/prisma";
 import {
   hmacSha256Hex,
   isPrismaUniqueError,
+  serializeDecimal,
   timingSafeStringEqual,
   toPrismaDecimal,
 } from "@/lib/billing/helpers";
-import { settleVerifiedPayment } from "@/lib/billing/payment-settlement";
+import {
+  assertValidBdtPayment,
+  PaymentValidationError,
+  settleVerifiedPayment,
+} from "@/lib/billing/payment-settlement";
 
 const SUPPORTED_PROVIDERS = new Set(["bkash", "sslcommerz", "generic"]);
 
@@ -27,6 +32,7 @@ const webhookPayloadSchema = z
     invoiceId: z.string().uuid().optional(),
     invoiceNumber: z.string().trim().min(1).max(64).optional(),
     amount: z.coerce.number().positive("Payment amount must be positive"),
+    currency: z.string().trim().min(3).max(10).optional(),
     gatewayRef: z.string().trim().min(1, "gatewayRef is required").max(191),
     trxId: z.string().trim().max(128).optional().nullable(),
     senderAccount: z.string().trim().max(100).optional().nullable(),
@@ -102,6 +108,14 @@ export async function POST(
     }
 
     const input = parsed.data;
+    const normalizedCurrency = (input.currency ?? "BDT").trim().toUpperCase();
+    if (normalizedCurrency !== "BDT") {
+      return NextResponse.json(
+        { error: `Only BDT (৳) payments are supported (received ${normalizedCurrency})` },
+        { status: 400 }
+      );
+    }
+
     const normalizedGatewayRef = `${provider}:${input.gatewayRef}`;
 
     // Strict idempotency check by unique gatewayRef
@@ -123,29 +137,83 @@ export async function POST(
         );
       }
 
-      const settledExisting = await settleVerifiedPayment(existingPayment.id, null);
-      return NextResponse.json(
-        { ok: true, idempotent: true, settlement: settledExisting },
-        { status: 200 }
-      );
+      if (existingPayment.verificationStatus === "REJECTED") {
+        return NextResponse.json(
+          { error: "Payment with this gatewayRef was previously rejected" },
+          { status: 409 }
+        );
+      }
+
+      try {
+        const settledExisting = await settleVerifiedPayment(existingPayment.id, null);
+        return NextResponse.json(
+          { ok: true, idempotent: true, settlement: settledExisting },
+          { status: 200 }
+        );
+      } catch (err: unknown) {
+        if (err instanceof PaymentValidationError) {
+          return NextResponse.json({ error: err.message }, { status: 409 });
+        }
+        throw err;
+      }
     }
 
     const invoice = input.invoiceId
       ? await prisma.invoice.findUnique({
           where: { id: input.invoiceId },
-          select: { id: true, clientId: true, currency: true, status: true },
+          select: {
+            id: true,
+            invoiceNumber: true,
+            clientId: true,
+            currency: true,
+            status: true,
+            totalAmount: true,
+            paidAmount: true,
+          },
         })
       : await prisma.invoice.findUnique({
           where: { invoiceNumber: input.invoiceNumber! },
-          select: { id: true, clientId: true, currency: true, status: true },
+          select: {
+            id: true,
+            invoiceNumber: true,
+            clientId: true,
+            currency: true,
+            status: true,
+            totalAmount: true,
+            paidAmount: true,
+          },
         });
 
     if (!invoice) {
       return NextResponse.json({ error: "Target invoice not found" }, { status: 404 });
     }
 
-    if (invoice.status === "VOID") {
-      return NextResponse.json({ error: "Cannot settle payment for a VOID invoice" }, { status: 409 });
+    const verifiedAgg = await prisma.payment.aggregate({
+      where: {
+        invoiceId: invoice.id,
+        verificationStatus: "VERIFIED",
+      },
+      _sum: { amount: true },
+    });
+
+    try {
+      assertValidBdtPayment({
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceStatus: invoice.status,
+        invoiceCurrency: invoice.currency,
+        invoiceTotal: serializeDecimal(invoice.totalAmount),
+        invoicePaid: Math.max(
+          serializeDecimal(invoice.paidAmount),
+          serializeDecimal(verifiedAgg._sum.amount)
+        ),
+        paymentAmount: input.amount,
+        paymentCurrency: normalizedCurrency,
+      });
+    } catch (err: unknown) {
+      if (err instanceof PaymentValidationError) {
+        return NextResponse.json({ error: err.message }, { status: 409 });
+      }
+      throw err;
     }
 
     const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
@@ -159,7 +227,7 @@ export async function POST(
           invoiceId: invoice.id,
           clientId: invoice.clientId,
           amount: toPrismaDecimal(input.amount),
-          currency: invoice.currency,
+          currency: "BDT",
           method: input.method ?? resolveDefaultMethod(provider),
           source: "AUTO_GATEWAY",
           verificationStatus: "PENDING",
@@ -177,9 +245,15 @@ export async function POST(
       if (isPrismaUniqueError(err)) {
         const raced = await prisma.payment.findUnique({
           where: { gatewayRef: normalizedGatewayRef },
-          select: { id: true, invoiceId: true },
+          select: { id: true, invoiceId: true, verificationStatus: true },
         });
         if (raced) {
+          if (raced.verificationStatus === "REJECTED") {
+            return NextResponse.json(
+              { error: "Payment with this gatewayRef was previously rejected" },
+              { status: 409 }
+            );
+          }
           return NextResponse.json(
             {
               ok: true,
@@ -194,17 +268,23 @@ export async function POST(
       throw err;
     }
 
-    const settlement = await settleVerifiedPayment(paymentId, null);
-
-    return NextResponse.json(
-      {
-        ok: true,
-        idempotent: false,
-        provider,
-        settlement,
-      },
-      { status: 200 }
-    );
+    try {
+      const settlement = await settleVerifiedPayment(paymentId, null);
+      return NextResponse.json(
+        {
+          ok: true,
+          idempotent: false,
+          provider,
+          settlement,
+        },
+        { status: 200 }
+      );
+    } catch (err: unknown) {
+      if (err instanceof PaymentValidationError) {
+        return NextResponse.json({ error: err.message }, { status: 409 });
+      }
+      throw err;
+    }
   } catch (err: unknown) {
     console.error("POST /api/webhooks/payments/[provider] error:", err);
     return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 });

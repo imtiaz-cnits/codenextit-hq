@@ -149,15 +149,24 @@ export async function PUT(req: NextRequest) {
     const nextParent =
       v.parentId !== undefined ? v.parentId : v.parent_id !== undefined ? v.parent_id : undefined;
 
-    const [perm, isCycle] = await Promise.all([
+    const [perm, isCycle, targetParentPerm] = await Promise.all([
       canAccessNoteFolder(auth.userId, v.id, auth.access.isAdmin),
       nextParent !== undefined
         ? wouldCreateNoteFolderCycle(v.id, nextParent)
         : Promise.resolve(false),
+      nextParent
+        ? canAccessNoteFolder(auth.userId, nextParent, auth.access.isAdmin)
+        : Promise.resolve("EDIT" as const),
     ]);
 
     if (perm !== "EDIT") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (nextParent && targetParentPerm !== "EDIT") {
+      return NextResponse.json(
+        { error: "Forbidden. You do not have edit access to the target parent folder." },
+        { status: 403 }
+      );
     }
     if (isCycle) {
       return NextResponse.json(

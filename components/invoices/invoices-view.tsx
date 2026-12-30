@@ -120,21 +120,17 @@ export function InvoicesView({
 
   const kpis = useMemo(() => {
     const nonVoid = invoices.filter((i) => i.status !== "VOID");
-    const byCurrency = nonVoid.reduce<
-      Record<string, { billed: number; collected: number; outstanding: number; overdue: number }>
-    >((acc, inv) => {
-      if (!acc[inv.currency]) {
-        acc[inv.currency] = { billed: 0, collected: 0, outstanding: 0, overdue: 0 };
-      }
-      acc[inv.currency].billed += inv.totalAmount;
-      acc[inv.currency].collected += inv.paidAmount;
-      acc[inv.currency].outstanding += inv.dueAmount;
-      if (inv.status === "OVERDUE") acc[inv.currency].overdue += inv.dueAmount;
-      return acc;
-    }, {});
-
-    const bdt = byCurrency["BDT"] ?? { billed: 0, collected: 0, outstanding: 0, overdue: 0 };
-    const usd = byCurrency["USD"] ?? { billed: 0, collected: 0, outstanding: 0, overdue: 0 };
+    const bdtInvoices = nonVoid.filter((i) => i.currency.toUpperCase() === "BDT");
+    const bdt = bdtInvoices.reduce(
+      (acc, inv) => {
+        acc.billed += inv.totalAmount;
+        acc.collected += inv.paidAmount;
+        acc.outstanding += inv.dueAmount;
+        if (inv.status === "OVERDUE") acc.overdue += inv.dueAmount;
+        return acc;
+      },
+      { billed: 0, collected: 0, outstanding: 0, overdue: 0 }
+    );
     const overdueCount = nonVoid.filter((i) => i.status === "OVERDUE").length;
     const unpaidCount = nonVoid.filter(
       (i) => i.status === "SENT" || i.status === "PARTIAL"
@@ -148,7 +144,6 @@ export function InvoicesView({
 
     return {
       bdt,
-      usd,
       overdueCount,
       unpaidCount,
       paidCount,
@@ -261,7 +256,7 @@ export function InvoicesView({
                 </Badge>
               </div>
               <p className="text-sm text-white/85 mt-0.5">
-                Multi-currency billing, payment collection, and client proof verification.
+                BDT (৳) billing, payment collection, and client proof verification.
               </p>
             </div>
           </div>
@@ -327,11 +322,6 @@ export function InvoicesView({
                 <p className="text-2xl font-bold font-mono tabular-nums tracking-tight text-emerald-600 dark:text-emerald-400 mt-1">
                   {formatCurrency(kpis.bdt.collected, "BDT")}
                 </p>
-                {kpis.usd.collected > 0 && (
-                  <p className="text-[11px] font-mono tabular-nums text-muted-foreground mt-0.5">
-                    + {formatCurrency(kpis.usd.collected, "USD")}
-                  </p>
-                )}
               </div>
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition-transform duration-300 group-hover:scale-105">
                 <TrendingUp className="h-4 w-4" />
@@ -395,11 +385,6 @@ export function InvoicesView({
                 <p className="text-2xl font-bold font-mono tabular-nums tracking-tight mt-1">
                   {formatCurrency(kpis.bdt.billed, "BDT")}
                 </p>
-                {kpis.usd.billed > 0 && (
-                  <p className="text-[11px] font-mono tabular-nums text-muted-foreground mt-0.5">
-                    USD: {formatCurrency(kpis.usd.billed, "USD")}
-                  </p>
-                )}
               </div>
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground/80 transition-transform duration-300 group-hover:scale-105 group-hover:bg-primary/12 group-hover:text-primary">
                 <Receipt className="h-4 w-4" />
