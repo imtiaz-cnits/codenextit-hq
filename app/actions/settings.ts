@@ -1,6 +1,5 @@
 "use server";
 
-import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { z } from "zod";
@@ -97,7 +96,12 @@ const updateWorkspaceSchema = z.object({
   footerNote: optionalTrimmed(2000),
   paymentInstructions: optionalTrimmed(4000),
   terms: optionalTrimmed(4000),
-  currencyCode: z.string().trim().min(3).max(10).default("BDT"),
+  currencyCode: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .default("BDT"),
   vatRate: z.coerce.number().min(0).max(100).default(15),
   timezone: z.string().trim().min(2).max(64).default("Asia/Dhaka"),
   officeStart: z.string().trim().min(4).max(16).default("11:00"),
@@ -162,16 +166,6 @@ export interface SerializedWorkspaceAdminSettings {
   officeStart: string;
   officeEnd: string;
   weekendDay: number;
-  ticketWebhookEnabled: boolean;
-  hasTicketWebhookSecret: boolean;
-  ticketWebhookSecretMasked: string;
-  ticketWebhookRotatedAt: string | null;
-}
-
-function maskSecret(secret: string | null): string {
-  if (!secret) return "";
-  if (secret.length <= 10) return "••••••••";
-  return `${secret.slice(0, 6)}••••••••••••••••${secret.slice(-4)}`;
 }
 
 export async function getMyProfile(): Promise<ActionResult<SerializedMyProfile>> {
@@ -333,6 +327,15 @@ export async function changeMyPassword(
         },
       });
     }
+
+    // Revoke all sibling sessions while preserving the caller's active session
+    const currentSessionId = ctx.session.session.id;
+    await prisma.session.deleteMany({
+      where: {
+        userId: ctx.userId,
+        id: { not: currentSessionId },
+      },
+    });
 
     return ok({ changed: true });
   } catch (err: unknown) {
@@ -531,6 +534,11 @@ export async function updateUserRolesAndStatus(
       (ur) => ur.role.slug === "super_admin"
     );
     const requestedHasSuperAdmin = requestedRoles.some((r) => r.slug === "super_admin");
+    const requestedHasClient = requestedRoles.some((r) => r.slug === "client");
+
+    if (requestedHasClient && !data.clientId) {
+      return fail("Please select a linked Client for Client Portal accounts.");
+    }
 
     if (data.userId === ctx.userId && targetIsCurrentlySuperAdmin && !requestedHasSuperAdmin) {
       return fail("You cannot remove your own super_admin role.");
@@ -538,6 +546,20 @@ export async function updateUserRolesAndStatus(
 
     if (!ctx.access.isSuperAdmin && (targetIsCurrentlySuperAdmin || requestedHasSuperAdmin)) {
       return fail("Only a Super Admin can modify super_admin role assignments.");
+    }
+
+    // Protect the last active super_admin from demotion or deactivation
+    if (targetIsCurrentlySuperAdmin && (!data.isActive || !requestedHasSuperAdmin)) {
+      const otherActiveSuperAdmins = await prisma.user.count({
+        where: {
+          id: { not: data.userId },
+          isActive: true,
+          userRoles: { some: { role: { slug: "super_admin" } } },
+        },
+      });
+      if (otherActiveSuperAdmins < 1) {
+        return fail("Cannot deactivate or demote the last active Super Admin account.");
+      }
     }
 
     await prisma.$transaction(async (tx) => {
@@ -578,11 +600,14 @@ export async function toggleUserPermissionOverride(
   input: z.input<typeof toggleUserPermSchema>
 ): Promise<ActionResult<{ updated: true }>> {
   try {
-    await requireAdmin();
+    const ctx = await requireAdmin();
     const parsed = toggleUserPermSchema.safeParse(input);
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const { userId, moduleKey, isEnabled } = parsed.data;
+    if (!ctx.access.isSuperAdmin && userId === ctx.userId) {
+      return fail("Administrators cannot modify their own permission overrides.");
+    }
     await prisma.userPermission.upsert({
       where: { userId_moduleKey: { userId, moduleKey } },
       update: { isEnabled },
@@ -600,10 +625,13 @@ export async function resetUserPermissionOverride(
   input: z.input<typeof resetUserPermSchema>
 ): Promise<ActionResult<{ reset: true }>> {
   try {
-    await requireAdmin();
+    const ctx = await requireAdmin();
     const parsed = resetUserPermSchema.safeParse(input);
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
+    if (!ctx.access.isSuperAdmin && parsed.data.userId === ctx.userId) {
+      return fail("Administrators cannot reset their own permission overrides.");
+    }
     await prisma.userPermission.deleteMany({
       where: { userId: parsed.data.userId, moduleKey: parsed.data.moduleKey },
     });
@@ -746,10 +774,6 @@ export async function getWorkspaceAdminSettings(): Promise<
       officeStart: row?.officeStart ?? "11:00",
       officeEnd: row?.officeEnd ?? "20:00",
       weekendDay: row?.weekendDay ?? 5,
-      ticketWebhookEnabled: row?.ticketWebhookEnabled ?? false,
-      hasTicketWebhookSecret: Boolean(row?.ticketWebhookSecret),
-      ticketWebhookSecretMasked: maskSecret(row?.ticketWebhookSecret ?? null),
-      ticketWebhookRotatedAt: row?.ticketWebhookRotatedAt?.toISOString() ?? null,
     });
   } catch (err: unknown) {
     return handleActionError(err, "Failed to load workspace settings");
@@ -780,7 +804,7 @@ export async function updateWorkspaceSettings(
       footerNote: d.footerNote,
       paymentInstructions: d.paymentInstructions,
       terms: d.terms,
-      currencyCode: d.currencyCode.toUpperCase(),
+      currencyCode: "BDT",
       vatRate: toPrismaDecimal(d.vatRate),
       timezone: d.timezone,
       officeStart: d.officeStart,
@@ -802,67 +826,5 @@ export async function updateWorkspaceSettings(
     return ok({ updated: true });
   } catch (err: unknown) {
     return handleActionError(err, "Failed to save workspace settings");
-  }
-}
-
-export async function toggleTicketWebhook(
-  enabled: boolean
-): Promise<ActionResult<{ enabled: boolean }>> {
-  try {
-    await requireAdmin();
-    await prisma.workspaceSetting.upsert({
-      where: { singletonKey: "default" },
-      update: { ticketWebhookEnabled: enabled },
-      create: { singletonKey: "default", ticketWebhookEnabled: enabled },
-    });
-    revalidatePath("/settings");
-    return ok({ enabled });
-  } catch (err: unknown) {
-    return handleActionError(err, "Failed to update ticket webhook status");
-  }
-}
-
-export async function revealTicketWebhookSecret(): Promise<ActionResult<{ secret: string }>> {
-  try {
-    await requireAdmin();
-    const row = await prisma.workspaceSetting.findUnique({
-      where: { singletonKey: "default" },
-      select: { ticketWebhookSecret: true },
-    });
-    return ok({ secret: row?.ticketWebhookSecret ?? "" });
-  } catch (err: unknown) {
-    return handleActionError(err, "Failed to reveal ticket webhook secret");
-  }
-}
-
-export async function rotateTicketWebhookSecret(): Promise<
-  ActionResult<{ secret: string; masked: string; rotatedAt: string }>
-> {
-  try {
-    await requireAdmin();
-    const secret = crypto.randomBytes(32).toString("hex");
-    const rotatedAt = new Date();
-
-    await prisma.workspaceSetting.upsert({
-      where: { singletonKey: "default" },
-      update: {
-        ticketWebhookSecret: secret,
-        ticketWebhookRotatedAt: rotatedAt,
-      },
-      create: {
-        singletonKey: "default",
-        ticketWebhookSecret: secret,
-        ticketWebhookRotatedAt: rotatedAt,
-      },
-    });
-
-    revalidatePath("/settings");
-    return ok({
-      secret,
-      masked: maskSecret(secret),
-      rotatedAt: rotatedAt.toISOString(),
-    });
-  } catch (err: unknown) {
-    return handleActionError(err, "Failed to rotate ticket webhook secret");
   }
 }

@@ -118,82 +118,86 @@ export async function createInvoiceFromService(
     return { created: false, invoice: serializeInvoice(existing) };
   }
 
-  try {
-    const createdInvoice = await prisma.$transaction(async (tx) => {
-      const existingInTx = await tx.invoice.findUnique({
-        where: { idempotencyKey },
-      });
-      if (existingInTx) {
-        return { created: false, invoice: existingInTx };
-      }
-
-      const invoiceNumber = await generateNextInvoiceNumber(tx, today);
-      const amountDecimal = toPrismaDecimal(serializeDecimal(service.amount));
-      const cycleSuffix = service.billingCycle
-        ? `${service.billingCycle.replace(/_/g, " ")} · `
-        : "";
-      const dueDate = effectiveBillingDate;
-
-      const invoice = await tx.invoice.create({
-        data: {
-          invoiceNumber,
-          idempotencyKey,
-          clientId: service.clientId,
-          serviceId: service.id,
-          title: service.name,
-          currency: service.currency,
-          subtotal: amountDecimal,
-          discount: toPrismaDecimal(0),
-          taxRate: toPrismaDecimal(0),
-          tax: toPrismaDecimal(0),
-          totalAmount: amountDecimal,
-          paidAmount: toPrismaDecimal(0),
-          issueDate: today,
-          dueDate,
-          status: "SENT",
-          createdById,
-          items: {
-            create: [
-              {
-                description: `${service.name} (${cycleSuffix}Cycle ${formatDateOnlyIso(effectiveBillingDate)})`,
-                quantity: toPrismaDecimal(1),
-                unitPrice: amountDecimal,
-                lineTotal: amountDecimal,
-                position: 0,
-              },
-            ],
-          },
-        },
-      });
-
-      if (service.billingType === "RECURRING" && service.billingCycle) {
-        const nextDate = addBillingCycle(effectiveBillingDate, service.billingCycle);
-        await tx.clientService.update({
-          where: { id: service.id },
-          data: { nextBillingDate: nextDate },
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const createdInvoice = await prisma.$transaction(async (tx) => {
+        const existingInTx = await tx.invoice.findUnique({
+          where: { idempotencyKey },
         });
-      }
+        if (existingInTx) {
+          return { created: false, invoice: existingInTx };
+        }
 
-      await evaluateServiceLicenseState(service.id, tx);
+        const invoiceNumber = await generateNextInvoiceNumber(tx, today);
+        const amountDecimal = toPrismaDecimal(serializeDecimal(service.amount));
+        const cycleSuffix = service.billingCycle
+          ? `${service.billingCycle.replace(/_/g, " ")} · `
+          : "";
+        const dueDate = effectiveBillingDate;
 
-      return { created: true, invoice };
-    });
+        const invoice = await tx.invoice.create({
+          data: {
+            invoiceNumber,
+            idempotencyKey,
+            clientId: service.clientId,
+            serviceId: service.id,
+            title: service.name,
+            currency: service.currency,
+            subtotal: amountDecimal,
+            discount: toPrismaDecimal(0),
+            taxRate: toPrismaDecimal(0),
+            tax: toPrismaDecimal(0),
+            totalAmount: amountDecimal,
+            paidAmount: toPrismaDecimal(0),
+            issueDate: today,
+            dueDate,
+            status: "SENT",
+            createdById,
+            items: {
+              create: [
+                {
+                  description: `${service.name} (${cycleSuffix}Cycle ${formatDateOnlyIso(effectiveBillingDate)})`,
+                  quantity: toPrismaDecimal(1),
+                  unitPrice: amountDecimal,
+                  lineTotal: amountDecimal,
+                  position: 0,
+                },
+              ],
+            },
+          },
+        });
 
-    return {
-      created: createdInvoice.created,
-      invoice: serializeInvoice(createdInvoice.invoice),
-    };
-  } catch (err: unknown) {
-    if (isPrismaUniqueError(err)) {
-      const raced = await prisma.invoice.findUnique({
-        where: { idempotencyKey },
+        if (service.billingType === "RECURRING" && service.billingCycle) {
+          const nextDate = addBillingCycle(effectiveBillingDate, service.billingCycle);
+          await tx.clientService.update({
+            where: { id: service.id },
+            data: { nextBillingDate: nextDate },
+          });
+        }
+
+        await evaluateServiceLicenseState(service.id, tx);
+
+        return { created: true, invoice };
       });
-      if (raced) {
-        return { created: false, invoice: serializeInvoice(raced) };
+
+      return {
+        created: createdInvoice.created,
+        invoice: serializeInvoice(createdInvoice.invoice),
+      };
+    } catch (err: unknown) {
+      if (isPrismaUniqueError(err)) {
+        const raced = await prisma.invoice.findUnique({
+          where: { idempotencyKey },
+        });
+        if (raced) {
+          return { created: false, invoice: serializeInvoice(raced) };
+        }
+        if (attempt < 4) continue;
       }
+      throw err;
     }
-    throw err;
   }
+  throw new Error("Could not allocate a unique invoice number after retries.");
 }
 
 /**
@@ -213,121 +217,125 @@ export async function createInvoiceFromInstallment(
     return { created: false, invoice: serializeInvoice(existingByKey) };
   }
 
-  try {
-    const result = await prisma.$transaction(async (tx) => {
-      const installment = await tx.projectInstallment.findUnique({
-        where: { id: installmentId },
-        include: {
-          service: {
-            select: {
-              id: true,
-              clientId: true,
-              name: true,
-              currency: true,
-              status: true,
-            },
-          },
-          invoice: true,
-        },
-      });
-
-      if (!installment) {
-        throw new Error("Project installment not found.");
-      }
-
-      if (installment.invoice) {
-        return { created: false, invoice: installment.invoice };
-      }
-
-      if (installment.status === "CANCELLED") {
-        throw new Error("Cannot generate an invoice for a cancelled installment.");
-      }
-
-      if (installment.status === "PAID") {
-        throw new Error("Installment is already marked as PAID.");
-      }
-
-      const existingInTx = await tx.invoice.findUnique({
-        where: { idempotencyKey },
-      });
-      if (existingInTx) {
-        if (!installment.invoiceId) {
-          await tx.projectInstallment.update({
-            where: { id: installment.id },
-            data: {
-              invoiceId: existingInTx.id,
-              status: existingInTx.status === "PAID" ? "PAID" : "INVOICED",
-            },
-          });
-        }
-        return { created: false, invoice: existingInTx };
-      }
-
-      const today = parseIsoDateOnly(getDhakaTodayIso());
-      const invoiceNumber = await generateNextInvoiceNumber(tx, today);
-      const amountDecimal = toPrismaDecimal(serializeDecimal(installment.amount));
-      const dueDate = installment.dueDate
-        ? parseIsoDateOnly(installment.dueDate)
-        : addDaysToDateOnly(today, 7);
-
-      const invoice = await tx.invoice.create({
-        data: {
-          invoiceNumber,
-          idempotencyKey,
-          clientId: installment.service.clientId,
-          serviceId: installment.service.id,
-          title: `${installment.service.name} — ${installment.title}`,
-          currency: installment.service.currency,
-          subtotal: amountDecimal,
-          discount: toPrismaDecimal(0),
-          taxRate: toPrismaDecimal(0),
-          tax: toPrismaDecimal(0),
-          totalAmount: amountDecimal,
-          paidAmount: toPrismaDecimal(0),
-          issueDate: today,
-          dueDate,
-          status: "SENT",
-          createdById,
-          items: {
-            create: [
-              {
-                description: `${installment.service.name} — Installment #${installment.sequenceNo}: ${installment.title}`,
-                quantity: toPrismaDecimal(1),
-                unitPrice: amountDecimal,
-                lineTotal: amountDecimal,
-                position: 0,
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        const installment = await tx.projectInstallment.findUnique({
+          where: { id: installmentId },
+          include: {
+            service: {
+              select: {
+                id: true,
+                clientId: true,
+                name: true,
+                currency: true,
+                status: true,
               },
-            ],
+            },
+            invoice: true,
           },
-        },
+        });
+
+        if (!installment) {
+          throw new Error("Project installment not found.");
+        }
+
+        if (installment.invoice) {
+          return { created: false, invoice: installment.invoice };
+        }
+
+        if (installment.status === "CANCELLED") {
+          throw new Error("Cannot generate an invoice for a cancelled installment.");
+        }
+
+        if (installment.status === "PAID") {
+          throw new Error("Installment is already marked as PAID.");
+        }
+
+        const existingInTx = await tx.invoice.findUnique({
+          where: { idempotencyKey },
+        });
+        if (existingInTx) {
+          if (!installment.invoiceId) {
+            await tx.projectInstallment.update({
+              where: { id: installment.id },
+              data: {
+                invoiceId: existingInTx.id,
+                status: existingInTx.status === "PAID" ? "PAID" : "INVOICED",
+              },
+            });
+          }
+          return { created: false, invoice: existingInTx };
+        }
+
+        const today = parseIsoDateOnly(getDhakaTodayIso());
+        const invoiceNumber = await generateNextInvoiceNumber(tx, today);
+        const amountDecimal = toPrismaDecimal(serializeDecimal(installment.amount));
+        const dueDate = installment.dueDate
+          ? parseIsoDateOnly(installment.dueDate)
+          : addDaysToDateOnly(today, 7);
+
+        const invoice = await tx.invoice.create({
+          data: {
+            invoiceNumber,
+            idempotencyKey,
+            clientId: installment.service.clientId,
+            serviceId: installment.service.id,
+            title: `${installment.service.name} — ${installment.title}`,
+            currency: installment.service.currency,
+            subtotal: amountDecimal,
+            discount: toPrismaDecimal(0),
+            taxRate: toPrismaDecimal(0),
+            tax: toPrismaDecimal(0),
+            totalAmount: amountDecimal,
+            paidAmount: toPrismaDecimal(0),
+            issueDate: today,
+            dueDate,
+            status: "SENT",
+            createdById,
+            items: {
+              create: [
+                {
+                  description: `${installment.service.name} — Installment #${installment.sequenceNo}: ${installment.title}`,
+                  quantity: toPrismaDecimal(1),
+                  unitPrice: amountDecimal,
+                  lineTotal: amountDecimal,
+                  position: 0,
+                },
+              ],
+            },
+          },
+        });
+
+        await tx.projectInstallment.update({
+          where: { id: installment.id },
+          data: {
+            invoiceId: invoice.id,
+            status: "INVOICED",
+          },
+        });
+
+        await evaluateServiceLicenseState(installment.service.id, tx);
+
+        return { created: true, invoice };
       });
 
-      await tx.projectInstallment.update({
-        where: { id: installment.id },
-        data: {
-          invoiceId: invoice.id,
-          status: "INVOICED",
-        },
-      });
-
-      await evaluateServiceLicenseState(installment.service.id, tx);
-
-      return { created: true, invoice };
-    });
-
-    return {
-      created: result.created,
-      invoice: serializeInvoice(result.invoice),
-    };
-  } catch (err: unknown) {
-    if (isPrismaUniqueError(err)) {
-      const raced = await prisma.invoice.findUnique({
-        where: { idempotencyKey },
-      });
-      if (raced) {
-        return { created: false, invoice: serializeInvoice(raced) };
+      return {
+        created: result.created,
+        invoice: serializeInvoice(result.invoice),
+      };
+    } catch (err: unknown) {
+      if (isPrismaUniqueError(err)) {
+        const raced = await prisma.invoice.findUnique({
+          where: { idempotencyKey },
+        });
+        if (raced) {
+          return { created: false, invoice: serializeInvoice(raced) };
+        }
+        if (attempt < 4) continue;
       }
+      throw err;
     }
-    throw err;
   }
+  throw new Error("Could not allocate a unique invoice number after retries.");
 }

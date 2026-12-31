@@ -106,7 +106,7 @@ export function ServiceFormSheet({
       setNewServiceType("");
       setBillingType(editingService.billingType);
       setBillingCycle(editingService.billingCycle ?? "MONTHLY");
-      setCurrency(editingService.currency);
+      setCurrency("BDT");
       setAmount(String(editingService.amount));
       setStartDate(editingService.startDate);
       setNextBillingDate(editingService.nextBillingDate ?? "");
@@ -122,7 +122,7 @@ export function ServiceFormSheet({
       setNewServiceType("");
       setBillingType("RECURRING");
       setBillingCycle("MONTHLY");
-      setCurrency(clients[0]?.currency ?? "BDT");
+      setCurrency("BDT");
       setAmount("");
       setStartDate(today);
       setNextBillingDate(today);
@@ -323,15 +323,13 @@ export function ServiceFormSheet({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
                   <Label htmlFor="svc-currency">Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger id="svc-currency">
-                      <SelectValue placeholder="Currency" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BDT">BDT (৳)</SelectItem>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Input
+                    id="svc-currency"
+                    value="BDT (৳)"
+                    readOnly
+                    disabled
+                    placeholder="BDT (৳)"
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="svc-amount">Amount *</Label>

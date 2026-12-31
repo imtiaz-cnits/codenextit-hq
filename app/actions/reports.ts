@@ -49,13 +49,11 @@ export interface FinancialReportData {
   endDate: string;
   kpis: {
     totalClientDuesBDT: number;
-    totalClientDuesUSD: number;
     totalFounderDueBDT: number;
     currentMonthIncomeBDT: number;
     currentMonthExpenseBDT: number;
     currentMonthNetBDT: number;
     rangeExpenseTotalBDT: number;
-    rangeExpenseTotalUSD: number;
   };
   monthlyPnl: MonthlyPnlPoint[];
   expenseBreakdown: ExpenseBreakdownRow[];
@@ -98,6 +96,7 @@ export async function getFinancialReport(
       await Promise.all([
         prisma.transaction.findMany({
           where: {
+            currency: "BDT",
             type: { in: ["INCOME", "EXPENSE"] },
             date: { gte: twelveMonthsAgo },
           },
@@ -111,6 +110,7 @@ export async function getFinancialReport(
         }),
         prisma.transaction.findMany({
           where: {
+            currency: "BDT",
             type: "EXPENSE",
             date: { gte: rangeStart, lte: rangeEnd },
           },
@@ -122,6 +122,7 @@ export async function getFinancialReport(
         }),
         prisma.invoice.findMany({
           where: {
+            currency: "BDT",
             status: { in: ["SENT", "PARTIAL", "OVERDUE"] },
           },
           select: {
@@ -134,6 +135,7 @@ export async function getFinancialReport(
         }),
         prisma.transaction.findMany({
           where: {
+            currency: "BDT",
             type: { in: ["INVESTMENT", "FOUNDER_REPAYMENT"] },
           },
           select: {
@@ -161,20 +163,19 @@ export async function getFinancialReport(
       a.month.localeCompare(b.month)
     );
 
-    // 2. Expense Breakdown by category & currency
+    // 2. Expense Breakdown by category (BDT only)
     const expMap = new Map<string, ExpenseBreakdownRow>();
     let rangeExpenseTotalBDT = 0;
-    let rangeExpenseTotalUSD = 0;
 
     for (const tx of rangeExpenses) {
+      if (tx.currency !== "BDT") continue;
       const amt = serializeDecimal(tx.amount);
-      if (tx.currency === "USD") rangeExpenseTotalUSD = toMoney(rangeExpenseTotalUSD + amt);
-      else rangeExpenseTotalBDT = toMoney(rangeExpenseTotalBDT + amt);
+      rangeExpenseTotalBDT = toMoney(rangeExpenseTotalBDT + amt);
 
-      const key = `${tx.category}__${tx.currency}`;
+      const key = `${tx.category}__BDT`;
       const existing = expMap.get(key) ?? {
         category: tx.category,
-        currency: tx.currency,
+        currency: "BDT",
         totalAmount: 0,
         count: 0,
       };
@@ -186,25 +187,24 @@ export async function getFinancialReport(
       (a, b) => b.totalAmount - a.totalAmount
     );
 
-    // 3. Client Outstanding Dues grouped by clientId + currency
+    // 3. Client Outstanding Dues grouped by clientId (BDT only)
     const dueMap = new Map<string, ClientDueRow>();
     let totalClientDuesBDT = 0;
-    let totalClientDuesUSD = 0;
 
     for (const inv of activeInvoices) {
+      if (inv.currency !== "BDT") continue;
       const total = serializeDecimal(inv.totalAmount);
       const paid = serializeDecimal(inv.paidAmount);
       const due = toMoney(Math.max(0, total - paid));
       if (due <= 0) continue;
 
-      if (inv.currency === "USD") totalClientDuesUSD = toMoney(totalClientDuesUSD + due);
-      else totalClientDuesBDT = toMoney(totalClientDuesBDT + due);
+      totalClientDuesBDT = toMoney(totalClientDuesBDT + due);
 
-      const key = `${inv.clientId}__${inv.currency}`;
+      const key = `${inv.clientId}__BDT`;
       const current = dueMap.get(key) ?? {
         clientId: inv.clientId,
         companyName: inv.client.companyName,
-        currency: inv.currency,
+        currency: "BDT",
         totalInvoiced: 0,
         totalPaid: 0,
         outstandingDue: 0,
@@ -254,13 +254,11 @@ export async function getFinancialReport(
       endDate: endDateStr,
       kpis: {
         totalClientDuesBDT,
-        totalClientDuesUSD,
         totalFounderDueBDT,
         currentMonthIncomeBDT: currentMonthEntry?.income ?? 0,
         currentMonthExpenseBDT: currentMonthEntry?.expense ?? 0,
         currentMonthNetBDT: currentMonthEntry?.net ?? 0,
         rangeExpenseTotalBDT,
-        rangeExpenseTotalUSD,
       },
       monthlyPnl,
       expenseBreakdown,

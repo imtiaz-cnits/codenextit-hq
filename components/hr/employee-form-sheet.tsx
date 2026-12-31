@@ -364,7 +364,7 @@ export function EmployeeFormSheet({
                   <Label htmlFor="emp-salary">Base Monthly Salary</Label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">
-                      {currency === "USD" ? "$" : "৳"}
+                      ৳
                     </span>
                     <Input
                       id="emp-salary"
@@ -379,16 +379,14 @@ export function EmployeeFormSheet({
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger className="cursor-pointer">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BDT">BDT (৳)</SelectItem>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="emp-currency">Currency</Label>
+                  <Input
+                    id="emp-currency"
+                    value="BDT (৳)"
+                    readOnly
+                    disabled
+                    placeholder="BDT (৳)"
+                  />
                 </div>
               </div>
 

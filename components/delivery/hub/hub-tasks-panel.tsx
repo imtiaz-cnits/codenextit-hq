@@ -194,7 +194,7 @@ export function HubTasksPanel({
         const file = optimized.file;
         const fd = new FormData();
         fd.append("file", file);
-        fd.append("scope", "GENERAL");
+        fd.append("scope", "PROJECT_ATTACHMENT");
         fd.append("entityId", projectId);
         const res = await fetch("/api/files/upload", {
           method: "POST",
@@ -332,7 +332,7 @@ export function HubTasksPanel({
         const file = optimized.file;
         const fd = new FormData();
         fd.append("file", file);
-        fd.append("scope", "GENERAL");
+        fd.append("scope", "PROJECT_ATTACHMENT");
         fd.append("entityId", projectId);
         const res = await fetch("/api/files/upload", {
           method: "POST",

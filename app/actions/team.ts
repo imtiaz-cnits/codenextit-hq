@@ -345,7 +345,7 @@ export async function toggleEmployeeStatus(
   status: EmployeeStatus
 ): Promise<ActionResult<{ id: string; status: EmployeeStatus }>> {
   try {
-    await requireAdmin();
+    const ctx = await requireAdmin();
     const parsed = z
       .object({
         id: z.string().uuid(),
@@ -354,13 +354,64 @@ export async function toggleEmployeeStatus(
       .safeParse({ id, status });
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
-    await prisma.employee.update({
+    const target = await prisma.employee.findUnique({
       where: { id: parsed.data.id },
-      data: { status: parsed.data.status },
+      select: {
+        id: true,
+        userId: true,
+        user: {
+          select: {
+            userRoles: { select: { role: { select: { slug: true } } } },
+          },
+        },
+      },
+    });
+    if (!target) return fail("Employee not found.");
+
+    const isDisabling =
+      parsed.data.status === "DISABLED" || parsed.data.status === "TERMINATED";
+
+    if (isDisabling && target.userId) {
+      if (target.userId === ctx.userId) {
+        return fail("You cannot disable your own linked account.");
+      }
+      const targetIsSuperAdmin = Boolean(
+        target.user?.userRoles.some((ur) => ur.role.slug === "super_admin")
+      );
+      if (targetIsSuperAdmin) {
+        const otherActiveSuperAdmins = await prisma.user.count({
+          where: {
+            id: { not: target.userId },
+            isActive: true,
+            userRoles: { some: { role: { slug: "super_admin" } } },
+          },
+        });
+        if (otherActiveSuperAdmins < 1) {
+          return fail("Cannot disable the last active Super Admin account.");
+        }
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.employee.update({
+        where: { id: parsed.data.id },
+        data: { status: parsed.data.status },
+      });
+
+      if (target.userId && isDisabling) {
+        await tx.user.update({
+          where: { id: target.userId },
+          data: { isActive: false },
+        });
+        await tx.session.deleteMany({
+          where: { userId: target.userId },
+        });
+      }
     });
 
     revalidatePath("/team");
     revalidatePath("/attendance");
+    revalidatePath("/settings");
     return ok(parsed.data);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to update employee status");
@@ -369,13 +420,60 @@ export async function toggleEmployeeStatus(
 
 export async function deleteEmployee(id: string): Promise<ActionResult<{ deleted: true }>> {
   try {
-    await requireAdmin();
+    const ctx = await requireAdmin();
     if (!z.string().uuid().safeParse(id).success) return fail("Invalid employee ID.");
 
-    await prisma.employee.delete({ where: { id } });
+    const target = await prisma.employee.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        userId: true,
+        user: {
+          select: {
+            userRoles: { select: { role: { select: { slug: true } } } },
+          },
+        },
+      },
+    });
+    if (!target) return fail("Employee not found.");
+
+    if (target.userId) {
+      if (target.userId === ctx.userId) {
+        return fail("You cannot delete your own linked employee profile.");
+      }
+      const targetIsSuperAdmin = Boolean(
+        target.user?.userRoles.some((ur) => ur.role.slug === "super_admin")
+      );
+      if (targetIsSuperAdmin) {
+        const otherActiveSuperAdmins = await prisma.user.count({
+          where: {
+            id: { not: target.userId },
+            isActive: true,
+            userRoles: { some: { role: { slug: "super_admin" } } },
+          },
+        });
+        if (otherActiveSuperAdmins < 1) {
+          return fail("Cannot delete the last active Super Admin's employee profile.");
+        }
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (target.userId) {
+        await tx.user.update({
+          where: { id: target.userId },
+          data: { isActive: false },
+        });
+        await tx.session.deleteMany({
+          where: { userId: target.userId },
+        });
+      }
+      await tx.employee.delete({ where: { id } });
+    });
 
     revalidatePath("/team");
     revalidatePath("/attendance");
+    revalidatePath("/settings");
     revalidatePath("/dashboard");
     return ok({ deleted: true });
   } catch (err: unknown) {

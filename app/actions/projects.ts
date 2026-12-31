@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { Prisma, ProjectCategory, ProjectStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { canAccessProject, filterAccessibleProjects } from "@/lib/projects/access";
 import { requireModule } from "@/lib/rbac";
 import {
   diffCalendarDays,
@@ -100,7 +101,12 @@ const projectFormSchema = z.object({
   category: z.nativeEnum(ProjectCategory).default(ProjectCategory.OTHER),
   status: z.nativeEnum(ProjectStatus).default(ProjectStatus.PLANNING),
   budget: z.coerce.number().min(0).max(1000000000).default(0),
-  currency: z.string().trim().min(3).max(10).default("BDT"),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .default("BDT"),
   progress: z.coerce.number().int().min(0).max(100).default(0),
   deadline: z
     .string()
@@ -183,6 +189,9 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
       }
     }
 
+    const projectsAccessible = await filterAccessibleProjects(auth, projectsRaw);
+    const accessibleIds = projectsAccessible.map((p) => p.id);
+
     // Fetch Project Hub summaries gracefully so /projects still loads before SQL migration
     const todayDoneMap = new Map<string, number>();
     const todayTotalMap = new Map<string, number>();
@@ -199,19 +208,26 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
       ) {
         throw new Error("Project Hub Prisma delegates not loaded yet");
       }
-      const [allDailyTasks, readStates, recentMessages] = await Promise.all([
-        prisma.projectDailyTask.findMany({
-          select: { projectId: true, status: true, taskDate: true },
-        }),
-        prisma.projectReadState.findMany({
-          where: { userId: auth.userId },
-          select: { projectId: true, lastReadAt: true },
-        }),
-        prisma.projectMessage.findMany({
-          where: { senderId: { not: auth.userId } },
-          select: { projectId: true, createdAt: true },
-        }),
-      ]);
+      const [allDailyTasks, readStates, recentMessages] =
+        accessibleIds.length > 0
+          ? await Promise.all([
+              prisma.projectDailyTask.findMany({
+                where: { projectId: { in: accessibleIds } },
+                select: { projectId: true, status: true, taskDate: true },
+              }),
+              prisma.projectReadState.findMany({
+                where: { userId: auth.userId, projectId: { in: accessibleIds } },
+                select: { projectId: true, lastReadAt: true },
+              }),
+              prisma.projectMessage.findMany({
+                where: {
+                  projectId: { in: accessibleIds },
+                  senderId: { not: auth.userId },
+                },
+                select: { projectId: true, createdAt: true },
+              }),
+            ])
+          : [[], [], []];
 
       const todayTime = todayDateOnly.getTime();
       for (const dt of allDailyTasks) {
@@ -266,7 +282,7 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
       }
     }
 
-    const projects: ProjectDto[] = projectsRaw.map((p) => {
+    const projects: ProjectDto[] = projectsAccessible.map((p) => {
       const taskTotal = p.tasks.length;
       const taskDone = p.tasks.filter((t) => t.status === "DONE").length;
       const totalSeconds = p.tasks.reduce(
@@ -335,11 +351,22 @@ export async function createProject(
   rawInput: z.input<typeof projectFormSchema>
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    await requireModule("projects");
+    const auth = await requireModule("projects");
     const parsed = projectFormSchema.safeParse(rawInput);
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const v = parsed.data;
+    const teamMembers = [...v.teamMembers];
+    if (!auth.access.isAdmin) {
+      const creator = await prisma.user.findUnique({
+        where: { id: auth.userId },
+        select: { name: true },
+      });
+      if (creator?.name && !teamMembers.includes(creator.name)) {
+        teamMembers.push(creator.name);
+      }
+    }
+
     const created = await prisma.project.create({
       data: {
         clientId: v.clientId || null,
@@ -348,10 +375,10 @@ export async function createProject(
         category: v.category,
         status: v.status,
         budget: toPrismaDecimal(v.budget),
-        currency: v.currency.toUpperCase(),
+        currency: "BDT",
         progress: v.progress,
         deadline: v.deadline ? parseIsoDateOnly(v.deadline) : null,
-        teamMembers: v.teamMembers as Prisma.InputJsonValue,
+        teamMembers: teamMembers as Prisma.InputJsonValue,
       },
       select: { id: true },
     });
@@ -369,12 +396,15 @@ export async function updateProject(
   rawInput: z.input<typeof projectFormSchema>
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    await requireModule("projects");
+    const auth = await requireModule("projects");
     const parsed = projectFormSchema.safeParse(rawInput);
     if (!parsed.success) return fail(formatZodError(parsed.error));
     const v = parsed.data;
     const projectId = v.id;
     if (!projectId) return fail("Project ID is required");
+
+    const allowed = await canAccessProject(auth, projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
 
     await prisma.project.update({
       where: { id: projectId },
@@ -385,7 +415,7 @@ export async function updateProject(
         category: v.category,
         status: v.status,
         budget: toPrismaDecimal(v.budget),
-        currency: v.currency.toUpperCase(),
+        currency: "BDT",
         progress: v.progress,
         deadline: v.deadline ? parseIsoDateOnly(v.deadline) : null,
         teamMembers: v.teamMembers as Prisma.InputJsonValue,
@@ -406,9 +436,12 @@ export async function updateProjectStatus(
   status: ProjectStatus
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    await requireModule("projects");
+    const auth = await requireModule("projects");
     const statusParsed = z.nativeEnum(ProjectStatus).safeParse(status);
     if (!id || !statusParsed.success) return fail("Invalid project status");
+
+    const allowed = await canAccessProject(auth, id);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
 
     await prisma.project.update({
       where: { id },
@@ -429,7 +462,10 @@ export async function updateProjectStatus(
 
 export async function deleteProject(id: string): Promise<ActionResult<{ id: string }>> {
   try {
-    await requireModule("projects");
+    const auth = await requireModule("projects");
+    if (!auth.access.isAdmin) {
+      return fail("Forbidden. Only administrators can delete projects.");
+    }
     if (!id) return fail("Project ID is required");
 
     await prisma.project.delete({ where: { id } });

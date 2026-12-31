@@ -38,7 +38,12 @@ const createServiceSchema = z
     serviceType: z.string().trim().min(1, "Service type is required").max(80),
     billingType: z.enum(BILLING_TYPE_VALUES),
     billingCycle: z.enum(BILLING_CYCLE_VALUES).optional().nullable(),
-    currency: z.string().trim().min(3).max(10).default("BDT"),
+    currency: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+      .default("BDT"),
     amount: z.coerce.number().positive("Service amount must be greater than 0"),
     startDate: z.string().trim().min(8, "Start date is required"),
     nextBillingDate: z.string().trim().optional().nullable(),
@@ -62,7 +67,12 @@ const updateServiceSchema = z.object({
   name: z.string().trim().min(1).max(191).optional(),
   serviceType: z.string().trim().min(1).max(80).optional(),
   billingCycle: z.enum(BILLING_CYCLE_VALUES).optional().nullable(),
-  currency: z.string().trim().min(3).max(10).optional(),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .optional(),
   amount: z.coerce.number().positive().optional(),
   nextBillingDate: z.string().trim().optional().nullable(),
   autoInvoiceDaysBefore: z.coerce.number().int().min(0).max(60).optional(),
@@ -274,7 +284,7 @@ export async function createClientService(
           serviceType: input.serviceType,
           billingType: input.billingType,
           billingCycle: input.billingType === "RECURRING" ? (input.billingCycle ?? null) : null,
-          currency: input.currency,
+          currency: "BDT",
           amount: toPrismaDecimal(input.amount),
           startDate,
           nextBillingDate,

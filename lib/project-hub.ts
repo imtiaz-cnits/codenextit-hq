@@ -286,12 +286,18 @@ export function formatChatTime(iso: string): string {
 
 export function isSingleBigEmoji(text: string): boolean {
   const trimmed = text.trim();
-  if (!trimmed || trimmed.length > 16) return false;
-  // Reject strings containing ASCII letters, digits, or standard punctuation
-  if (/[a-zA-Z0-9.,!?;:'"()[\]{}\-_+=@#$%^&*<>\\/|]/.test(trimmed)) {
+  if (!trimmed || trimmed.length > 24) return false;
+  // Require at least one real Unicode emoji/pictograph and disallow any letter/number/script text
+  if (!/\p{Extended_Pictographic}/u.test(trimmed)) {
     return false;
   }
-  return trimmed.length <= 12;
+  const stripped = trimmed.replace(
+    /[\p{Extended_Pictographic}\p{Emoji_Component}\u200d\ufe0e\ufe0f\s]/gu,
+    ""
+  );
+  if (stripped.length > 0) return false;
+  const emojiMatches = trimmed.match(/\p{Extended_Pictographic}/gu) ?? [];
+  return emojiMatches.length >= 1 && emojiMatches.length <= 3;
 }
 
 export interface StoredTaskAttachment {

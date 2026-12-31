@@ -38,14 +38,28 @@ const createClientSchema = z.object({
   source: optionalTrimmedString(80),
   billingModel: optionalTrimmedString(80),
   category: optionalTrimmedString(80),
-  currency: z.string().trim().min(3).max(10).default("BDT"),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .default("BDT"),
   notes: optionalTrimmedString(5000),
 });
 
-const updateClientSchema = createClientSchema.partial().extend({
-  id: z.string().uuid("Invalid client ID"),
-  status: z.enum(["active", "inactive", "archived"]).optional(),
-});
+const updateClientSchema = createClientSchema
+  .omit({ currency: true })
+  .partial()
+  .extend({
+    id: z.string().uuid("Invalid client ID"),
+    currency: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+      .optional(),
+    status: z.enum(["active", "inactive", "archived"]).optional(),
+  });
 
 const listClientsFilterSchema = z
   .object({
@@ -220,7 +234,7 @@ export async function listClients(
       }),
       prisma.invoice.groupBy({
         by: ["clientId"],
-        where: { status: { not: "VOID" } },
+        where: { currency: "BDT", status: { not: "VOID" } },
         _sum: { totalAmount: true, paidAmount: true },
       }),
     ]);
@@ -342,11 +356,11 @@ export async function getClientById(
         },
       }),
       prisma.invoice.aggregate({
-        where: { clientId: idCheck.data, status: { not: "VOID" } },
+        where: { clientId: idCheck.data, currency: "BDT", status: { not: "VOID" } },
         _sum: { totalAmount: true, paidAmount: true },
       }),
       prisma.payment.count({
-        where: { clientId: idCheck.data, verificationStatus: "PENDING" },
+        where: { clientId: idCheck.data, currency: "BDT", verificationStatus: "PENDING" },
       }),
       prisma.project.findMany({
         where: { clientId: idCheck.data },

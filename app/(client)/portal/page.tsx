@@ -22,7 +22,6 @@ export default async function ClientPortalHomePage() {
     servicesRaw,
     invoicesRaw,
     pendingProofCount,
-    openTicketsCount,
     domainsRaw,
   ] = await Promise.all([
     prisma.client.findUnique({
@@ -44,9 +43,6 @@ export default async function ClientPortalHomePage() {
     }),
     prisma.payment.count({
       where: { clientId: auth.clientId, verificationStatus: "PENDING" },
-    }),
-    prisma.ticket.count({
-      where: { clientId: auth.clientId, status: { notIn: ["RESOLVED", "CLOSED"] } },
     }),
     prisma.clientDomain.findMany({
       where: { clientId: auth.clientId },
@@ -111,7 +107,6 @@ export default async function ClientPortalHomePage() {
     })),
     invoiceStats: Array.from(invoiceGroups.values()),
     pendingProofCount,
-    openTicketsCount,
     expiringDomainsCount,
   };
 

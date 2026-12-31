@@ -1,5 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AuthError, requireStaff } from "@/lib/rbac";
+import { AuthError, requireModule } from "@/lib/rbac";
+
+const MAX_AUDIO_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+
+const ALLOWED_AUDIO_MIMES = new Set<string>([
+  "audio/webm",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/ogg",
+  "audio/wav",
+]);
 
 interface GeminiCandidatePart {
   text?: string;
@@ -15,12 +25,39 @@ interface GeminiResponsePayload {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireStaff(req.headers);
+    await requireModule("notes", req.headers);
 
-    const formData = await req.formData();
+    let formData: FormData;
+    try {
+      formData = await req.formData();
+    } catch {
+      return NextResponse.json({ error: "Invalid multipart/form-data body" }, { status: 400 });
+    }
+
     const fileEntry = formData.get("file");
     if (!(fileEntry instanceof File)) {
       return NextResponse.json({ error: "No audio file uploaded" }, { status: 400 });
+    }
+
+    if (fileEntry.size <= 0) {
+      return NextResponse.json({ error: "Uploaded audio file is empty" }, { status: 400 });
+    }
+
+    if (fileEntry.size > MAX_AUDIO_SIZE_BYTES) {
+      return NextResponse.json(
+        { error: "Audio file exceeds maximum allowed size of 15 MB" },
+        { status: 413 }
+      );
+    }
+
+    const normalizedMime = (fileEntry.type || "").split(";")[0].trim().toLowerCase();
+    if (!ALLOWED_AUDIO_MIMES.has(normalizedMime)) {
+      return NextResponse.json(
+        {
+          error: `Unsupported audio format "${normalizedMime || "unknown"}". Allowed: webm, mp4, mpeg, ogg, wav.`,
+        },
+        { status: 400 }
+      );
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
@@ -32,14 +69,22 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await fileEntry.arrayBuffer());
+    if (buffer.byteLength > MAX_AUDIO_SIZE_BYTES) {
+      return NextResponse.json(
+        { error: "Audio file exceeds maximum allowed size of 15 MB" },
+        { status: 413 }
+      );
+    }
     const base64Data = buffer.toString("base64");
-    const mimeType = fileEntry.type || "audio/webm";
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
         body: JSON.stringify({
           contents: [
             {
@@ -49,7 +94,7 @@ export async function POST(req: NextRequest) {
                 },
                 {
                   inlineData: {
-                    mimeType,
+                    mimeType: normalizedMime,
                     data: base64Data,
                   },
                 },

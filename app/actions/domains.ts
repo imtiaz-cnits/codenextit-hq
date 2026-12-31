@@ -35,19 +35,37 @@ const domainInputSchema = z.object({
   price: z
     .union([z.coerce.number().min(0), z.literal(""), z.null(), z.undefined()])
     .transform((v) => (v === "" || v === null || v === undefined ? null : Number(v))),
-  currency: z.string().trim().min(3).max(10).default("USD"),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .default("BDT"),
   notes: optionalTrimmed(3000),
 });
 
-const updateDomainSchema = domainInputSchema.extend({
-  id: z.string().uuid("Invalid domain ID"),
-});
+const updateDomainSchema = domainInputSchema
+  .omit({ currency: true })
+  .extend({
+    id: z.string().uuid("Invalid domain ID"),
+    currency: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+      .optional(),
+  });
 
 const renewDomainSchema = z.object({
   id: z.string().uuid("Invalid domain ID"),
   newRenewalDate: z.string().trim().min(8, "New renewal date is required"),
   cost: z.coerce.number().min(0).optional().nullable(),
-  currency: z.string().trim().min(3).max(10).default("USD"),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .default("BDT"),
   recordExpense: z.boolean().default(true),
   notes: optionalTrimmed(2000),
 });
@@ -164,7 +182,7 @@ export async function createDomain(
         reminderDays: d.reminderDays,
         autoRenew: d.autoRenew,
         price: d.price !== null ? toPrismaDecimal(d.price) : null,
-        currency: d.currency.toUpperCase(),
+        currency: "BDT",
         notes: encodedNotes,
         createdById: ctx.userId,
       },
@@ -205,7 +223,7 @@ export async function updateDomain(
           reminderDays: d.reminderDays,
           autoRenew: d.autoRenew,
           price: d.price !== null ? toPrismaDecimal(d.price) : null,
-          currency: d.currency.toUpperCase(),
+          ...(d.currency ? { currency: d.currency } : {}),
           notes: encodedNotes,
         },
       });
@@ -255,13 +273,13 @@ export async function renewDomain(
       });
       if (!domain) throw new Error("Domain not found.");
 
+      const isLegacyNonBdt = (domain.currency || "BDT").toUpperCase() !== "BDT";
       const effectiveCost =
         d.cost !== null && d.cost !== undefined
           ? d.cost
-          : domain.price !== null
+          : !isLegacyNonBdt && domain.price !== null
             ? serializeDecimal(domain.price)
             : 0;
-      const effectiveCurrency = (d.currency || domain.currency || "USD").toUpperCase();
       const mergedNotes = d.notes
         ? [domain.notes, `[Renewed ${formatDateOnlyIso(todayDate)}] ${d.notes}`]
             .filter(Boolean)
@@ -272,8 +290,9 @@ export async function renewDomain(
         where: { id: domain.id },
         data: {
           renewalDate: newRenewalDate,
-          price: effectiveCost > 0 ? toPrismaDecimal(effectiveCost) : domain.price,
-          currency: effectiveCurrency,
+          ...(!isLegacyNonBdt && effectiveCost > 0
+            ? { price: toPrismaDecimal(effectiveCost), currency: "BDT" }
+            : {}),
           notes: mergedNotes,
         },
       });
@@ -289,7 +308,7 @@ export async function renewDomain(
           data: {
             type: "EXPENSE",
             amount: toPrismaDecimal(effectiveCost),
-            currency: effectiveCurrency,
+            currency: "BDT",
             category: "domain_renewal",
             description: `Domain Renewal: ${domain.domainName} (Registrar: ${domain.registrar ?? "N/A"}) until ${formatDateOnlyIso(newRenewalDate)}${d.notes ? ` — ${d.notes}` : ""}`,
             date: todayDate,

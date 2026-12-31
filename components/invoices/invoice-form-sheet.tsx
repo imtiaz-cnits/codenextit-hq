@@ -123,9 +123,7 @@ function InvoiceFormSheetInner({
   );
   const [serviceId, setServiceId] = useState(editingInvoice?.serviceId ?? "__none");
   const [title, setTitle] = useState(editingInvoice?.title ?? "");
-  const [currency, setCurrency] = useState(
-    editingInvoice?.currency ?? firstClient?.currency ?? "BDT"
-  );
+  const [currency] = useState("BDT");
   const [issueDate, setIssueDate] = useState(
     editingInvoice ? editingInvoice.issueDate.slice(0, 10) : today
   );
@@ -202,8 +200,6 @@ function InvoiceFormSheetInner({
   const handleClientChange = (nextClientId: string) => {
     setClientId(nextClientId);
     setServiceId("__none");
-    const matched = clients.find((c) => c.id === nextClientId);
-    if (matched) setCurrency(matched.currency);
   };
 
   const handleServiceChange = (nextServiceId: string) => {
@@ -211,7 +207,6 @@ function InvoiceFormSheetInner({
     if (nextServiceId === "__none") return;
     const svc = services.find((s) => s.id === nextServiceId);
     if (!svc) return;
-    setCurrency(svc.currency);
     if (!title.trim()) setTitle(svc.name);
     if (items.length === 1 && !items[0].description.trim() && !items[0].unitPrice.trim()) {
       setItems([
@@ -281,7 +276,7 @@ function InvoiceFormSheetInner({
         clientId,
         serviceId: serviceId === "__none" ? null : serviceId,
         title: finalTitle,
-        currency,
+        currency: "BDT",
         discount: Number(discount) || 0,
         taxRate: Number(taxRate) || 0,
         issueDate,

@@ -942,7 +942,7 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
             <AlertDialogTitle>Delete Project?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently remove “{deletingTarget?.name}” and all tasks/time logs inside
-              it. Linked invoices and tickets will be preserved.
+              it. Linked invoices will be preserved.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

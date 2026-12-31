@@ -10,7 +10,6 @@ import {
   CreditCard,
   Globe,
   KeyRound,
-  LifeBuoy,
   Receipt,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -59,7 +58,6 @@ export interface PortalHomeData {
     overdueCount: number;
   }>;
   pendingProofCount: number;
-  openTicketsCount: number;
   expiringDomainsCount: number;
 }
 
@@ -96,25 +94,17 @@ export function PortalHomeView({ data }: { data: PortalHomeData }) {
         title={data.companyName}
         description={`Welcome back, ${data.userName}`}
         actions={
-          <>
-            <Button variant="outline" asChild className="h-10 px-3.5 rounded-xl border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary font-medium">
-              <Link href="/portal/invoices">
-                <Receipt className="h-4 w-4 mr-1.5" />
-                Invoices &amp; Payments
-              </Link>
-            </Button>
-            <Button asChild className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 h-10 px-4 rounded-xl font-semibold">
-              <Link href="/portal/tickets">
-                <LifeBuoy className="h-4 w-4 mr-1.5" />
-                Support Desk
-              </Link>
-            </Button>
-          </>
+          <Button asChild className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 h-10 px-4 rounded-xl font-semibold">
+            <Link href="/portal/invoices">
+              <Receipt className="h-4 w-4 mr-1.5" />
+              Invoices &amp; Payments
+            </Link>
+          </Button>
         }
       />
 
       {/* KPI Row (v1 icon-boxed cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="p-5 flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
@@ -154,21 +144,6 @@ export function PortalHomeView({ data }: { data: PortalHomeData }) {
               )}
             >
               <Receipt className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-card/60 border-border/60 shadow-sm">
-          <CardContent className="p-5 flex items-start justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
-                Open Tickets
-              </p>
-              <p className="text-3xl font-bold font-mono">{data.openTicketsCount}</p>
-              <p className="text-xs text-muted-foreground">Active support threads</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl border border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-              <LifeBuoy className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>

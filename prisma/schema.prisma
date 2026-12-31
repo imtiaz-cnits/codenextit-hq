@@ -223,6 +223,7 @@ enum FileScope {
   PAYMENT_PROOF
   BRANDING
   TICKET_ATTACHMENT
+  PROJECT_ATTACHMENT
   AVATAR
   GENERAL
 }
@@ -655,6 +656,7 @@ model Transaction {
   founderUser User?     @relation("FounderTransactions", fields: [founderUserId], references: [id], onDelete: SetNull)
   recordedBy  User?     @relation("TransactionRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
 
+  @@unique([paymentId, type])
   @@index([type, date])
   @@index([category])
   @@index([clientId])

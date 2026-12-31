@@ -659,9 +659,14 @@ export function InvoiceA4Studio({
     }
   };
 
-  const verifyUrl = selectedDetail
-    ? `${origin}/verify/invoice/${selectedDetail.id}`
-    : `${origin}/verify/invoice/${encodeURIComponent(draft.invoiceNoValue.trim() || "draft")}`;
+  const companyWebsiteRaw = branding.website?.trim() || "https://www.codenextit.com";
+  const companyWebsiteUrl = companyWebsiteRaw.startsWith("http")
+    ? companyWebsiteRaw
+    : `https://${companyWebsiteRaw}`;
+  const verifyUrl =
+    !isQuote && selectedDetail && selectedDetail.status !== "DRAFT"
+      ? `${origin}/verify/invoice/${selectedDetail.id}`
+      : companyWebsiteUrl;
 
   const patchDraft = (patch: Partial<InvoiceStudioDraft>) => {
     setDraft((prev) => ({ ...prev, ...patch }));

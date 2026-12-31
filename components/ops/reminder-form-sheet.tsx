@@ -138,13 +138,14 @@ export function ReminderFormSheet({
       finalCategory = newCatName.trim().toLowerCase().replace(/\s+/g, "_");
     }
 
+    const isLegacyNonBdt = Boolean(editing) && editing!.currency.toUpperCase() !== "BDT";
     setSubmitting(true);
     const payload = {
       name,
       category: finalCategory,
       provider,
       cost: Number(cost) || 0,
-      currency,
+      ...(isLegacyNonBdt ? {} : { currency: "BDT" }),
       dueDate: dueDate || toLocalDateString(),
       dueTime: dueTime || null,
       billingCycle,
@@ -257,16 +258,18 @@ export function ReminderFormSheet({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger className="cursor-pointer">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BDT">BDT (৳)</SelectItem>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="rem-currency">Currency</Label>
+                  <Input
+                    id="rem-currency"
+                    value={
+                      editing && editing.currency.toUpperCase() !== "BDT"
+                        ? `Legacy (${editing.currency}) — preserved`
+                        : "BDT (৳)"
+                    }
+                    readOnly
+                    disabled
+                    placeholder="BDT (৳)"
+                  />
                 </div>
               </div>
             </SheetSectionCard>

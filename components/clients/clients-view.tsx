@@ -100,16 +100,12 @@ export function ClientsView({
     const totalLtvBdt = clients
       .filter((c) => c.currency === "BDT")
       .reduce((sum, c) => sum + c.totalInvoiced, 0);
-    const totalLtvUsd = clients
-      .filter((c) => c.currency === "USD")
-      .reduce((sum, c) => sum + c.totalInvoiced, 0);
     return {
       total: clients.length,
       activeCount,
       totalServices,
       totalDueBdt,
       totalLtvBdt,
-      totalLtvUsd,
     };
   }, [clients]);
 
@@ -151,7 +147,7 @@ export function ClientsView({
             {kpis.activeCount} Active
           </Badge>
         }
-        description={`${kpis.activeCount} active accounts · ${formatCurrency(kpis.totalLtvBdt, "BDT")}${kpis.totalLtvUsd > 0 ? ` + ${formatCurrency(kpis.totalLtvUsd, "USD")}` : ""} lifetime value`}
+        description={`${kpis.activeCount} active accounts · ${formatCurrency(kpis.totalLtvBdt, "BDT")} lifetime value`}
         actions={
           <Button
             className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-all h-10 px-4 rounded-xl font-semibold cursor-pointer"

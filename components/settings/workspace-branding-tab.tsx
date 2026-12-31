@@ -377,21 +377,14 @@ export function WorkspaceBrandingTab({ initialSettings }: WorkspaceBrandingTabPr
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Default Currency</Label>
-                <Select
-                  value={form.currencyCode}
-                  onValueChange={(v) => setForm({ ...form, currencyCode: v })}
-                >
-                  <SelectTrigger className="cursor-pointer">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BDT">BDT (৳)</SelectItem>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                    <SelectItem value="EUR">EUR (€)</SelectItem>
-                    <SelectItem value="GBP">GBP (£)</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="ws-currency">Default Currency</Label>
+                <Input
+                  id="ws-currency"
+                  value="BDT (৳)"
+                  readOnly
+                  disabled
+                  placeholder="BDT (৳)"
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ws-vat-rate">Default VAT Rate (%)</Label>

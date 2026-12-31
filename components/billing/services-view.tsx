@@ -43,7 +43,13 @@ import { ServicesList } from "./services-list";
 type BillingFilterTab = "all" | "RECURRING" | "INSTALLMENT" | "ONE_TIME";
 
 function normalizeMonthlyValue(svc: SerializedClientService): number {
-  if (svc.status !== "ACTIVE" || svc.billingType !== "RECURRING") return 0;
+  if (
+    svc.status !== "ACTIVE" ||
+    svc.billingType !== "RECURRING" ||
+    svc.currency.toUpperCase() !== "BDT"
+  ) {
+    return 0;
+  }
   switch (svc.billingCycle) {
     case "QUARTERLY":
       return svc.amount / 3;

@@ -7,6 +7,10 @@ import { prisma } from "@/lib/prisma";
 import { AuthError, requireClientPortal, requireStaff } from "@/lib/rbac";
 import { serializeDecimal, toMoney, toPrismaDecimal } from "@/lib/billing/helpers";
 import {
+  assertValidBdtPayment,
+  PaymentValidationError,
+  runPostSettlementEffects,
+  settlePaymentInTx,
   settleVerifiedPayment,
   type PaymentSettlementResult,
 } from "@/lib/billing/payment-settlement";
@@ -26,6 +30,7 @@ const PAYMENT_METHOD_VALUES = [
 const recordAdminPaymentSchema = z.object({
   invoiceId: z.string().uuid("Invalid invoice ID"),
   amount: z.coerce.number().positive("Payment amount must be greater than 0"),
+  currency: z.string().trim().min(3).max(10).optional(),
   method: z.enum(PAYMENT_METHOD_VALUES),
   trxId: z.string().trim().max(128).optional().nullable(),
   senderAccount: z.string().trim().max(100).optional().nullable(),
@@ -36,6 +41,7 @@ const recordAdminPaymentSchema = z.object({
 const submitClientProofSchema = z.object({
   invoiceId: z.string().uuid("Invalid invoice ID"),
   amount: z.coerce.number().positive("Payment amount must be greater than 0"),
+  currency: z.string().trim().min(3).max(10).optional(),
   method: z.enum(PAYMENT_METHOD_VALUES),
   trxId: z.string().trim().min(2, "Transaction ID is required").max(128),
   senderAccount: z.string().trim().max(100).optional().nullable(),
@@ -89,14 +95,8 @@ export async function recordAdminPayment(
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const input = parsed.data;
-    const invoice = await prisma.invoice.findUnique({
-      where: { id: input.invoiceId },
-      select: { id: true, clientId: true, currency: true, status: true },
-    });
-
-    if (!invoice) return fail("Invoice not found.");
-    if (invoice.status === "VOID") {
-      return fail("Cannot record a payment against a VOID invoice.");
+    if (input.currency && input.currency.trim().toUpperCase() !== "BDT") {
+      return fail("Only BDT (৳) payments are supported.");
     }
 
     const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
@@ -104,24 +104,65 @@ export async function recordAdminPayment(
       return fail("Invalid payment date.");
     }
 
-    const createdPayment = await prisma.payment.create({
-      data: {
-        invoiceId: invoice.id,
-        clientId: invoice.clientId,
-        amount: toPrismaDecimal(input.amount),
-        currency: invoice.currency,
-        method: input.method,
-        source: "ADMIN_MANUAL",
-        verificationStatus: "PENDING",
-        trxId: input.trxId || null,
-        senderAccount: input.senderAccount || null,
-        paidAt,
-        notes: input.notes || null,
-      },
-      select: { id: true },
+    const txOutcome = await prisma.$transaction(async (tx) => {
+      const [invoice, verifiedAgg] = await Promise.all([
+        tx.invoice.findUnique({
+          where: { id: input.invoiceId },
+          select: {
+            id: true,
+            invoiceNumber: true,
+            clientId: true,
+            currency: true,
+            status: true,
+            totalAmount: true,
+            paidAmount: true,
+          },
+        }),
+        tx.payment.aggregate({
+          where: {
+            invoiceId: input.invoiceId,
+            verificationStatus: "VERIFIED",
+          },
+          _sum: { amount: true },
+        }),
+      ]);
+
+      if (!invoice) {
+        throw new PaymentValidationError("Invoice not found.");
+      }
+
+      const verifiedPaid = serializeDecimal(verifiedAgg._sum.amount);
+      assertValidBdtPayment({
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceStatus: invoice.status,
+        invoiceCurrency: invoice.currency,
+        invoiceTotal: serializeDecimal(invoice.totalAmount),
+        invoicePaid: verifiedPaid,
+        paymentAmount: input.amount,
+        paymentCurrency: input.currency ?? "BDT",
+      });
+
+      const createdPayment = await tx.payment.create({
+        data: {
+          invoiceId: invoice.id,
+          clientId: invoice.clientId,
+          amount: toPrismaDecimal(input.amount),
+          currency: "BDT",
+          method: input.method,
+          source: "ADMIN_MANUAL",
+          verificationStatus: "PENDING",
+          trxId: input.trxId || null,
+          senderAccount: input.senderAccount || null,
+          paidAt,
+          notes: input.notes || null,
+        },
+        select: { id: true },
+      });
+
+      return settlePaymentInTx(tx, createdPayment.id, ctx.userId);
     });
 
-    const settlement = await settleVerifiedPayment(createdPayment.id, ctx.userId);
+    const settlement = await runPostSettlementEffects(txOutcome);
 
     revalidatePath("/finance/invoices");
     revalidatePath("/finance/transactions");
@@ -131,6 +172,9 @@ export async function recordAdminPayment(
     revalidatePath("/dashboard");
     return ok(settlement);
   } catch (err: unknown) {
+    if (err instanceof PaymentValidationError) {
+      return fail(err.message);
+    }
     return handleActionError(err, "Failed to record payment.");
   }
 }
@@ -144,8 +188,11 @@ export async function submitClientPaymentProof(
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const input = parsed.data;
+    if (input.currency && input.currency.trim().toUpperCase() !== "BDT") {
+      return fail("Only BDT (৳) payments are supported.");
+    }
 
-    const [invoice, proofFile] = await Promise.all([
+    const [invoice, verifiedAgg, proofFile] = await Promise.all([
       prisma.invoice.findUnique({
         where: { id: input.invoiceId },
         select: {
@@ -154,8 +201,17 @@ export async function submitClientPaymentProof(
           clientId: true,
           currency: true,
           status: true,
+          totalAmount: true,
+          paidAmount: true,
           client: { select: { name: true, companyName: true } },
         },
+      }),
+      prisma.payment.aggregate({
+        where: {
+          invoiceId: input.invoiceId,
+          verificationStatus: "VERIFIED",
+        },
+        _sum: { amount: true },
       }),
       input.proofFileId
         ? prisma.storedFile.findUnique({
@@ -169,15 +225,36 @@ export async function submitClientPaymentProof(
       return fail("Invoice not found.");
     }
 
-    if (invoice.status === "DRAFT" || invoice.status === "VOID" || invoice.status === "PAID") {
+    if (invoice.status === "DRAFT") {
       return fail(`Invoice ${invoice.invoiceNumber} is not eligible for payment submission.`);
+    }
+
+    const currentPaid = Math.max(
+      serializeDecimal(invoice.paidAmount),
+      serializeDecimal(verifiedAgg._sum.amount)
+    );
+    try {
+      assertValidBdtPayment({
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceStatus: invoice.status,
+        invoiceCurrency: invoice.currency,
+        invoiceTotal: serializeDecimal(invoice.totalAmount),
+        invoicePaid: currentPaid,
+        paymentAmount: input.amount,
+        paymentCurrency: input.currency ?? "BDT",
+      });
+    } catch (validationErr: unknown) {
+      if (validationErr instanceof PaymentValidationError) {
+        return fail(validationErr.message);
+      }
+      throw validationErr;
     }
 
     if (input.proofFileId) {
       if (!proofFile || proofFile.scope !== "PAYMENT_PROOF") {
         return fail("Uploaded proof file must have scope PAYMENT_PROOF.");
       }
-      if (proofFile.uploadedById && proofFile.uploadedById !== ctx.userId) {
+      if (proofFile.uploadedById !== ctx.userId) {
         return fail("Forbidden. You cannot attach another user's payment proof file.");
       }
     }
@@ -188,7 +265,7 @@ export async function submitClientPaymentProof(
           invoiceId: invoice.id,
           clientId: ctx.clientId,
           amount: toPrismaDecimal(input.amount),
-          currency: invoice.currency,
+          currency: "BDT",
           method: input.method,
           source: "CLIENT_PROOF",
           verificationStatus: "PENDING",
@@ -217,7 +294,7 @@ export async function submitClientPaymentProof(
       channel: "IN_APP",
       recipient: "ADMINS",
       subject: `Payment Proof Submitted (${invoice.invoiceNumber})`,
-      message: `${clientDisplay} submitted ${toMoney(input.amount)} ${invoice.currency} via ${input.method.replace(/_/g, " ")} (TrxID: ${input.trxId}). Awaiting verification.`,
+      message: `${clientDisplay} submitted ${toMoney(input.amount)} BDT via ${input.method.replace(/_/g, " ")} (TrxID: ${input.trxId}). Awaiting verification.`,
       entityType: "PAYMENT",
       entityId: payment.id,
       link: "/finance/invoices",
@@ -256,6 +333,9 @@ export async function approveClientPayment(
     revalidatePath("/dashboard");
     return ok(settlement);
   } catch (err: unknown) {
+    if (err instanceof PaymentValidationError) {
+      return fail(err.message);
+    }
     return handleActionError(err, "Failed to approve payment.");
   }
 }
@@ -269,33 +349,37 @@ export async function rejectClientPayment(
     const parsed = rejectPaymentSchema.safeParse({ paymentId, reason });
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
-    const existing = await prisma.payment.findUnique({
-      where: { id: parsed.data.paymentId },
-      select: { id: true, verificationStatus: true },
-    });
-
-    if (!existing) return fail("Payment not found.");
-    if (existing.verificationStatus === "VERIFIED") {
-      return fail("Cannot reject a payment that has already been verified and settled.");
-    }
-
-    const updated = await prisma.payment.update({
-      where: { id: existing.id },
+    const claimed = await prisma.payment.updateMany({
+      where: {
+        id: parsed.data.paymentId,
+        verificationStatus: "PENDING",
+      },
       data: {
         verificationStatus: "REJECTED",
         rejectionReason: parsed.data.reason,
         verifiedById: ctx.userId,
         verifiedAt: new Date(),
       },
-      select: { id: true, verificationStatus: true },
     });
+
+    if (claimed.count === 0) {
+      const existing = await prisma.payment.findUnique({
+        where: { id: parsed.data.paymentId },
+        select: { verificationStatus: true },
+      });
+      if (!existing) return fail("Payment not found.");
+      if (existing.verificationStatus === "VERIFIED") {
+        return fail("Cannot reject a payment that has already been verified and settled.");
+      }
+      return fail("Payment has already been rejected.");
+    }
 
     revalidatePath("/finance/invoices");
     revalidatePath("/portal/invoices");
     revalidatePath("/dashboard");
     return ok({
-      paymentId: updated.id,
-      verificationStatus: updated.verificationStatus,
+      paymentId: parsed.data.paymentId,
+      verificationStatus: "REJECTED",
     });
   } catch (err: unknown) {
     return handleActionError(err, "Failed to reject payment.");

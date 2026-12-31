@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma, type DailyTaskStatus, type ProjectMessageType } from "@prisma/client";
+import { z } from "zod";
 
 const MESSAGE_TYPE_SCHEMA = z.enum(["TEXT", "MEDIA", "TASK_UPDATE", "EMOJI_BIG"]);
 const DAILY_TASK_STATUS_VALUES = [
@@ -13,7 +14,6 @@ const DAILY_TASK_STATUS_VALUES = [
   "ON_HOLD",
 ] as const;
 const DAILY_TASK_STATUS_SCHEMA = z.enum(DAILY_TASK_STATUS_VALUES);
-import { z } from "zod";
 import {
   formatDateOnlyIso,
   parseIsoDateOnly,
@@ -32,6 +32,7 @@ import {
   type QuickChatProjectDto,
 } from "@/lib/project-hub";
 import { prisma } from "@/lib/prisma";
+import { canAccessProject, filterAccessibleProjects } from "@/lib/projects/access";
 import { requireModule } from "@/lib/rbac";
 import { fail, formatZodError, handleActionError, ok, type ActionResult } from "./_result";
 
@@ -246,6 +247,11 @@ export async function getProjectHubWorkspace(
     const auth = await requireModule("projects");
     if (!projectId) return fail("Project ID is required.");
 
+    const canAccess = await canAccessProject(auth, projectId);
+    if (!canAccess) {
+      return fail("Forbidden. You do not have access to this project.");
+    }
+
     const [projectRaw, currentUser, staffRaw, otherProjects] = await Promise.all([
       prisma.project.findUnique({
         where: { id: projectId },
@@ -271,6 +277,7 @@ export async function getProjectHubWorkspace(
         select: {
           id: true,
           name: true,
+          teamMembers: true,
           client: { select: { companyName: true } },
         },
         orderBy: { name: "asc" },
@@ -278,6 +285,7 @@ export async function getProjectHubWorkspace(
     ]);
 
     if (!projectRaw) return fail("Project not found.");
+    const accessibleForwardTargets = await filterAccessibleProjects(auth, otherProjects);
 
     const baseProject = {
       id: projectRaw.id,
@@ -302,7 +310,7 @@ export async function getProjectHubWorkspace(
       avatarUrl: u.image ?? null,
     }));
 
-    const forwardTargets = otherProjects.map((p) => ({
+    const forwardTargets = accessibleForwardTargets.map((p) => ({
       id: p.id,
       name: p.name,
       clientName: p.client?.companyName ?? null,
@@ -400,9 +408,42 @@ export async function sendProjectMessage(
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const v = parsed.data;
+    const allowed = await canAccessProject(auth, v.projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
+
     const cleanBody = v.body?.trim() || null;
     if (!cleanBody && v.attachments.length === 0) {
       return fail("Message text or attachment is required.");
+    }
+
+    if (v.replyToId) {
+      const replyTarget = await prisma.projectMessage.findUnique({
+        where: { id: v.replyToId },
+        select: { projectId: true },
+      });
+      if (!replyTarget || replyTarget.projectId !== v.projectId) {
+        return fail("Reply target message does not belong to this project.");
+      }
+    }
+
+    if (v.attachments.length > 0) {
+      const fileIds = Array.from(new Set(v.attachments.map((a) => a.fileId)));
+      const storedFiles = await prisma.storedFile.findMany({
+        where: { id: { in: fileIds } },
+        select: { id: true, scope: true, entityId: true },
+      });
+      const validIds = new Set(
+        storedFiles
+          .filter(
+            (f) => f.scope === "PROJECT_ATTACHMENT" && f.entityId === v.projectId
+          )
+          .map((f) => f.id)
+      );
+      if (validIds.size !== fileIds.length) {
+        return fail(
+          "One or more attachments are invalid or do not belong to this project."
+        );
+      }
     }
 
     const inferredType: ProjectMessageType =
@@ -463,6 +504,8 @@ export async function editProjectMessage(
       select: { id: true, senderId: true, projectId: true },
     });
     if (!existing) return fail("Message not found.");
+    const allowed = await canAccessProject(auth, existing.projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
     if (existing.senderId !== auth.userId && !auth.access.isAdmin) {
       return fail("You can only edit your own messages.");
     }
@@ -496,6 +539,8 @@ export async function deleteProjectMessage(
       select: { id: true, senderId: true, projectId: true },
     });
     if (!existing) return fail("Message not found.");
+    const allowed = await canAccessProject(auth, existing.projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
     if (existing.senderId !== auth.userId && !auth.access.isAdmin) {
       return fail("You can only delete your own messages.");
     }
@@ -523,6 +568,14 @@ export async function toggleMessageReaction(
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const { messageId, emoji } = parsed.data;
+    const messageRow = await prisma.projectMessage.findUnique({
+      where: { id: messageId },
+      select: { projectId: true },
+    });
+    if (!messageRow) return fail("Message not found.");
+    const allowed = await canAccessProject(auth, messageRow.projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
+
     const existing = await prisma.projectMessageReaction.findUnique({
       where: {
         messageId_userId_emoji: { messageId, userId: auth.userId, emoji },
@@ -582,6 +635,13 @@ export async function forwardProjectMessage(
 
     if (!source) return fail("Source message not found.");
     if (!targetProject) return fail("Target project not found.");
+    const [canSource, canTarget] = await Promise.all([
+      canAccessProject(auth, source.projectId),
+      canAccessProject(auth, targetProject.id),
+    ]);
+    if (!canSource || !canTarget) {
+      return fail("Forbidden. You do not have access to both source and target projects.");
+    }
 
     const forwarded = await prisma.projectMessage.create({
       data: {
@@ -639,6 +699,9 @@ export async function createDailyTask(
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const v = parsed.data;
+    const allowed = await canAccessProject(auth, v.projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
+
     const taskDateObj = parseIsoDateOnly(v.taskDate);
     const maxPos = await prisma.projectDailyTask.aggregate({
       where: { projectId: v.projectId, taskDate: taskDateObj },
@@ -678,9 +741,17 @@ export async function updateDailyTaskStatus(
   rawInput: z.input<typeof updateDailyTaskStatusSchema>
 ): Promise<ActionResult<{ task: HubDailyTaskDto; projectProgress: number | null }>> {
   try {
-    await requireModule("projects");
+    const auth = await requireModule("projects");
     const parsed = updateDailyTaskStatusSchema.safeParse(rawInput);
     if (!parsed.success) return fail(formatZodError(parsed.error));
+
+    const existingTask = await prisma.projectDailyTask.findUnique({
+      where: { id: parsed.data.taskId },
+      select: { projectId: true },
+    });
+    if (!existingTask) return fail("Task not found.");
+    const allowed = await canAccessProject(auth, existingTask.projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
 
     const updated = await prisma.projectDailyTask.update({
       where: { id: parsed.data.taskId },
@@ -702,7 +773,7 @@ export async function deleteDailyTask(
   taskId: string
 ): Promise<ActionResult<{ id: string; projectProgress: number | null }>> {
   try {
-    await requireModule("projects");
+    const auth = await requireModule("projects");
     if (!taskId) return fail("Task ID is required.");
 
     const existing = await prisma.projectDailyTask.findUnique({
@@ -710,6 +781,8 @@ export async function deleteDailyTask(
       select: { id: true, projectId: true },
     });
     if (!existing) return fail("Task not found.");
+    const allowed = await canAccessProject(auth, existing.projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
 
     await prisma.projectDailyTask.delete({ where: { id: existing.id } });
     const projectProgress = await syncProjectProgressFromDailyTasks(existing.projectId);
@@ -746,6 +819,39 @@ export async function sendTaskStatusReply(
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const v = parsed.data;
+    const allowed = await canAccessProject(auth, v.projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
+
+    if (v.replyToId) {
+      const replyTarget = await prisma.projectMessage.findUnique({
+        where: { id: v.replyToId },
+        select: { projectId: true },
+      });
+      if (!replyTarget || replyTarget.projectId !== v.projectId) {
+        return fail("Reply target message does not belong to this project.");
+      }
+    }
+
+    if (v.attachments.length > 0) {
+      const fileIds = Array.from(new Set(v.attachments.map((a) => a.fileId)));
+      const storedFiles = await prisma.storedFile.findMany({
+        where: { id: { in: fileIds } },
+        select: { id: true, scope: true, entityId: true },
+      });
+      const validIds = new Set(
+        storedFiles
+          .filter(
+            (f) => f.scope === "PROJECT_ATTACHMENT" && f.entityId === v.projectId
+          )
+          .map((f) => f.id)
+      );
+      if (validIds.size !== fileIds.length) {
+        return fail(
+          "One or more attachments are invalid or do not belong to this project."
+        );
+      }
+    }
+
     if (v.newStatus) {
       await prisma.projectDailyTask.updateMany({
         where: { id: { in: v.taskIds }, projectId: v.projectId },
@@ -842,6 +948,9 @@ export async function syncProjectHubState(
     const auth = await requireModule("projects");
     if (!projectId) return fail("Project ID is required.");
 
+    const allowed = await canAccessProject(auth, projectId);
+    if (!allowed) return fail("Forbidden. You do not have access to this project.");
+
     if (
       !prisma.projectMessage ||
       !prisma.projectDailyTask ||
@@ -901,31 +1010,41 @@ export async function listQuickChatProjects(): Promise<
       return ok({ projects: [], totalUnread: 0 });
     }
 
-    const [projectsRaw, readStates, otherMessages] = await Promise.all([
-      prisma.project.findMany({
-        include: {
-          client: { select: { companyName: true } },
-          dailyTasks: { select: { status: true } },
-          messages: {
-            take: 1,
-            orderBy: { createdAt: "desc" },
-            include: {
-              sender: { select: { name: true } },
-              attachments: { select: { isImage: true } },
-            },
+    const projectsRaw = await prisma.project.findMany({
+      include: {
+        client: { select: { companyName: true } },
+        dailyTasks: { select: { status: true } },
+        messages: {
+          take: 1,
+          orderBy: { createdAt: "desc" },
+          include: {
+            sender: { select: { name: true } },
+            attachments: { select: { isImage: true } },
           },
         },
-        orderBy: { updatedAt: "desc" },
-      }),
-      prisma.projectReadState.findMany({
-        where: { userId: auth.userId },
-        select: { projectId: true, lastReadAt: true },
-      }),
-      prisma.projectMessage.findMany({
-        where: { senderId: { not: auth.userId } },
-        select: { projectId: true, createdAt: true },
-      }),
-    ]);
+      },
+      orderBy: { updatedAt: "desc" },
+    });
+
+    const projectsAccessible = await filterAccessibleProjects(auth, projectsRaw);
+    const accessibleIds = projectsAccessible.map((p) => p.id);
+
+    const [readStates, otherMessages] =
+      accessibleIds.length > 0
+        ? await Promise.all([
+            prisma.projectReadState.findMany({
+              where: { userId: auth.userId, projectId: { in: accessibleIds } },
+              select: { projectId: true, lastReadAt: true },
+            }),
+            prisma.projectMessage.findMany({
+              where: {
+                projectId: { in: accessibleIds },
+                senderId: { not: auth.userId },
+              },
+              select: { projectId: true, createdAt: true },
+            }),
+          ])
+        : [[], []];
 
     const readMap = new Map<string, Date>();
     for (const rs of readStates) {
@@ -941,7 +1060,7 @@ export async function listQuickChatProjects(): Promise<
     }
 
     let totalUnread = 0;
-    const projects: QuickChatProjectDto[] = projectsRaw.map((p) => {
+    const projects: QuickChatProjectDto[] = projectsAccessible.map((p) => {
       const lastMsg = p.messages[0] ?? null;
       const unread = unreadMap.get(p.id) ?? 0;
       totalUnread += unread;

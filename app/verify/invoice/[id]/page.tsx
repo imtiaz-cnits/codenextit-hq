@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import {
   AlertTriangle,
   Calendar,
@@ -132,6 +133,10 @@ export default async function VerifyInvoicePage({
   const companyName = branding?.companyName || "CodeNext IT";
   const website = branding?.website || "www.codenextit.com";
   const safeHref = website.startsWith("http") ? website : `https://${website}`;
+
+  if (invoice?.status === "DRAFT") {
+    notFound();
+  }
 
   if (!invoice) {
     return (

@@ -17,20 +17,31 @@ const postBodySchema = z.object({
   reminder_days: z.coerce.number().int().min(1).max(365).optional(),
   auto_renew: z.boolean().optional(),
   price: z.coerce.number().min(0).optional().nullable(),
-  currency: z.string().trim().min(3).max(10).optional(),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .optional(),
   notes: z.string().trim().max(3000).optional().nullable(),
 });
 
-const putBodySchema = postBodySchema.extend({
+const putBodySchema = postBodySchema.omit({ currency: true }).extend({
   id: z.string().uuid(),
+  currency: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === "BDT", "Only BDT (৳) currency is supported.")
+    .optional(),
 });
 
 function authErrorResponse(err: unknown) {
   if (err instanceof AuthError) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }
-  const message = err instanceof Error ? err.message : "Internal server error";
-  return NextResponse.json({ error: message }, { status: 500 });
+  console.error("/api/domains error:", err);
+  return NextResponse.json({ error: "Internal server error" }, { status: 500 });
 }
 
 export async function GET(req: NextRequest) {
@@ -96,7 +107,7 @@ export async function POST(req: NextRequest) {
         reminderDays: d.reminder_days ?? 30,
         autoRenew: Boolean(d.auto_renew),
         price: d.price !== null && d.price !== undefined ? toPrismaDecimal(d.price) : null,
-        currency: (d.currency || "USD").toUpperCase(),
+        currency: "BDT",
         notes: d.notes || null,
         createdById: ctx.userId,
       },
@@ -130,7 +141,7 @@ export async function PUT(req: NextRequest) {
           reminderDays: d.reminder_days ?? 30,
           autoRenew: Boolean(d.auto_renew),
           price: d.price !== null && d.price !== undefined ? toPrismaDecimal(d.price) : null,
-          currency: (d.currency || "USD").toUpperCase(),
+          ...(d.currency ? { currency: d.currency } : {}),
           notes: d.notes || null,
         },
       });

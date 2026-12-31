@@ -91,11 +91,13 @@ function DomainFormSheetInner({
   const [price, setPrice] = useState(
     () => (editing && editing.price !== null ? String(editing.price) : "")
   );
-  const [currency, setCurrency] = useState(editing?.currency ?? "USD");
+  const currency = editing?.currency ?? "BDT";
   const [notes, setNotes] = useState(editing?.notes ?? "");
 
   const filteredProjects =
     clientId === "none" ? projects : projects.filter((p) => !p.clientId || p.clientId === clientId);
+
+  const isLegacyNonBdt = Boolean(editing) && editing!.currency.toUpperCase() !== "BDT";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -109,7 +111,7 @@ function DomainFormSheetInner({
       reminderDays: Number(reminderDays) || 30,
       autoRenew,
       price: price.trim() === "" ? null : Number(price),
-      currency,
+      ...(isLegacyNonBdt ? {} : { currency: "BDT" }),
       notes,
     };
 
@@ -257,16 +259,18 @@ function DomainFormSheetInner({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger className="cursor-pointer">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                      <SelectItem value="BDT">BDT (৳)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="dom-currency">Currency</Label>
+                  <Input
+                    id="dom-currency"
+                    value={
+                      isLegacyNonBdt
+                        ? `Legacy (${currency}) — preserved`
+                        : "BDT (৳)"
+                    }
+                    readOnly
+                    disabled
+                    placeholder="BDT (৳)"
+                  />
                 </div>
               </div>
 

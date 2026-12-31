@@ -352,6 +352,19 @@ export async function createNoteFolder(
   }
 }
 
+function isSafeAudioUrl(raw: string | null | undefined): boolean {
+  if (!raw) return true;
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith("/api/files/")) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export async function updateNoteFolder(
   rawInput: z.input<typeof updateFolderSchema>
 ): Promise<ActionResult<{ id: string }>> {
@@ -361,12 +374,18 @@ export async function updateNoteFolder(
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const v = parsed.data;
-    const [perm, isCycle] = await Promise.all([
+    const [perm, isCycle, targetParentPerm] = await Promise.all([
       canAccessNoteFolder(auth.userId, v.id, auth.access.isAdmin),
       wouldCreateNoteFolderCycle(v.id, v.parentId ?? null),
+      v.parentId
+        ? canAccessNoteFolder(auth.userId, v.parentId, auth.access.isAdmin)
+        : Promise.resolve("EDIT" as const),
     ]);
 
     if (perm !== "EDIT") return fail("Forbidden. Edit permission required.");
+    if (v.parentId && targetParentPerm !== "EDIT") {
+      return fail("You do not have edit access to the target parent folder.");
+    }
     if (isCycle) return fail("Cannot move a folder into itself or a subfolder.");
 
     await prisma.noteFolder.update({
@@ -466,6 +485,22 @@ export async function createNote(
       }
     }
 
+    if (v.audioUrl && !isSafeAudioUrl(v.audioUrl)) {
+      return fail("Invalid audio URL scheme.");
+    }
+    if (v.audioFileId) {
+      const audioFile = await prisma.storedFile.findUnique({
+        where: { id: v.audioFileId },
+        select: { id: true, scope: true, uploadedById: true, entityId: true },
+      });
+      if (!audioFile || audioFile.scope !== "NOTE_ASSET") {
+        return fail("Invalid note audio file.");
+      }
+      if (audioFile.uploadedById !== auth.userId || audioFile.entityId !== null) {
+        return fail("Forbidden. Audio file is not owned by you or is already linked.");
+      }
+    }
+
     const safeContent = sanitizeNoteHtml(v.content);
     const created = await prisma.$transaction(async (tx) => {
       const note = await tx.note.create({
@@ -480,6 +515,13 @@ export async function createNote(
         },
         select: { id: true },
       });
+
+      if (v.audioFileId) {
+        await tx.storedFile.update({
+          where: { id: v.audioFileId },
+          data: { entityId: note.id },
+        });
+      }
 
       if (v.sharedStaff && v.sharedStaff.length > 0) {
         const deduped = new Map<string, SharePermissionLevel>();
@@ -530,6 +572,26 @@ export async function updateNote(
       }
     }
 
+    if (v.audioUrl && !isSafeAudioUrl(v.audioUrl)) {
+      return fail("Invalid audio URL scheme.");
+    }
+    if (v.audioFileId) {
+      const audioFile = await prisma.storedFile.findUnique({
+        where: { id: v.audioFileId },
+        select: { id: true, scope: true, uploadedById: true, entityId: true },
+      });
+      if (!audioFile || audioFile.scope !== "NOTE_ASSET") {
+        return fail("Invalid note audio file.");
+      }
+      const alreadyLinkedToSelf = audioFile.entityId === v.id;
+      if (
+        !alreadyLinkedToSelf &&
+        (audioFile.uploadedById !== auth.userId || audioFile.entityId !== null)
+      ) {
+        return fail("Forbidden. Audio file is not owned by you or is already linked.");
+      }
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const row = await tx.note.update({
         where: { id: v.id },
@@ -543,6 +605,13 @@ export async function updateNote(
         },
         select: { id: true, updatedAt: true },
       });
+
+      if (v.audioFileId) {
+        await tx.storedFile.update({
+          where: { id: v.audioFileId },
+          data: { entityId: v.id },
+        });
+      }
 
       // Partial-update safety: only modify NoteAccess when sharedStaff is explicitly passed
       if (v.sharedStaff !== undefined) {

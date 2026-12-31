@@ -364,7 +364,12 @@ export function HubChatPanel({
         onMessagesChange((prev) => [...prev, posted.data.message]);
       }
       setComposerText("");
-      setPendingFiles([]);
+      setPendingFiles((prev) => {
+        for (const item of prev) {
+          if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        }
+        return [];
+      });
       setReplyTarget(null);
       toast.success("Task added & posted to chat!");
     } finally {
@@ -430,7 +435,7 @@ export function HubChatPanel({
             }
             const fd = new FormData();
             fd.append("file", file);
-            fd.append("scope", "GENERAL");
+            fd.append("scope", "PROJECT_ATTACHMENT");
             fd.append("entityId", projectId);
             const res = await fetch("/api/files/upload", {
               method: "POST",
@@ -547,7 +552,12 @@ export function HubChatPanel({
       onMessagesChange((prev) => [...prev, res.data]);
       if (!explicitEmoji) {
         setComposerText("");
-        setPendingFiles([]);
+        setPendingFiles((prev) => {
+          for (const item of prev) {
+            if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+          }
+          return [];
+        });
       }
       setReplyTarget(null);
       window.requestAnimationFrame(() => textareaRef.current?.focus());
@@ -1313,6 +1323,7 @@ export function HubChatPanel({
                               value={editingText}
                               onChange={(e) => setEditingText(e.target.value)}
                               rows={2}
+                              placeholder="Edit your message..."
                               className="bg-white text-slate-900 dark:bg-[#110E1F] dark:text-white text-xs"
                             />
                             <div className="flex justify-end gap-1.5">
@@ -1606,11 +1617,12 @@ export function HubChatPanel({
                 ) : (
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
                       setPendingFiles((prev) =>
                         prev.filter((x) => x.localId !== f.localId)
-                      )
-                    }
+                      );
+                    }}
                     className="rounded-md p-0.5 text-muted-foreground hover:text-rose-500 cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />

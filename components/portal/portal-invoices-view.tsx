@@ -85,7 +85,9 @@ export function PortalInvoicesView({
   };
 
   const kpis = useMemo(() => {
-    const active = invoices.filter((i) => i.status !== "VOID");
+    const active = invoices.filter(
+      (i) => i.status !== "VOID" && i.currency.toUpperCase() === "BDT"
+    );
     const totalBilled = active.reduce((s, i) => s + i.totalAmount, 0);
     const totalPaid = active.reduce((s, i) => s + i.paidAmount, 0);
     const outstanding = active.reduce((s, i) => s + i.dueAmount, 0);
@@ -93,12 +95,21 @@ export function PortalInvoicesView({
       (s, i) =>
         s +
         i.payments
-          .filter((p) => p.verificationStatus === "PENDING")
+          .filter(
+            (p) =>
+              p.verificationStatus === "PENDING" &&
+              p.currency.toUpperCase() === "BDT"
+          )
           .reduce((ps, p) => ps + p.amount, 0),
       0
     );
-    const primaryCurrency = active[0]?.currency ?? "BDT";
-    return { totalBilled, totalPaid, outstanding, pendingVerification, primaryCurrency };
+    return {
+      totalBilled,
+      totalPaid,
+      outstanding,
+      pendingVerification,
+      primaryCurrency: "BDT",
+    };
   }, [invoices]);
 
   const handleDownloadPdf = async (

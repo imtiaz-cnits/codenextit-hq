@@ -551,7 +551,7 @@ export async function getAttendanceDashboard(
     }));
 
     const todayHoliday = holidays.find((h) => h.date === todayStr) ?? null;
-    const isWeekendToday = nowParts.weekday === officeSettings.weekendDay;
+    const isWeekendToday = todayDate.getUTCDay() === officeSettings.weekendDay;
     const myTodayRoster = selfEmployee
       ? roster.find((r) => r.employee.id === selfEmployee.id) ?? null
       : null;
@@ -892,6 +892,18 @@ export async function requestLatePermission(
 
     const dateOnly = parseIsoDateOnly(d.date);
     const approvedById = ctx.access.isAdmin ? ctx.userId : null;
+
+    if (!ctx.access.isAdmin) {
+      const existingPerm = await prisma.latePermission.findUnique({
+        where: { employeeId_date: { employeeId: targetEmpId, date: dateOnly } },
+        select: { approvedById: true },
+      });
+      if (existingPerm?.approvedById) {
+        return fail(
+          "An approved late permission already exists for this date and cannot be overwritten."
+        );
+      }
+    }
 
     const saved = await prisma.latePermission.upsert({
       where: { employeeId_date: { employeeId: targetEmpId, date: dateOnly } },

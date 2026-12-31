@@ -91,7 +91,7 @@ function QuoteFormSheetInner({
   const [clientId, setClientId] = useState(editing?.clientId ?? "none");
   const [projectId, setProjectId] = useState(editing?.projectId ?? "none");
   const [title, setTitle] = useState(editing?.title ?? "");
-  const [currency, setCurrency] = useState(editing?.currency ?? "BDT");
+  const currency = "BDT";
   const [status, setStatus] = useState<QuoteStatus>(editing?.status ?? "DRAFT");
   const [issuedAt, setIssuedAt] = useState(() => editing?.issuedAt ?? toLocalDateString());
   const [validUntil, setValidUntil] = useState(() =>
@@ -152,7 +152,7 @@ function QuoteFormSheetInner({
       clientId: clientId === "none" ? null : clientId,
       projectId: projectId === "none" ? null : projectId,
       title,
-      currency,
+      currency: "BDT",
       taxRate: Number(taxRate) || 0,
       status,
       issuedAt: issuedAt || toLocalDateString(),
@@ -218,8 +218,6 @@ function QuoteFormSheetInner({
                     onValueChange={(v) => {
                       setClientId(v);
                       setProjectId("none");
-                      const found = clients.find((c) => c.id === v);
-                      if (found && !editing) setCurrency(found.currency);
                     }}
                   >
                     <SelectTrigger className="cursor-pointer">
