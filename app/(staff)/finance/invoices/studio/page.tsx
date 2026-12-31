@@ -108,8 +108,11 @@ export default async function InvoiceStudioPage({ searchParams }: InvoiceStudioP
         id: inv.id,
         clientId: inv.clientId,
         kind: "invoice" as const,
-        label: `${inv.invoiceNumber} — ${inv.title}`,
-        badge: due > 0 ? `${inv.currency} ${due.toLocaleString()} due` : inv.status,
+        label: inv.invoiceNumber,
+        badge:
+          due > 0
+            ? `${inv.currency} ${due.toLocaleString()} due`
+            : `${inv.currency} ${Number(inv.totalAmount).toLocaleString()} · ${inv.status}`,
         currency: inv.currency,
         amount: Number(inv.totalAmount),
       };

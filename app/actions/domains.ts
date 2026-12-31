@@ -12,6 +12,7 @@ import {
   serializeDecimal,
   toPrismaDecimal,
 } from "@/lib/billing/helpers";
+import { encodeDomainProjectLink, parseDomainProjectLink } from "@/lib/domain-project-link";
 import { fail, formatZodError, handleActionError, ok, type ActionResult } from "./_result";
 
 const optionalTrimmed = (max: number) =>
@@ -26,6 +27,7 @@ const optionalTrimmed = (max: number) =>
 const domainInputSchema = z.object({
   domainName: z.string().trim().min(1, "Domain name is required").max(191),
   clientId: z.string().uuid("Invalid client ID").optional().nullable(),
+  projectId: z.string().uuid("Invalid project ID").optional().nullable(),
   registrar: optionalTrimmed(120),
   renewalDate: z.string().trim().min(8, "Renewal date is required"),
   reminderDays: z.coerce.number().int().min(1).max(365).default(30),
@@ -57,6 +59,8 @@ export interface SerializedDomain {
   domainName: string;
   clientId: string | null;
   clientName: string | null;
+  projectId: string | null;
+  projectName: string | null;
   registrar: string | null;
   renewalDate: string;
   daysRemaining: number;
@@ -82,32 +86,45 @@ export async function listDomains(): Promise<ActionResult<SerializedDomain[]>> {
     await requireModule("domain_tracker");
 
     const todayDate = parseIsoDateOnly(getDhakaTodayIso());
-    const rows = await prisma.clientDomain.findMany({
-      orderBy: [{ renewalDate: "asc" }, { domainName: "asc" }],
-      select: {
-        id: true,
-        domainName: true,
-        clientId: true,
-        registrar: true,
-        renewalDate: true,
-        reminderDays: true,
-        autoRenew: true,
-        price: true,
-        currency: true,
-        notes: true,
-        createdAt: true,
-        client: { select: { companyName: true } },
-        createdBy: { select: { name: true } },
-      },
-    });
+    const [rows, projects] = await Promise.all([
+      prisma.clientDomain.findMany({
+        orderBy: [{ renewalDate: "asc" }, { domainName: "asc" }],
+        select: {
+          id: true,
+          domainName: true,
+          clientId: true,
+          registrar: true,
+          renewalDate: true,
+          reminderDays: true,
+          autoRenew: true,
+          price: true,
+          currency: true,
+          notes: true,
+          createdAt: true,
+          client: { select: { companyName: true } },
+          createdBy: { select: { name: true } },
+        },
+      }),
+      prisma.project.findMany({
+        select: { id: true, name: true },
+      }),
+    ]);
+
+    const projectNameMap = new Map<string, string>();
+    for (const p of projects) {
+      projectNameMap.set(p.id, p.name);
+    }
 
     const data: SerializedDomain[] = rows.map((d) => {
       const daysRemaining = diffCalendarDays(d.renewalDate, todayDate);
+      const { projectId, cleanNotes } = parseDomainProjectLink(d.notes);
       return {
         id: d.id,
         domainName: d.domainName,
         clientId: d.clientId,
         clientName: d.client?.companyName ?? null,
+        projectId: projectId && projectNameMap.has(projectId) ? projectId : null,
+        projectName: projectId ? projectNameMap.get(projectId) ?? null : null,
         registrar: d.registrar,
         renewalDate: formatDateOnlyIso(d.renewalDate),
         daysRemaining,
@@ -116,7 +133,7 @@ export async function listDomains(): Promise<ActionResult<SerializedDomain[]>> {
         autoRenew: d.autoRenew,
         price: d.price !== null ? serializeDecimal(d.price) : null,
         currency: d.currency,
-        notes: d.notes,
+        notes: cleanNotes || null,
         createdByName: d.createdBy?.name ?? null,
         createdAt: d.createdAt.toISOString(),
       };
@@ -137,6 +154,7 @@ export async function createDomain(
     if (!parsed.success) return fail(formatZodError(parsed.error));
 
     const d = parsed.data;
+    const encodedNotes = encodeDomainProjectLink(d.notes, d.projectId);
     const created = await prisma.clientDomain.create({
       data: {
         domainName: d.domainName.toLowerCase(),
@@ -147,13 +165,16 @@ export async function createDomain(
         autoRenew: d.autoRenew,
         price: d.price !== null ? toPrismaDecimal(d.price) : null,
         currency: d.currency.toUpperCase(),
-        notes: d.notes,
+        notes: encodedNotes,
         createdById: ctx.userId,
       },
       select: { id: true },
     });
 
     revalidatePath("/domains");
+    revalidatePath("/projects");
+    revalidatePath("/clients");
+    if (d.clientId) revalidatePath(`/clients/${d.clientId}`);
     revalidatePath("/dashboard");
     return ok(created);
   } catch (err: unknown) {
@@ -171,6 +192,7 @@ export async function updateDomain(
 
     const d = parsed.data;
     const nextRenewalDate = parseIsoDateOnly(d.renewalDate);
+    const encodedNotes = encodeDomainProjectLink(d.notes, d.projectId);
 
     await prisma.$transaction(async (tx) => {
       await tx.clientDomain.update({
@@ -184,7 +206,7 @@ export async function updateDomain(
           autoRenew: d.autoRenew,
           price: d.price !== null ? toPrismaDecimal(d.price) : null,
           currency: d.currency.toUpperCase(),
-          notes: d.notes,
+          notes: encodedNotes,
         },
       });
 
@@ -195,6 +217,9 @@ export async function updateDomain(
     });
 
     revalidatePath("/domains");
+    revalidatePath("/projects");
+    revalidatePath("/clients");
+    if (d.clientId) revalidatePath(`/clients/${d.clientId}`);
     revalidatePath("/reminders");
     revalidatePath("/dashboard");
     return ok({ id: d.id });
@@ -283,6 +308,8 @@ export async function renewDomain(
     });
 
     revalidatePath("/domains");
+    revalidatePath("/projects");
+    revalidatePath("/clients");
     revalidatePath("/reminders");
     revalidatePath("/finance/transactions");
     revalidatePath("/finance/reports");
@@ -301,6 +328,8 @@ export async function deleteDomain(id: string): Promise<ActionResult<{ deleted: 
     await prisma.clientDomain.delete({ where: { id } });
 
     revalidatePath("/domains");
+    revalidatePath("/projects");
+    revalidatePath("/clients");
     revalidatePath("/dashboard");
     return ok({ deleted: true });
   } catch (err: unknown) {

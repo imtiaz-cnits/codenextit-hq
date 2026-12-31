@@ -73,6 +73,7 @@ interface AgreementsViewProps {
   initialAgreements: SerializedAgreement[];
   clients: Array<{ id: string; companyName: string }>;
   projects: Array<{ id: string; name: string; clientId: string | null }>;
+  initialClientFilter?: string;
 }
 
 function statusBadgeStyle(status: AgreementStatus): string {
@@ -92,11 +93,12 @@ export function AgreementsView({
   initialAgreements,
   clients,
   projects,
+  initialClientFilter = "all",
 }: AgreementsViewProps) {
   const [agreements, setAgreements] = useState<SerializedAgreement[]>(initialAgreements);
   const [statusTab, setStatusTab] = useState<"ALL" | AgreementStatus>("ALL");
   const [search, setSearch] = useState("");
-  const [clientFilter, setClientFilter] = useState("all");
+  const [clientFilter, setClientFilter] = useState(initialClientFilter);
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
 
   const [selectedId, setSelectedId] = useState<string | null>(null);

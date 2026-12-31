@@ -156,6 +156,11 @@ export interface WorkspaceBrandingInfo {
   logoUrl: string | null;
 }
 
+export interface StudioCustomTableColumn {
+  id: string;
+  label: string;
+}
+
 export interface StudioLineRow {
   id: string;
   slOrDate: string;
@@ -163,7 +168,9 @@ export interface StudioLineRow {
   description: string;
   note: string;
   serviceType: string;
+  quantity?: number;
   amount: number;
+  customCells?: Record<string, string>;
 }
 
 export interface InvoiceStudioDraft {
@@ -208,6 +215,12 @@ export interface InvoiceStudioDraft {
   clientRefLine: string;
   serviceTypeColumnLabel: string;
   totalColumnLabel: string;
+  showSlColumn?: boolean;
+  showServiceTypeColumn?: boolean;
+  showQtyColumn?: boolean;
+  showTotalColumn?: boolean;
+  qtyColumnLabel?: string;
+  customTableColumns?: StudioCustomTableColumn[];
   discountTaxValue: number;
   paidAmountValue: number;
   paymentModeText: string;

@@ -37,6 +37,7 @@ import { ViewModeToggle } from "@/components/ui/view-mode-toggle";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency } from "@/lib/format";
+import type { WorkspaceBrandingInfo } from "@/lib/invoice-templates";
 import { downloadV2InvoicePdf, downloadV2ReceiptPdf } from "@/lib/pdf/v2-helpers";
 import { cn } from "@/lib/utils";
 import {
@@ -69,12 +70,14 @@ export function InvoicesView({
   clients,
   services,
   lineItemSuggestions = [],
+  branding,
 }: {
   initialInvoices: SerializedInvoiceListItem[];
   initialPendingPayments: SerializedPendingPayment[];
   clients: InvoiceClientOption[];
   services: InvoiceServiceOption[];
   lineItemSuggestions?: InvoiceLineItemSuggestion[];
+  branding?: WorkspaceBrandingInfo;
 }) {
   const router = useRouter();
   const [invoices, setInvoices] = useState<SerializedInvoiceListItem[]>(initialInvoices);
@@ -617,6 +620,7 @@ export function InvoicesView({
       <InvoiceDetailSheet
         invoiceId={detailInvoiceId}
         open={Boolean(detailInvoiceId)}
+        branding={branding}
         onOpenChange={(isOpen) => {
           if (!isOpen) setDetailInvoiceId(null);
         }}

@@ -98,7 +98,7 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
       {/* TOP SECTION: Smart-Contrast Header Banner (Matches Invoice Design) */}
       <div className="relative z-10">
         <div
-          className="relative px-[14mm] pt-[8mm] pb-[7.5mm] overflow-hidden"
+          className="relative px-[14mm] pt-[8mm] pb-[7.5mm] print:px-[11mm] print:pt-[5mm] print:pb-[5mm] overflow-hidden"
           style={{
             background: headerGradient,
             color: onBannerText,
@@ -131,8 +131,8 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
                 ariaLabel="Document heading"
                 className={
                   bright
-                    ? "w-full text-[30px] font-black tracking-[0.06em] text-slate-900 py-0 leading-none"
-                    : "w-full text-[30px] font-black tracking-[0.06em] text-white py-0 leading-none focus:bg-white/20 hover:border-white/40"
+                    ? "a4-heading-font w-full text-[30px] font-black tracking-[0.06em] text-slate-900 py-0 leading-none"
+                    : "a4-heading-font w-full text-[30px] font-black tracking-[0.06em] text-white py-0 leading-none focus:bg-white/20 hover:border-white/40"
                 }
               />
               <EditableLine
@@ -190,7 +190,7 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
       </div>
 
       {/* Main Content Body */}
-      <div className="relative z-10 flex flex-col flex-1 px-[14mm] pt-[7mm] pb-[5mm] gap-[6mm]">
+      <div className="relative z-10 flex flex-col flex-1 px-[14mm] pt-[7mm] pb-[5mm] print:px-[11mm] print:pt-[4mm] print:pb-[2mm] gap-[6mm] print:gap-[3.5mm]">
         {/* Full-Height CN Watermark Behind Content */}
         {draft.showWatermark && (
           <div
@@ -253,7 +253,7 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
               onChange={(v) => onChange({ clientName: v })}
               placeholder="Client / Company Name"
               ariaLabel="Client company name"
-              className="text-[13.5px] font-bold text-slate-900 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
+              className="a4-heading-font text-[13.5px] font-bold text-slate-900 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
             />
             <EditableLine
               value={draft.clientContact}
@@ -391,8 +391,8 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
               ariaLabel="Amount received value"
               className={
                 bright
-                  ? "text-[34px] font-black tracking-tight text-slate-900 tabular-nums py-0 leading-tight placeholder:text-slate-300 print:placeholder:text-transparent"
-                  : "text-[34px] font-black tracking-tight text-white tabular-nums py-0 leading-tight placeholder:text-white/50 print:placeholder:text-transparent focus:bg-white/15 focus:border-white/50 hover:border-white/40"
+                  ? "a4-heading-font text-[34px] font-black tracking-tight text-slate-900 tabular-nums py-0 leading-tight placeholder:text-slate-300 print:placeholder:text-transparent"
+                  : "a4-heading-font text-[34px] font-black tracking-tight text-white tabular-nums py-0 leading-tight placeholder:text-white/50 print:placeholder:text-transparent focus:bg-white/15 focus:border-white/50 hover:border-white/40"
               }
             />
             <EditableLine
@@ -452,7 +452,7 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
               value={draft.receiptBalanceLabel}
               onChange={(v) => onChange({ receiptBalanceLabel: v })}
               ariaLabel="Outstanding balance label"
-              className="w-[210px] font-bold text-slate-800 py-0"
+              className="a4-heading-font w-[210px] font-bold text-slate-800 py-0"
             />
             <EditableLine
               value={draft.receiptBalanceValue}
@@ -548,33 +548,28 @@ export function ReceiptPaper({ draft, onChange }: ReceiptPaperProps) {
         </div>
       </div>
 
-      {/* Single-Line Soft Gradient Contact Footer Bar (Matches Invoice) */}
+      {/* Single-Line Soft Gradient Contact Footer Bar (Email, Phone & Address only — slightly larger) */}
       <div
-        className="relative z-10 px-[10mm] py-2.5 text-[8.7px] flex items-center justify-center gap-2 whitespace-nowrap overflow-hidden"
+        className="relative z-10 mt-auto px-[10mm] py-3 print:px-[8mm] print:py-2.5 text-[10.5px] font-medium flex items-center justify-center gap-3 whitespace-nowrap overflow-hidden"
         style={{
           background: footerGradient,
           color: onBannerText,
           borderTop: bright ? "1.5px solid #CBD5E1" : `2px solid ${tintHex(accent, 0.45)}`,
         }}
       >
-        <span className="inline-flex items-center gap-1">
-          <Mail className="h-2.5 w-2.5 shrink-0" />
+        <span className="inline-flex items-center gap-1.5">
+          <Mail className="h-3.5 w-3.5 shrink-0" />
           <span>{draft.email}</span>
         </span>
         <span className="opacity-45">|</span>
-        <span className="inline-flex items-center gap-1">
-          <Phone className="h-2.5 w-2.5 shrink-0" />
+        <span className="inline-flex items-center gap-1.5">
+          <Phone className="h-3.5 w-3.5 shrink-0" />
           <span>{draft.phone}</span>
         </span>
         <span className="opacity-45">|</span>
-        <span className="inline-flex items-center gap-1">
-          <MapPin className="h-2.5 w-2.5 shrink-0" />
+        <span className="inline-flex items-center gap-1.5">
+          <MapPin className="h-3.5 w-3.5 shrink-0" />
           <span>{draft.address}</span>
-        </span>
-        <span className="opacity-45">|</span>
-        <span className="inline-flex items-center gap-1">
-          <Globe className="h-2.5 w-2.5 shrink-0" />
-          <span>{draft.website}</span>
         </span>
       </div>
     </div>

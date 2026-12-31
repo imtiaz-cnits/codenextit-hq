@@ -113,6 +113,14 @@ export interface SerializedClientService {
   autoSuspendEnabled: boolean;
   status: ServiceStatus;
   invoicesCount: number;
+  latestInvoice: {
+    id: string;
+    invoiceNumber: string;
+    status: string;
+    totalAmount: number;
+    paidAmount: number;
+    dueAmount: number;
+  } | null;
   softwareInstance: {
     id: string;
     appName: string;
@@ -156,6 +164,18 @@ export async function listClientServices(
             invoice: { select: { invoiceNumber: true } },
           },
         },
+        invoices: {
+          where: { status: { not: "VOID" } },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            invoiceNumber: true,
+            status: true,
+            totalAmount: true,
+            paidAmount: true,
+          },
+        },
         _count: { select: { invoices: true } },
       },
     });
@@ -177,6 +197,21 @@ export async function listClientServices(
       autoSuspendEnabled: s.autoSuspendEnabled,
       status: s.status,
       invoicesCount: s._count.invoices,
+      latestInvoice: s.invoices[0]
+        ? (() => {
+            const inv = s.invoices[0];
+            const total = serializeDecimal(inv.totalAmount);
+            const paid = serializeDecimal(inv.paidAmount);
+            return {
+              id: inv.id,
+              invoiceNumber: inv.invoiceNumber,
+              status: inv.status,
+              totalAmount: total,
+              paidAmount: paid,
+              dueAmount: Math.max(0, Number((total - paid).toFixed(2))),
+            };
+          })()
+        : null,
       softwareInstance: s.softwareInstance
         ? {
             id: s.softwareInstance.id,

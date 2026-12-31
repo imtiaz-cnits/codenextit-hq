@@ -100,6 +100,9 @@ export function ClientDetailView({
   const [editOpen, setEditOpen] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [mutating, setMutating] = useState(false);
+  const [todayUtcMs] = useState(() =>
+    Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)
+  );
 
   const invoicePager = usePagination(detail.recentInvoices, 20);
   const paymentPager = usePagination(detail.recentPayments, 20);
@@ -298,22 +301,111 @@ export function ClientDetailView({
           </CardContent>
         </Card>
 
-        <Card className="col-span-2 lg:col-span-1 bg-card/75 border-primary/12 cnit-glow-surface shadow-sm">
-          <CardContent className="p-4 flex items-start justify-between gap-2">
-            <div className="space-y-1 min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Projects
-              </p>
-              <p className="text-xl font-bold font-mono">{detail.projects.length}</p>
-              <p className="text-[11px] text-muted-foreground">
-                {detail.domains.length} domains tracked
-              </p>
-            </div>
-            <div className="h-9 w-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
-              <FolderKanban className="h-4 w-4" />
-            </div>
-          </CardContent>
-        </Card>
+        {(() => {
+          const sortedDomains = [...detail.domains].sort(
+            (a, b) => Date.parse(a.renewalDate) - Date.parse(b.renewalDate)
+          );
+          const primaryDomain = sortedDomains[0] ?? null;
+          const domainHref = primaryDomain
+            ? `/domains?domain=${encodeURIComponent(primaryDomain.domainName)}`
+            : `/domains?clientId=${encodeURIComponent(detail.id)}`;
+          const daysLeft = primaryDomain
+            ? Math.ceil(
+                (Date.parse(`${primaryDomain.renewalDate.slice(0, 10)}T00:00:00.000Z`) -
+                  todayUtcMs) /
+                  86400000
+              )
+            : null;
+          const isUrgent = daysLeft !== null && daysLeft <= 30;
+          const isExpired = daysLeft !== null && daysLeft < 0;
+
+          return (
+            <Link
+              href={domainHref}
+              className="col-span-2 lg:col-span-1 block group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
+              title={
+                primaryDomain
+                  ? `Open ${primaryDomain.domainName} in Domain Tracker`
+                  : "Open Domain Tracker for this client"
+              }
+            >
+              <Card
+                className={cn(
+                  "h-full bg-card/75 cnit-glow-surface shadow-sm transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md",
+                  isExpired
+                    ? "border-rose-500/35 group-hover:border-rose-500/60"
+                    : isUrgent
+                      ? "border-amber-500/35 group-hover:border-amber-500/60"
+                      : "border-primary/12 group-hover:border-primary/40"
+                )}
+              >
+                <CardContent className="p-4 flex items-start justify-between gap-2">
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {detail.domains.length > 1
+                        ? `Domains (${detail.domains.length})`
+                        : "Domain"}
+                    </p>
+                    {primaryDomain ? (
+                      <>
+                        <p className="text-sm font-bold truncate group-hover:text-primary transition-colors">
+                          {primaryDomain.domainName}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          Renews {formatDate(primaryDomain.renewalDate)}
+                          {daysLeft !== null && (
+                            <span
+                              className={cn(
+                                "ml-1 font-semibold",
+                                isExpired
+                                  ? "text-rose-600 dark:text-rose-400"
+                                  : isUrgent
+                                    ? "text-amber-600 dark:text-amber-400"
+                                    : "text-emerald-600 dark:text-emerald-400"
+                              )}
+                            >
+                              · {isExpired ? `Expired` : `${daysLeft}d left`}
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[10.5px] text-muted-foreground truncate">
+                          {primaryDomain.price !== null
+                            ? `${formatCurrency(primaryDomain.price, primaryDomain.currency)}`
+                            : primaryDomain.registrar || "Tracked domain"}
+                          {primaryDomain.autoRenew ? " · Auto-renew" : ""}
+                          {detail.domains.length > 1
+                            ? ` · +${detail.domains.length - 1} more`
+                            : ""}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-base font-bold text-muted-foreground group-hover:text-foreground transition-colors">
+                          No Domain
+                        </p>
+                        <p className="text-[11px] text-muted-foreground group-hover:text-primary transition-colors">
+                          Open Domain Tracker →
+                        </p>
+                      </>
+                    )}
+                  </div>
+                  <div
+                    className={cn(
+                      "h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border transition-transform group-hover:scale-105",
+                      isExpired
+                        ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                        : isUrgent
+                          ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                          : "bg-primary/10 text-primary border-primary/20"
+                    )}
+                  >
+                    <Globe className="h-4 w-4" />
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          );
+        })()}
       </div>
 
       {/* Profile / Contact Details Card */}
@@ -682,58 +774,111 @@ export function ClientDetailView({
           </Card>
         </TabsContent>
 
-        {/* Domains, Agreements & Reminders Tab */}
+        {/* Domains, Agreements & Reminders Tab — Dynamic & Clickable */}
         <TabsContent value="assets" className="outline-none space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <Card className="bg-card/75 border-primary/12 shadow-sm">
-              <CardHeader className="pb-2">
+            {/* Domains Card */}
+            <Card className="bg-card/75 border-primary/12 cnit-glow-surface shadow-sm flex flex-col">
+              <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2 space-y-0">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Globe className="h-4 w-4 text-primary" /> Domains ({detail.domains.length})
                 </CardTitle>
+                <Link
+                  href={`/domains?clientId=${encodeURIComponent(detail.id)}`}
+                  className="text-[11px] font-semibold text-primary hover:underline whitespace-nowrap"
+                >
+                  Open Tracker →
+                </Link>
               </CardHeader>
-              <CardContent className="space-y-2">
+              <CardContent className="space-y-2 flex-1">
                 {detail.domains.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No domains linked.</p>
+                  <Link
+                    href={`/domains?clientId=${encodeURIComponent(detail.id)}`}
+                    className="block rounded-xl border border-dashed border-primary/25 bg-primary/[0.03] hover:bg-primary/[0.07] p-4 text-center text-xs text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    No domains linked yet. Click to track a domain →
+                  </Link>
                 ) : (
-                  detail.domains.map((d) => (
-                    <div
-                      key={d.id}
-                      className="rounded-xl border border-border/50 bg-muted/20 p-3 text-xs space-y-1"
-                    >
-                      <p className="font-semibold truncate">{d.domainName}</p>
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>{formatDate(d.renewalDate)}</span>
-                        <span className="font-mono text-foreground">
-                          {d.price !== null ? formatCurrency(d.price, d.currency) : "—"}
-                        </span>
-                      </div>
-                    </div>
-                  ))
+                  detail.domains.map((d) => {
+                    const daysLeft = Math.ceil(
+                      (Date.parse(`${d.renewalDate.slice(0, 10)}T00:00:00.000Z`) -
+                        todayUtcMs) /
+                        86400000
+                    );
+                    const isExp = daysLeft < 0;
+                    const isWarn = daysLeft >= 0 && daysLeft <= 30;
+                    return (
+                      <Link
+                        key={d.id}
+                        href={`/domains?domain=${encodeURIComponent(d.domainName)}`}
+                        className="block rounded-xl border border-border/50 bg-muted/20 hover:border-primary/40 hover:bg-primary/[0.04] p-3 text-xs space-y-1 transition-all cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold truncate">{d.domainName}</p>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-[10px] shrink-0",
+                              isExp
+                                ? "bg-rose-500/10 text-rose-600 border-rose-500/25"
+                                : isWarn
+                                  ? "bg-amber-500/10 text-amber-600 border-amber-500/25"
+                                  : "bg-emerald-500/10 text-emerald-600 border-emerald-500/25"
+                            )}
+                          >
+                            {isExp ? "Expired" : `${daysLeft}d left`}
+                          </Badge>
+                        </div>
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>
+                            {formatDate(d.renewalDate)}
+                            {d.registrar ? ` · ${d.registrar}` : ""}
+                          </span>
+                          <span className="font-mono text-foreground">
+                            {d.price !== null ? formatCurrency(d.price, d.currency) : "—"}
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>
 
-            <Card className="bg-card/75 border-primary/12 shadow-sm">
-              <CardHeader className="pb-2">
+            {/* Agreements Card */}
+            <Card className="bg-card/75 border-primary/12 cnit-glow-surface shadow-sm flex flex-col">
+              <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2 space-y-0">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <FileSpreadsheet className="h-4 w-4 text-primary" /> Agreements (
                   {detail.agreements.length})
                 </CardTitle>
+                <Link
+                  href={`/crm/agreements?clientId=${encodeURIComponent(detail.id)}`}
+                  className="text-[11px] font-semibold text-primary hover:underline whitespace-nowrap"
+                >
+                  Manage →
+                </Link>
               </CardHeader>
-              <CardContent className="space-y-2">
+              <CardContent className="space-y-2 flex-1">
                 {detail.agreements.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No agreements linked.</p>
+                  <Link
+                    href={`/crm/agreements?clientId=${encodeURIComponent(detail.id)}`}
+                    className="block rounded-xl border border-dashed border-primary/25 bg-primary/[0.03] hover:bg-primary/[0.07] p-4 text-center text-xs text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    No agreements linked yet. Click to manage agreements →
+                  </Link>
                 ) : (
                   detail.agreements.map((a) => (
-                    <div
+                    <Link
                       key={a.id}
-                      className="rounded-xl border border-border/50 bg-muted/20 p-3 text-xs space-y-1"
+                      href={`/crm/agreements?clientId=${encodeURIComponent(detail.id)}`}
+                      className="block rounded-xl border border-border/50 bg-muted/20 hover:border-primary/40 hover:bg-primary/[0.04] p-3 text-xs space-y-1 transition-all cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-semibold truncate">{a.title}</p>
                         <Badge
                           variant="outline"
-                          className={cn("text-[10px]", statusBadgeClass(a.status))}
+                          className={cn("text-[10px] shrink-0", statusBadgeClass(a.status))}
                         >
                           {a.status}
                         </Badge>
@@ -747,38 +892,75 @@ export function ClientDetailView({
                             : ""}
                         </span>
                       </div>
-                    </div>
+                    </Link>
                   ))
                 )}
               </CardContent>
             </Card>
 
-            <Card className="bg-card/75 border-primary/12 shadow-sm">
-              <CardHeader className="pb-2">
+            {/* Reminders & Renewals Card */}
+            <Card className="bg-card/75 border-primary/12 cnit-glow-surface shadow-sm flex flex-col">
+              <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2 space-y-0">
                 <CardTitle className="text-sm flex items-center gap-2">
-                  <Bell className="h-4 w-4 text-primary" /> Reminders ({detail.reminders.length})
+                  <Bell className="h-4 w-4 text-primary" /> Reminders &amp; Renewals (
+                  {detail.reminders.length})
                 </CardTitle>
+                <Link
+                  href={`/reminders?clientId=${encodeURIComponent(detail.id)}`}
+                  className="text-[11px] font-semibold text-primary hover:underline whitespace-nowrap"
+                >
+                  Open All →
+                </Link>
               </CardHeader>
-              <CardContent className="space-y-2">
+              <CardContent className="space-y-2 flex-1">
                 {detail.reminders.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No reminders linked.</p>
+                  <Link
+                    href={`/reminders?clientId=${encodeURIComponent(detail.id)}`}
+                    className="block rounded-xl border border-dashed border-primary/25 bg-primary/[0.03] hover:bg-primary/[0.07] p-4 text-center text-xs text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    No reminders linked yet. Click to open Reminders &amp; Renewals →
+                  </Link>
                 ) : (
-                  detail.reminders.map((r) => (
-                    <div
-                      key={r.id}
-                      className="rounded-xl border border-border/50 bg-muted/20 p-3 text-xs space-y-1"
-                    >
-                      <p className="font-semibold truncate">{r.name}</p>
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>
-                          {formatDate(r.dueDate)} · {r.billingCycle}
-                        </span>
-                        <span className="font-mono text-foreground">
-                          {formatCurrency(r.cost, r.currency)}
-                        </span>
-                      </div>
-                    </div>
-                  ))
+                  detail.reminders.map((r) => {
+                    const daysLeft = Math.ceil(
+                      (Date.parse(`${r.dueDate.slice(0, 10)}T00:00:00.000Z`) - todayUtcMs) /
+                        86400000
+                    );
+                    const isOver = daysLeft < 0;
+                    const isSoon = daysLeft >= 0 && daysLeft <= 7;
+                    return (
+                      <Link
+                        key={r.id}
+                        href={`/reminders?search=${encodeURIComponent(r.name)}`}
+                        className="block rounded-xl border border-border/50 bg-muted/20 hover:border-primary/40 hover:bg-primary/[0.04] p-3 text-xs space-y-1 transition-all cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold truncate">{r.name}</p>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-[10px] shrink-0",
+                              isOver
+                                ? "bg-rose-500/10 text-rose-600 border-rose-500/25"
+                                : isSoon
+                                  ? "bg-amber-500/10 text-amber-600 border-amber-500/25"
+                                  : "bg-emerald-500/10 text-emerald-600 border-emerald-500/25"
+                            )}
+                          >
+                            {isOver ? `${Math.abs(daysLeft)}d overdue` : `${daysLeft}d left`}
+                          </Badge>
+                        </div>
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>
+                            {formatDate(r.dueDate)} · {r.billingCycle}
+                          </span>
+                          <span className="font-mono text-foreground">
+                            {formatCurrency(r.cost, r.currency)}
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>

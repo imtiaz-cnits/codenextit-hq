@@ -70,12 +70,31 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency, formatDate } from "@/lib/format";
+import {
+  buildInitialStudioDraft,
+  type WorkspaceBrandingInfo,
+} from "@/lib/invoice-templates";
+import { buildQuoteStudioDetail } from "@/lib/quote-studio";
+import { buildProposalDraftFromTemplate } from "@/lib/quote-templates";
+import { QuotationLetterheadPaper } from "@/components/invoices/studio/quotation-letterhead-paper";
+import { ScaledA4Preview } from "@/components/invoices/studio/scaled-a4-preview";
 import { QuoteFormSheet } from "./quote-form-sheet";
+
+const DEFAULT_BRANDING: WorkspaceBrandingInfo = {
+  companyName: "CodeNext IT",
+  tagline: "Open New Door of Possibilities",
+  website: "www.codenextit.com",
+  email: "codenextit@gmail.com",
+  phone: "+880 1788 428 280 , +880 1300 793 313",
+  address: "4th Floor, Hazi Akbar Ali Super Market, A. Hamid Rd, Pabna",
+  logoUrl: null,
+};
 
 interface QuotesViewProps {
   initialQuotes: SerializedQuote[];
   clients: Array<{ id: string; companyName: string; currency: string }>;
   projects: Array<{ id: string; name: string; clientId: string | null }>;
+  branding?: WorkspaceBrandingInfo;
 }
 
 function statusBadgeClass(status: QuoteStatus): string {
@@ -93,7 +112,12 @@ function statusBadgeClass(status: QuoteStatus): string {
   }
 }
 
-export function QuotesView({ initialQuotes, clients, projects }: QuotesViewProps) {
+export function QuotesView({
+  initialQuotes,
+  clients,
+  projects,
+  branding = DEFAULT_BRANDING,
+}: QuotesViewProps) {
   const [quotes, setQuotes] = useState<SerializedQuote[]>(initialQuotes);
   const [tab, setTab] = useState<"all" | "DRAFT" | "SENT" | "ACCEPTED" | "CLOSED">("all");
   const [search, setSearch] = useState("");
@@ -634,128 +658,109 @@ export function QuotesView({ initialQuotes, clients, projects }: QuotesViewProps
         onSaved={refreshQuotes}
       />
 
-      {/* Itemized Quotation Quick Preview Dialog */}
+      {/* A4 Quotation Quick Preview Dialog */}
       <Dialog open={Boolean(previewQuote)} onOpenChange={(o) => !o && setPreviewQuote(null)}>
-        <DialogContent className="max-w-2xl rounded-2xl p-5 space-y-3">
-          {previewQuote && (
-            <>
-              <DialogHeader>
-                <div className="flex items-start justify-between gap-3 pr-6">
-                  <div>
-                    <DialogTitle className="font-mono text-lg">{previewQuote.number}</DialogTitle>
-                    <DialogDescription className="text-xs mt-0.5">
-                      {previewQuote.title} · {previewQuote.clientName ?? "Unassigned client"}
-                    </DialogDescription>
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className={`capitalize text-xs ${statusBadgeClass(previewQuote.status)}`}
-                  >
-                    {previewQuote.status.toLowerCase()}
-                  </Badge>
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-[780px] rounded-2xl p-0 gap-0 overflow-hidden bg-background">
+          {previewQuote && (() => {
+            const qDetail = buildQuoteStudioDetail(previewQuote);
+            const qDraft = {
+              ...buildInitialStudioDraft(qDetail, branding, null),
+              docHeading: "QUOTATION",
+              invoiceNoLabel: "Quote No:",
+              dueDateLabel: "Valid Until:",
+              statusValue: previewQuote.status,
+              accentColor: "#4F46E5",
+            };
+            const qProposal = buildProposalDraftFromTemplate(
+              "school_sms_proposal",
+              branding,
+              qDetail
+            );
+            return (
+              <>
+                <div className="border-b border-border/50 bg-muted/20 px-5 py-3.5 pr-12">
+                  <DialogHeader className="text-left space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <DialogTitle className="font-mono text-base font-bold">
+                            {previewQuote.number}
+                          </DialogTitle>
+                          <Badge
+                            variant="outline"
+                            className={`capitalize text-[10px] ${statusBadgeClass(previewQuote.status)}`}
+                          >
+                            {previewQuote.status.toLowerCase()}
+                          </Badge>
+                        </div>
+                        <DialogDescription className="text-xs mt-0.5">
+                          {previewQuote.title} · {previewQuote.clientName ?? "Unassigned client"}
+                        </DialogDescription>
+                      </div>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-lg px-2.5 text-xs border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary cursor-pointer"
+                      >
+                        <Link href={`/finance/quotes/${previewQuote.id}/print`}>
+                          <Printer className="h-3.5 w-3.5 mr-1.5" /> Open in A4 Studio
+                        </Link>
+                      </Button>
+                    </div>
+                  </DialogHeader>
                 </div>
-              </DialogHeader>
 
-              <div className="grid grid-cols-3 gap-3 text-xs rounded-xl border border-border/50 bg-muted/20 p-3">
-                <div>
-                  <p className="text-muted-foreground">Issued</p>
-                  <p className="font-semibold mt-0.5">{formatDate(previewQuote.issuedAt)}</p>
+                <div className="max-h-[68vh] overflow-y-auto p-4 sm:p-5">
+                  <ScaledA4Preview>
+                    <QuotationLetterheadPaper
+                      draft={qDraft}
+                      proposal={qProposal}
+                      onDraftChange={() => {}}
+                      onProposalChange={() => {}}
+                    />
+                  </ScaledA4Preview>
                 </div>
-                <div>
-                  <p className="text-muted-foreground">Valid Until</p>
-                  <p className="font-semibold mt-0.5">
-                    {previewQuote.validUntil ? formatDate(previewQuote.validUntil) : "—"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Currency</p>
-                  <p className="font-semibold mt-0.5">{previewQuote.currency}</p>
-                </div>
-              </div>
 
-              {previewQuote.items.length > 0 && (
-                <div className="rounded-xl border border-border/50 overflow-hidden">
-                  <Table>
-                    <TableHeader className="bg-muted/30">
-                      <TableRow>
-                        <TableHead>Description</TableHead>
-                        <TableHead className="text-right">Qty</TableHead>
-                        <TableHead className="text-right">Unit</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {previewQuote.items.map((it) => (
-                        <TableRow key={it.id}>
-                          <TableCell className="text-xs">{it.description}</TableCell>
-                          <TableCell className="text-right font-mono text-xs">{it.quantity}</TableCell>
-                          <TableCell className="text-right font-mono text-xs">
-                            {formatCurrency(it.unitPrice, previewQuote.currency)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-xs font-semibold">
-                            {formatCurrency(it.lineTotal, previewQuote.currency)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-
-              <div className="border-t border-border pt-3 space-y-1 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Subtotal</span>
-                  <span className="font-mono">
-                    {formatCurrency(previewQuote.subtotal, previewQuote.currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Tax ({previewQuote.taxRate}%)</span>
-                  <span className="font-mono">
-                    {formatCurrency(previewQuote.taxAmount, previewQuote.currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm font-bold pt-1 border-t border-border/40">
-                  <span>Total</span>
-                  <span className="font-mono">
-                    {formatCurrency(previewQuote.totalAmount, previewQuote.currency)}
-                  </span>
-                </div>
-              </div>
-
-              {previewQuote.notes && (
-                <div className="rounded-lg border border-dashed border-border/60 bg-muted/15 p-2.5 text-xs text-muted-foreground">
-                  {previewQuote.notes}
-                </div>
-              )}
-
-              <DialogFooter className="gap-2 pt-2 border-t border-border/40 flex-wrap">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handleDownloadPdf(previewQuote)}
-                  className="cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5 mr-1.5" /> Download PDF
-                </Button>
-                {!previewQuote.convertedInvoiceId && (
+                <DialogFooter className="flex flex-row flex-nowrap items-center justify-end gap-2 px-4 sm:px-5 py-3 border-t border-border/50 bg-card/60 overflow-x-auto scrollbar-hide">
                   <Button
                     type="button"
+                    variant="outline"
                     size="sm"
-                    onClick={() => {
-                      const target = previewQuote;
-                      setPreviewQuote(null);
-                      setConvertTarget(target);
-                    }}
-                    className="cursor-pointer"
+                    onClick={() => void handleDownloadPdf(previewQuote)}
+                    className="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg text-xs cursor-pointer"
                   >
-                    <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" /> Convert to Invoice
+                    <Download className="h-3.5 w-3.5 mr-1.5" /> Download PDF
                   </Button>
-                )}
-              </DialogFooter>
-            </>
-          )}
+                  <Button
+                    asChild
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg text-xs cursor-pointer"
+                  >
+                    <Link href={`/finance/quotes/${previewQuote.id}/print`}>
+                      <Printer className="h-3.5 w-3.5 mr-1.5" /> Open in A4 Studio
+                    </Link>
+                  </Button>
+                  {!previewQuote.convertedInvoiceId && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        const target = previewQuote;
+                        setPreviewQuote(null);
+                        setConvertTarget(target);
+                      }}
+                      className="shrink-0 whitespace-nowrap h-8 px-3 rounded-lg text-xs gradient-primary text-primary-foreground cursor-pointer"
+                    >
+                      <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" /> Convert to Invoice
+                    </Button>
+                  )}
+                </DialogFooter>
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 

@@ -140,6 +140,7 @@ export function HubChatPanel({
 }: HubChatPanelProps) {
   const [composerText, setComposerText] = React.useState("");
   const [selectedMsgIds, setSelectedMsgIds] = React.useState<string[]>([]);
+  const [mobileActionMsgId, setMobileActionMsgId] = React.useState<string | null>(null);
   const [convertingTask, setConvertingTask] = React.useState(false);
   const holdTimerRef = React.useRef<number | null>(null);
   const holdStartPosRef = React.useRef<{ x: number; y: number } | null>(null);
@@ -168,16 +169,56 @@ export function HubChatPanel({
   const [lightboxIdx, setLightboxIdx] = React.useState(0);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const chatScrollRef = React.useRef<HTMLDivElement | null>(null);
   const scrollEndRef = React.useRef<HTMLDivElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const prevCountRef = React.useRef<number>(messages.length);
+  const initialScrolledProjectRef = React.useRef<string | null>(null);
+  const userScrolledUpRef = React.useRef<boolean>(false);
+  const pinUntilRef = React.useRef<number>(0);
+
+  const pinScrollToBottom = React.useCallback(() => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, []);
 
   React.useEffect(() => {
+    if (messages.length === 0) return;
+    if (initialScrolledProjectRef.current !== projectId) {
+      initialScrolledProjectRef.current = projectId;
+      userScrolledUpRef.current = false;
+      pinUntilRef.current = Date.now() + 1000;
+      pinScrollToBottom();
+      const raf = window.requestAnimationFrame(() => {
+        pinScrollToBottom();
+        scrollEndRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
+      });
+      const t1 = window.setTimeout(() => {
+        if (!userScrolledUpRef.current) pinScrollToBottom();
+      }, 140);
+      const t2 = window.setTimeout(() => {
+        if (!userScrolledUpRef.current) pinScrollToBottom();
+      }, 420);
+      prevCountRef.current = messages.length;
+      return () => {
+        window.cancelAnimationFrame(raf);
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+      };
+    }
     if (messages.length > prevCountRef.current) {
-      scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      const last = messages[messages.length - 1];
+      if (!userScrolledUpRef.current || last?.senderId === currentUserId) {
+        const raf = window.requestAnimationFrame(() => {
+          scrollEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+        });
+        prevCountRef.current = messages.length;
+        return () => window.cancelAnimationFrame(raf);
+      }
     }
     prevCountRef.current = messages.length;
-  }, [messages.length]);
+  }, [messages, projectId, currentUserId, pinScrollToBottom]);
 
   const filteredMessages = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -262,6 +303,7 @@ export function HubChatPanel({
         }
         onTaskCreated(res.data.task, res.data.projectProgress);
         setSelectedMsgIds([]);
+        setMobileActionMsgId(null);
         toast.success("Selected messages added to Daily Tasks!");
       } finally {
         setConvertingTask(false);
@@ -655,6 +697,18 @@ export function HubChatPanel({
 
       {/* Scrollable Chat Stream */}
       <div
+        ref={chatScrollRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (Date.now() < pinUntilRef.current) return;
+          const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+          userScrolledUpRef.current = distFromBottom > 80;
+        }}
+        onClick={(e) => {
+          if (mobileActionMsgId && e.target === e.currentTarget) {
+            setMobileActionMsgId(null);
+          }
+        }}
         className={cn(
           "flex-1 overflow-y-auto bg-[#F4F5FA] dark:bg-[#110E1F]",
           compact ? "p-2.5 space-y-3" : "p-3 sm:p-4 space-y-4"
@@ -714,9 +768,15 @@ export function HubChatPanel({
                       const msgId = msg.id;
                       holdTimerRef.current = window.setTimeout(() => {
                         suppressNextClickRef.current = true;
+                        const isMobileView =
+                          typeof window !== "undefined" &&
+                          window.matchMedia("(max-width: 639px)").matches;
                         setSelectedMsgIds((prev) =>
                           prev.includes(msgId) ? prev : [...prev, msgId]
                         );
+                        if (isMobileView) {
+                          setMobileActionMsgId(msgId);
+                        }
                         holdTimerRef.current = null;
                         holdStartPosRef.current = null;
                       }, 450);
@@ -751,7 +811,12 @@ export function HubChatPanel({
                         suppressNextClickRef.current = false;
                         return;
                       }
-                      if (!selectionMode) return;
+                      if (!selectionMode) {
+                        if (mobileActionMsgId && mobileActionMsgId !== msg.id) {
+                          setMobileActionMsgId(null);
+                        }
+                        return;
+                      }
                       const target = e.target;
                       if (
                         target instanceof HTMLElement &&
@@ -760,16 +825,135 @@ export function HubChatPanel({
                       ) {
                         return;
                       }
+                      if (mobileActionMsgId && mobileActionMsgId !== msg.id) {
+                        setMobileActionMsgId(null);
+                      }
                       toggleSelectMsg(msg.id);
                     }}
                     className={cn(
-                      "group relative flex items-end gap-2 transition-all rounded-2xl",
-                      isMine ? "justify-end" : "justify-start",
+                      "group relative flex flex-col gap-1.5 transition-all rounded-2xl w-full min-w-0",
                       msg.reactions.length > 0 && "pb-3.5",
                       selectionMode && "cursor-pointer select-none",
-                      isSelected && "bg-indigo-500/12 ring-2 ring-indigo-400/60 p-1.5 -mx-1.5"
+                      isSelected && "bg-indigo-500/12 ring-2 ring-indigo-400/60 p-1.5"
                     )}
                   >
+                    {/* Mobile Long-Press Action Bar — anchored inside full message width so it NEVER clips off the left/right edge! */}
+                    {mobileActionMsgId === msg.id && (
+                      <div
+                        className={cn(
+                          "sm:hidden flex w-full min-w-0",
+                          isMine ? "justify-end" : "justify-start"
+                        )}
+                      >
+                        <div className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto scrollbar-hide rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-[#231D42] px-1.5 py-0.5 shadow-md">
+                          {QUICK_REACTIONS.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMobileActionMsgId(null);
+                                void handleToggleReaction(msg.id, emoji);
+                              }}
+                              className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-full text-sm hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                              title={`React ${emoji}`}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={(e) => e.stopPropagation()}
+                                className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                                title="More reactions"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-64 p-2 rounded-2xl" side="top">
+                              <div className="grid grid-cols-8 gap-1">
+                                {FULL_EMOJI_PICKER_LIST.map((em) => (
+                                  <button
+                                    key={em}
+                                    type="button"
+                                    onClick={() => {
+                                      setMobileActionMsgId(null);
+                                      void handleToggleReaction(msg.id, em);
+                                    }}
+                                    className="h-7 w-7 rounded-lg text-base hover:bg-muted cursor-pointer"
+                                  >
+                                    {em}
+                                  </button>
+                                ))}
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                          <span className="h-3.5 w-px shrink-0 bg-border mx-0.5" />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setMobileActionMsgId(null);
+                              setReplyTarget(msg);
+                            }}
+                            className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                            title="Reply"
+                          >
+                            <Reply className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setMobileActionMsgId(null);
+                              setForwardTarget(msg);
+                            }}
+                            className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                            title="Forward"
+                          >
+                            <Forward className="h-3.5 w-3.5" />
+                          </button>
+                          {canModify && msg.type !== "TASK_UPDATE" && msg.type !== "EMOJI_BIG" && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMobileActionMsgId(null);
+                                setEditingId(msg.id);
+                                setEditingText(msg.body ?? "");
+                              }}
+                              className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                              title="Edit"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          {canModify && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMobileActionMsgId(null);
+                                setDeleteTarget(msg);
+                              }}
+                              className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-full text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                              title="Delete"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div
+                      className={cn(
+                        "flex items-end gap-2 w-full min-w-0",
+                        isMine ? "justify-end" : "justify-start"
+                      )}
+                    >
                     {selectionMode && (
                       <button
                         type="button"
@@ -837,11 +1021,11 @@ export function HubChatPanel({
                         isMine ? "items-end" : "items-start"
                       )}
                     >
-                      {/* Hover / Touch Quick Action Toolbar (hidden during multi-select) */}
+                      {/* Desktop Hover Quick Action Toolbar */}
                       {!selectionMode && (
                       <div
                         className={cn(
-                          "flex opacity-0 group-hover:opacity-100 focus-within:opacity-100 max-sm:opacity-100 max-sm:static max-sm:mb-0.5 max-sm:order-last items-center gap-0.5 sm:absolute sm:-top-7 z-20 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-[#231D42] px-1 py-0.5 shadow-sm sm:shadow-md transition-opacity",
+                          "hidden sm:flex sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 items-center gap-0.5 sm:absolute sm:-top-7 z-20 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-[#231D42] px-1 py-0.5 shadow-md transition-opacity",
                           isMine ? "sm:right-0" : "sm:left-0"
                         )}
                       >
@@ -849,7 +1033,10 @@ export function HubChatPanel({
                           <button
                             key={emoji}
                             type="button"
-                            onClick={() => void handleToggleReaction(msg.id, emoji)}
+                            onClick={() => {
+                              setMobileActionMsgId(null);
+                              void handleToggleReaction(msg.id, emoji);
+                            }}
                             className="h-6 w-6 inline-flex items-center justify-center rounded-full text-sm hover:bg-slate-100 dark:hover:bg-white/10 transition-transform hover:scale-125 cursor-pointer"
                             title={`React ${emoji}`}
                           >
@@ -872,7 +1059,10 @@ export function HubChatPanel({
                                 <button
                                   key={em}
                                   type="button"
-                                  onClick={() => void handleToggleReaction(msg.id, em)}
+                                  onClick={() => {
+                                    setMobileActionMsgId(null);
+                                    void handleToggleReaction(msg.id, em);
+                                  }}
                                   className="h-7 w-7 rounded-lg text-base hover:bg-muted cursor-pointer"
                                 >
                                   {em}
@@ -884,7 +1074,10 @@ export function HubChatPanel({
                         <span className="h-3.5 w-px bg-border mx-0.5" />
                         <button
                           type="button"
-                          onClick={() => setReplyTarget(msg)}
+                          onClick={() => {
+                            setMobileActionMsgId(null);
+                            setReplyTarget(msg);
+                          }}
                           className="h-6 w-6 inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
                           title="Reply"
                         >
@@ -892,16 +1085,33 @@ export function HubChatPanel({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setForwardTarget(msg)}
+                          onClick={() => {
+                            setMobileActionMsgId(null);
+                            setForwardTarget(msg);
+                          }}
                           className="h-6 w-6 inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
                           title="Forward"
                         >
                           <Forward className="h-3.5 w-3.5" />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileActionMsgId(null);
+                            setSelectedMsgIds((prev) =>
+                              prev.includes(msg.id) ? prev : [...prev, msg.id]
+                            );
+                          }}
+                          className="sm:hidden h-6 w-6 inline-flex items-center justify-center rounded-full text-[#564EE3] hover:bg-indigo-500/10 cursor-pointer"
+                          title="Select / Add Task"
+                        >
+                          <ListChecks className="h-3.5 w-3.5" />
+                        </button>
                         {canModify && msg.type !== "TASK_UPDATE" && msg.type !== "EMOJI_BIG" && (
                           <button
                             type="button"
                             onClick={() => {
+                              setMobileActionMsgId(null);
                               setEditingId(msg.id);
                               setEditingText(msg.body ?? "");
                             }}
@@ -914,7 +1124,10 @@ export function HubChatPanel({
                         {canModify && (
                           <button
                             type="button"
-                            onClick={() => setDeleteTarget(msg)}
+                            onClick={() => {
+                              setMobileActionMsgId(null);
+                              setDeleteTarget(msg);
+                            }}
                             className="h-6 w-6 inline-flex items-center justify-center rounded-full text-rose-500 hover:bg-rose-500/10 cursor-pointer"
                             title="Delete"
                           >
@@ -1155,6 +1368,11 @@ export function HubChatPanel({
                                 <img
                                   src={img.url}
                                   alt={img.originalName}
+                                  onLoad={() => {
+                                    if (!userScrolledUpRef.current && Date.now() < pinUntilRef.current + 1200) {
+                                      pinScrollToBottom();
+                                    }
+                                  }}
                                   className={cn(
                                     "w-full object-cover transition-transform duration-200 group-hover/img:scale-[1.03]",
                                     images.length === 1 ? "max-h-72" : "h-36"
@@ -1270,6 +1488,7 @@ export function HubChatPanel({
                         </AvatarFallback>
                       </Avatar>
                     )}
+                    </div>
                   </div>
                 );
               })}
@@ -1283,17 +1502,20 @@ export function HubChatPanel({
       <div className="shrink-0 border-t border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#19152E] p-2.5 sm:p-3 space-y-2">
         {/* Multi-Select Messages -> Convert to Task Bar */}
         {selectedMsgIds.length > 0 && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/85 dark:bg-indigo-500/15 px-3 py-2 text-xs">
-            <span className="font-semibold text-[#4941CC] dark:text-indigo-200">
-              {selectedMsgIds.length} message{selectedMsgIds.length > 1 ? "s" : ""} selected
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/85 dark:bg-indigo-500/15 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs">
+            <span className="font-semibold text-[#4941CC] dark:text-indigo-200 whitespace-nowrap truncate">
+              {selectedMsgIds.length} selected
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={() => setSelectedMsgIds([])}
-                className="h-7 text-xs px-2 cursor-pointer"
+                onClick={() => {
+                  setSelectedMsgIds([]);
+                  setMobileActionMsgId(null);
+                }}
+                className="h-7 text-xs px-2 cursor-pointer whitespace-nowrap"
               >
                 Cancel
               </Button>
@@ -1302,14 +1524,14 @@ export function HubChatPanel({
                 size="sm"
                 disabled={convertingTask}
                 onClick={() => void handleAddTaskAction()}
-                className="h-7 rounded-lg bg-[#564EE3] hover:bg-[#4941CC] text-white text-xs px-3 cursor-pointer"
+                className="h-7 rounded-lg bg-[#564EE3] hover:bg-[#4941CC] text-white text-xs px-2.5 sm:px-3 cursor-pointer whitespace-nowrap"
               >
                 {convertingTask ? (
                   <Loader2 className="h-3 w-3 animate-spin mr-1" />
                 ) : (
                   <ListChecks className="h-3.5 w-3.5 mr-1" />
                 )}
-                Add to Daily Tasks
+                Add to Tasks
               </Button>
             </div>
           </div>
@@ -1497,7 +1719,12 @@ export function HubChatPanel({
             value={composerText}
             disabled={setupRequired}
             onPaste={handlePaste}
-            onChange={(e) => setComposerText(e.target.value)}
+            onChange={(e) => {
+              setComposerText(e.target.value);
+              const el = e.currentTarget;
+              el.style.height = "40px";
+              el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
+            }}
             onKeyDown={(e) => {
               if (e.key === "Escape" && replyTarget) {
                 setReplyTarget(null);
@@ -1505,11 +1732,14 @@ export function HubChatPanel({
               }
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
+                if (textareaRef.current) {
+                  textareaRef.current.style.height = "40px";
+                }
                 void handleSend();
               }
             }}
             placeholder="Type here..."
-            className="h-10 min-h-[40px] max-h-28 resize-none rounded-xl border-slate-200 dark:border-white/12 py-2.5 leading-tight text-sm flex-1"
+            className="min-h-[40px] max-h-28 resize-none overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden select-text rounded-xl border-slate-200 dark:border-white/12 py-2.5 leading-snug text-sm flex-1"
           />
 
           <Button
@@ -1519,7 +1749,12 @@ export function HubChatPanel({
               sending ||
               (!composerText.trim() && pendingFiles.length === 0)
             }
-            onClick={() => void handleSend()}
+            onClick={() => {
+              if (textareaRef.current) {
+                textareaRef.current.style.height = "40px";
+              }
+              void handleSend();
+            }}
             className={cn(
               "h-10 shrink-0 rounded-xl bg-[#564EE3] hover:bg-[#4941CC] text-white font-semibold cursor-pointer",
               compact ? "w-10 px-0" : "px-4"

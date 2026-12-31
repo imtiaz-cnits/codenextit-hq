@@ -6,12 +6,15 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireModule } from "@/lib/rbac";
 import {
+  diffCalendarDays,
   formatDateOnlyIso,
+  getDhakaTodayIso,
   parseIsoDateOnly,
   serializeDecimal,
   toMoney,
   toPrismaDecimal,
 } from "@/lib/billing/helpers";
+import { parseDomainProjectLink } from "@/lib/domain-project-link";
 import {
   fail,
   formatZodError,
@@ -19,6 +22,13 @@ import {
   ok,
   type ActionResult,
 } from "./_result";
+
+export interface ProjectDomainBadge {
+  id: string;
+  domainName: string;
+  renewalDate: string;
+  daysRemaining: number;
+}
 
 export interface ProjectDto {
   id: string;
@@ -33,6 +43,7 @@ export interface ProjectDto {
   progress: number;
   deadline: string | null;
   teamMembers: string[];
+  domains: ProjectDomainBadge[];
   taskTotal: number;
   taskDone: number;
   todayTaskTotal: number;
@@ -108,7 +119,8 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
       Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
     );
 
-    const [projectsRaw, clients, staffOptions] = await Promise.all([
+    const todayIsoDate = parseIsoDateOnly(getDhakaTodayIso());
+    const [projectsRaw, clients, staffOptions, domainsRaw] = await Promise.all([
       prisma.project.findMany({
         include: {
           client: { select: { id: true, companyName: true } },
@@ -137,7 +149,39 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
         },
         orderBy: { name: "asc" },
       }),
+      prisma.clientDomain.findMany({
+        orderBy: { renewalDate: "asc" },
+        select: {
+          id: true,
+          domainName: true,
+          clientId: true,
+          renewalDate: true,
+          notes: true,
+        },
+      }),
     ]);
+
+    const domainsByProject = new Map<string, ProjectDomainBadge[]>();
+    const domainsByClient = new Map<string, ProjectDomainBadge[]>();
+    for (const d of domainsRaw) {
+      const badge: ProjectDomainBadge = {
+        id: d.id,
+        domainName: d.domainName,
+        renewalDate: formatDateOnlyIso(d.renewalDate),
+        daysRemaining: diffCalendarDays(d.renewalDate, todayIsoDate),
+      };
+      const { projectId } = parseDomainProjectLink(d.notes);
+      if (projectId) {
+        const list = domainsByProject.get(projectId) ?? [];
+        list.push(badge);
+        domainsByProject.set(projectId, list);
+      }
+      if (d.clientId) {
+        const list = domainsByClient.get(d.clientId) ?? [];
+        list.push(badge);
+        domainsByClient.set(d.clientId, list);
+      }
+    }
 
     // Fetch Project Hub summaries gracefully so /projects still loads before SQL migration
     const todayDoneMap = new Map<string, number>();
@@ -231,6 +275,17 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
         0
       );
 
+      const seenDomainIds = new Set<string>();
+      const linkedDomains: ProjectDomainBadge[] = [];
+      for (const d of [
+        ...(domainsByProject.get(p.id) ?? []),
+        ...(p.clientId ? domainsByClient.get(p.clientId) ?? [] : []),
+      ]) {
+        if (seenDomainIds.has(d.id)) continue;
+        seenDomainIds.add(d.id);
+        linkedDomains.push(d);
+      }
+
       return {
         id: p.id,
         clientId: p.clientId,
@@ -244,6 +299,7 @@ export async function listProjects(): Promise<ActionResult<ProjectsPageData>> {
         progress: p.progress,
         deadline: p.deadline ? formatDateOnlyIso(p.deadline) : null,
         teamMembers: normalizeStringArray(p.teamMembers),
+        domains: linkedDomains,
         taskTotal,
         taskDone,
         todayTaskTotal: todayTotalMap.get(p.id) ?? 0,

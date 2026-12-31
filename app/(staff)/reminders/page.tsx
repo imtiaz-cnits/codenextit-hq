@@ -6,7 +6,11 @@ import { AuthError, requireModule } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
-export default async function RemindersPage() {
+export default async function RemindersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ clientId?: string; search?: string }>;
+}) {
   try {
     await requireModule("reminders_renewals");
   } catch (err: unknown) {
@@ -16,7 +20,8 @@ export default async function RemindersPage() {
     redirect("/dashboard");
   }
 
-  const [remindersRes, clients, domains] = await Promise.all([
+  const [resolvedSearch, remindersRes, clients, domains] = await Promise.all([
+    searchParams,
     listReminders(),
     prisma.client.findMany({
       orderBy: { companyName: "asc" },
@@ -28,11 +33,17 @@ export default async function RemindersPage() {
     }),
   ]);
 
+  const matchedClient = resolvedSearch.clientId
+    ? clients.find((c) => c.id === resolvedSearch.clientId)
+    : undefined;
+  const initialSearch = resolvedSearch.search?.trim() || matchedClient?.companyName || "";
+
   return (
     <RemindersView
       initialReminders={remindersRes.ok ? remindersRes.data : []}
       clients={clients}
       domains={domains}
+      initialSearch={initialSearch}
     />
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Edit, KeyRound, ListChecks, Receipt } from "lucide-react";
+import { Banknote, Edit, KeyRound, ListChecks, Receipt } from "lucide-react";
 import type { SerializedClientService } from "@/app/actions/billing-services";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -127,6 +127,32 @@ export function ServicesList({
                   >
                     <ListChecks className="h-3.5 w-3.5 mr-1" /> Installments
                   </Button>
+                ) : svc.latestInvoice ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      asChild
+                      className="h-7 px-2.5 text-xs border-primary/25 text-primary hover:bg-primary/10 cursor-pointer"
+                    >
+                      <Link href={`/finance/invoices/${svc.latestInvoice.id}/print`}>
+                        <Receipt className="h-3.5 w-3.5 mr-1" /> View Invoice
+                      </Link>
+                    </Button>
+                    {svc.latestInvoice.dueAmount > 0 && svc.latestInvoice.status !== "PAID" && (
+                      <Button
+                        size="sm"
+                        asChild
+                        className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                      >
+                        <Link
+                          href={`/finance/invoices/${svc.latestInvoice.id}/print?template=official_receipt&pay=1`}
+                        >
+                          <Banknote className="h-3.5 w-3.5 mr-1" /> Pay
+                        </Link>
+                      </Button>
+                    )}
+                  </>
                 ) : (
                   <Button
                     variant="outline"
@@ -252,6 +278,32 @@ export function ServicesList({
                       >
                         <ListChecks className="h-3.5 w-3.5 mr-1" /> Schedule
                       </Button>
+                    ) : svc.latestInvoice ? (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          asChild
+                          className="h-7 px-2 text-xs border-primary/25 text-primary hover:bg-primary/10 cursor-pointer"
+                        >
+                          <Link href={`/finance/invoices/${svc.latestInvoice.id}/print`}>
+                            <Receipt className="h-3.5 w-3.5 mr-1" /> View Invoice
+                          </Link>
+                        </Button>
+                        {svc.latestInvoice.dueAmount > 0 && svc.latestInvoice.status !== "PAID" && (
+                          <Button
+                            size="sm"
+                            asChild
+                            className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                          >
+                            <Link
+                              href={`/finance/invoices/${svc.latestInvoice.id}/print?template=official_receipt&pay=1`}
+                            >
+                              <Banknote className="h-3.5 w-3.5 mr-1" /> Pay
+                            </Link>
+                          </Button>
+                        )}
+                      </>
                     ) : (
                       <Button
                         variant="outline"

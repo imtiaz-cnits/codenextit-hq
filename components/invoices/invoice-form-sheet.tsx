@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Calculator, FileClock, FileText, ListChecks, Loader2, Plus, Receipt, Sparkles, Trash2 } from "lucide-react";
+import { Calculator, FileClock, FileText, ListChecks, Loader2, Plus, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import {
   createManualInvoice,
@@ -31,6 +31,14 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatCurrency, toLocalDateString } from "@/lib/format";
+import {
+  CustomizableLineItemsBuilder,
+  DEFAULT_LINE_ITEM_COLUMNS,
+  makeCustomizableLineItem,
+  serializeCustomLineItems,
+  type CustomizableLineItem,
+  type LineItemsColumnConfig,
+} from "@/components/finance/customizable-line-items-builder";
 
 export interface InvoiceClientOption {
   id: string;
@@ -45,22 +53,6 @@ export interface InvoiceServiceOption {
   name: string;
   currency: string;
   amount: number;
-}
-
-interface DraftLineItem {
-  localId: string;
-  description: string;
-  quantity: string;
-  unitPrice: string;
-}
-
-function makeLineItem(idx: number): DraftLineItem {
-  return {
-    localId: `item-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-    description: "",
-    quantity: "1",
-    unitPrice: "",
-  };
 }
 
 function addDaysIso(baseIso: string, days: number): string {
@@ -150,17 +142,20 @@ function InvoiceFormSheetInner({
     editingInvoice?.status === "DRAFT" ? "DRAFT" : "SENT"
   );
   const [notes, setNotes] = useState(editingInvoice?.notes ?? "");
-  const [items, setItems] = useState<DraftLineItem[]>(() =>
+  const [columns, setColumns] = useState<LineItemsColumnConfig>(DEFAULT_LINE_ITEM_COLUMNS);
+  const [items, setItems] = useState<CustomizableLineItem[]>(() =>
     editingInvoice && editingInvoice.items.length > 0
       ? editingInvoice.items.map((it) => ({
           localId: it.id,
           description: it.description,
+          typeOrUnit: "",
           quantity: String(it.quantity),
           unitPrice: String(it.unitPrice),
+          note: "",
+          customValues: {},
         }))
-      : [makeLineItem(0)]
+      : [makeCustomizableLineItem(0)]
   );
-  const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitAction, setSubmitAction] = useState<"draft" | "save" | null>(null);
 
@@ -221,7 +216,7 @@ function InvoiceFormSheetInner({
     if (items.length === 1 && !items[0].description.trim() && !items[0].unitPrice.trim()) {
       setItems([
         {
-          localId: items[0].localId,
+          ...items[0],
           description: svc.name,
           quantity: "1",
           unitPrice: String(svc.amount),
@@ -230,13 +225,9 @@ function InvoiceFormSheetInner({
     }
   };
 
-  const updateItem = (localId: string, patch: Partial<Omit<DraftLineItem, "localId">>) => {
-    setItems((prev) => prev.map((it) => (it.localId === localId ? { ...it, ...patch } : it)));
-  };
-
   const totals = useMemo(() => {
     const subtotal = items.reduce((sum, it) => {
-      const q = Number(it.quantity) || 0;
+      const q = columns.showQty ? Number(it.quantity) || 0 : 1;
       const p = Number(it.unitPrice) || 0;
       return sum + q * p;
     }, 0);
@@ -246,7 +237,7 @@ function InvoiceFormSheetInner({
     const tax = (taxable * rate) / 100;
     const grandTotal = taxable + tax;
     return { subtotal, disc, tax, grandTotal };
-  }, [items, discount, taxRate]);
+  }, [items, columns.showQty, discount, taxRate]);
 
   const saveInvoice = async (mode: "draft" | "submit") => {
     if (!clientId) {
@@ -259,13 +250,7 @@ function InvoiceFormSheetInner({
     }
 
     const isDraftMode = mode === "draft";
-    const cleanedItems = items
-      .filter((it) => it.description.trim().length > 0)
-      .map((it) => ({
-        description: it.description.trim(),
-        quantity: Number(it.quantity) > 0 ? Number(it.quantity) : 1,
-        unitPrice: Math.max(0, Number(it.unitPrice) || 0),
-      }));
+    const cleanedItems = serializeCustomLineItems(items, columns);
 
     if (!isDraftMode && (cleanedItems.length === 0 || totals.grandTotal <= 0)) {
       toast.error("Add at least one valid line item with a positive total.");
@@ -387,29 +372,15 @@ function InvoiceFormSheetInner({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="space-y-1.5">
-                  <Label htmlFor="inv-title">Invoice Title / Subject *</Label>
-                  <Input
-                    id="inv-title"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Website Maintenance — January 2027"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="inv-currency">Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger id="inv-currency">
-                      <SelectValue placeholder="Currency" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BDT">BDT (৳)</SelectItem>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-title">Invoice Title / Subject *</Label>
+                <Input
+                  id="inv-title"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Website Maintenance — January 2027"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -432,7 +403,7 @@ function InvoiceFormSheetInner({
               </div>
             </SheetSectionCard>
 
-            {/* Line Items Builder with Dynamic Suggestions */}
+            {/* Customizable Line Items Builder with Dynamic Columns & DB Suggestions */}
             <SheetSectionCard
               icon={<ListChecks />}
               title="Line Items"
@@ -442,111 +413,23 @@ function InvoiceFormSheetInner({
                   variant="outline"
                   size="sm"
                   className="h-7 px-2 text-xs cursor-pointer"
-                  onClick={() => setItems((prev) => [...prev, makeLineItem(prev.length)])}
+                  onClick={() =>
+                    setItems((prev) => [...prev, makeCustomizableLineItem(prev.length)])
+                  }
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add Item
                 </Button>
               }
             >
-
-              {items.map((item, idx) => {
-                const query = item.description.trim().toLowerCase();
-                const matches =
-                  focusedItemId === item.localId
-                    ? dynamicSuggestions
-                        .filter((s) => !query || s.description.toLowerCase().includes(query))
-                        .slice(0, 6)
-                    : [];
-
-                return (
-                  <div
-                    key={item.localId}
-                    className="rounded-lg border border-border/50 bg-background/80 p-3 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium text-muted-foreground">
-                        Item #{idx + 1}
-                      </span>
-                      {items.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-destructive cursor-pointer"
-                          onClick={() =>
-                            setItems((prev) => prev.filter((x) => x.localId !== item.localId))
-                          }
-                          aria-label="Remove item"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                    <div className="relative">
-                      <Input
-                        required
-                        value={item.description}
-                        onFocus={() => setFocusedItemId(item.localId)}
-                        onBlur={() => {
-                          window.setTimeout(() => {
-                            setFocusedItemId((cur) => (cur === item.localId ? null : cur));
-                          }, 120);
-                        }}
-                        onChange={(e) => updateItem(item.localId, { description: e.target.value })}
-                        placeholder={dynamicDescriptionPlaceholder}
-                        autoComplete="off"
-                      />
-                      {matches.length > 0 && (
-                        <div className="absolute left-0 right-0 top-full z-20 mt-1 rounded-xl border border-border bg-popover p-1 shadow-lg max-h-48 overflow-y-auto">
-                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                            <Sparkles className="h-3 w-3 text-primary" /> Suggestions from database
-                          </div>
-                          {matches.map((s) => (
-                            <button
-                              key={`${s.source}-${s.description}`}
-                              type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                updateItem(item.localId, {
-                                  description: s.description,
-                                  unitPrice: String(s.unitPrice),
-                                });
-                                setFocusedItemId(null);
-                              }}
-                              className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer"
-                            >
-                              <span className="truncate font-medium">{s.description}</span>
-                              <span className="shrink-0 font-mono tabular-nums text-[11px] text-muted-foreground">
-                                {formatCurrency(s.unitPrice, s.currency)}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <Input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        required
-                        value={item.quantity}
-                        onChange={(e) => updateItem(item.localId, { quantity: e.target.value })}
-                        placeholder="Qty (e.g. 1)"
-                      />
-                      <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        required
-                        value={item.unitPrice}
-                        onChange={(e) => updateItem(item.localId, { unitPrice: e.target.value })}
-                        placeholder={`Unit price (${currency})`}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+              <CustomizableLineItemsBuilder
+                items={items}
+                columns={columns}
+                currency={currency}
+                descriptionPlaceholder={dynamicDescriptionPlaceholder}
+                suggestions={dynamicSuggestions}
+                onItemsChange={setItems}
+                onColumnsChange={setColumns}
+              />
             </SheetSectionCard>
 
             <SheetSectionCard icon={<Calculator />} title="Adjustments & Summary">

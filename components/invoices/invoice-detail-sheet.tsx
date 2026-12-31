@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Ban,
@@ -9,6 +9,7 @@ import {
   CreditCard,
   Download,
   ExternalLink,
+  Eye,
   ListChecks,
   Loader2,
   Printer,
@@ -50,9 +51,25 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import {
+  buildInitialStudioDraft,
+  type WorkspaceBrandingInfo,
+} from "@/lib/invoice-templates";
 import { downloadV2InvoicePdf, downloadV2ReceiptPdf } from "@/lib/pdf/v2-helpers";
 import { cn } from "@/lib/utils";
+import { LetterheadInvoicePaper } from "./studio/letterhead-invoice-paper";
+import { ScaledA4Preview } from "./studio/scaled-a4-preview";
 import type { RecordPaymentTarget } from "./record-payment-dialog";
+
+const DEFAULT_BRANDING: WorkspaceBrandingInfo = {
+  companyName: "CodeNext IT",
+  tagline: "Open New Door of Possibilities",
+  website: "www.codenextit.com",
+  email: "codenextit@gmail.com",
+  phone: "+880 1788 428 280 , +880 1300 793 313",
+  address: "4th Floor, Hazi Akbar Ali Super Market, A. Hamid Rd, Pabna",
+  logoUrl: null,
+};
 
 function statusClass(status: string): string {
   switch (status) {
@@ -106,6 +123,7 @@ function sourceLabel(source: string): string {
 interface InvoiceDetailSheetProps {
   invoiceId: string | null;
   open: boolean;
+  branding?: WorkspaceBrandingInfo;
   onOpenChange: (open: boolean) => void;
   onRecordPayment: (target: RecordPaymentTarget) => void;
   onUpdated: () => void;
@@ -114,6 +132,7 @@ interface InvoiceDetailSheetProps {
 export function InvoiceDetailSheet({
   invoiceId,
   open,
+  branding = DEFAULT_BRANDING,
   onOpenChange,
   onRecordPayment,
   onUpdated,
@@ -123,7 +142,7 @@ export function InvoiceDetailSheet({
   const [busyStatus, setBusyStatus] = useState(false);
   const [confirmVoid, setConfirmVoid] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [activeTab, setActiveTab] = useState<"items" | "payments">("items");
+  const [activeTab, setActiveTab] = useState<"a4" | "items" | "payments">("a4");
 
   const loadDetail = async (id: string) => {
     setLoading(true);
@@ -200,6 +219,10 @@ export function InvoiceDetailSheet({
   };
 
   const activeDetail = detail && detail.id === invoiceId ? detail : null;
+  const previewDraft = useMemo(
+    () => (activeDetail ? buildInitialStudioDraft(activeDetail, branding, null) : null),
+    [activeDetail, branding]
+  );
   const paidPct =
     activeDetail && activeDetail.totalAmount > 0
       ? Math.min(100, Math.round((activeDetail.paidAmount / activeDetail.totalAmount) * 100))
@@ -212,7 +235,7 @@ export function InvoiceDetailSheet({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
             setDetail(null);
-            setActiveTab("items");
+            setActiveTab("a4");
             setLoading(false);
           } else {
             setLoading(true);
@@ -220,7 +243,7 @@ export function InvoiceDetailSheet({
           onOpenChange(nextOpen);
         }}
       >
-        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-[680px] p-0 gap-0 overflow-hidden rounded-2xl border-border/60 shadow-2xl bg-background">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-[780px] p-0 gap-0 overflow-hidden rounded-2xl border-border/60 shadow-2xl bg-background">
           {/* Compact Modal Header */}
           <div className="relative overflow-hidden border-b border-border/50 bg-muted/20 px-5 py-3.5 pr-12">
             <div
@@ -269,7 +292,7 @@ export function InvoiceDetailSheet({
                     className="h-8 rounded-lg px-2.5 text-xs border-primary/25 bg-primary/[0.06] text-primary hover:bg-primary/15 hover:text-primary cursor-pointer shrink-0"
                   >
                     <Link href={`/finance/invoices/${detail.id}/print`}>
-                      <Printer className="mr-1.5 h-3.5 w-3.5" /> A4 Studio
+                      <Printer className="mr-1.5 h-3.5 w-3.5" /> Open in A4 Studio
                     </Link>
                   </Button>
                 )}
@@ -370,14 +393,21 @@ export function InvoiceDetailSheet({
                   )}
                 </div>
 
-                {/* Compact Segmented Tabs (Items / Payments) */}
+                {/* Compact Segmented Tabs (A4 Preview / Items / Payments) */}
                 <Tabs
                   value={activeTab}
-                  onValueChange={(v) => setActiveTab(v as "items" | "payments")}
+                  onValueChange={(v) => setActiveTab(v as "a4" | "items" | "payments")}
                   className="space-y-2.5"
                 >
                   <div className="overflow-x-auto pb-1 scrollbar-hide bg-transparent border-none">
-                    <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[340px] md:grid-cols-2 p-1 h-auto bg-card/75 border border-primary/12 rounded-2xl cnit-glow-surface gap-1 whitespace-nowrap">
+                    <TabsList className="inline-flex w-auto md:grid md:w-full md:max-w-[460px] md:grid-cols-3 p-1 h-auto bg-card/75 border border-primary/12 rounded-2xl cnit-glow-surface gap-1 whitespace-nowrap">
+                      <TabsTrigger
+                        value="a4"
+                        className="gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        A4 Design
+                      </TabsTrigger>
                       <TabsTrigger
                         value="items"
                         className="gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm cursor-pointer transition-all"
@@ -394,6 +424,19 @@ export function InvoiceDetailSheet({
                       </TabsTrigger>
                     </TabsList>
                   </div>
+
+                  <TabsContent value="a4" className="mt-0">
+                    {previewDraft && (
+                      <ScaledA4Preview>
+                        <LetterheadInvoicePaper
+                          draft={previewDraft}
+                          currency={detail.currency}
+                          logoUrl={branding.logoUrl}
+                          onChange={() => {}}
+                        />
+                      </ScaledA4Preview>
+                    )}
+                  </TabsContent>
 
                   <TabsContent value="items" className="mt-0 space-y-2.5">
                     <div className="rounded-xl border border-border/50 overflow-hidden bg-card/45">
@@ -526,15 +569,15 @@ export function InvoiceDetailSheet({
             )}
           </div>
 
-          {/* Compact Fixed Modal Footer */}
+          {/* Compact Single-Row Fixed Modal Footer */}
           {detail && (
-            <div className="border-t border-border/50 bg-card/60 px-5 py-3 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="border-t border-border/50 bg-card/60 px-4 sm:px-5 py-3">
+              <div className="flex flex-row flex-nowrap items-center gap-2 overflow-x-auto scrollbar-hide">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="flex-1 min-w-[115px] h-8 rounded-lg text-xs cursor-pointer"
+                  className="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg text-xs cursor-pointer"
                   disabled={pdfBusy}
                   onClick={() => void handleDownloadInvoice()}
                 >
@@ -546,7 +589,7 @@ export function InvoiceDetailSheet({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="flex-1 min-w-[115px] h-8 rounded-lg text-xs cursor-pointer"
+                      className="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg text-xs cursor-pointer"
                       disabled={pdfBusy}
                       onClick={() => void handleDownloadReceipt()}
                     >
@@ -556,7 +599,7 @@ export function InvoiceDetailSheet({
                       asChild
                       variant="outline"
                       size="sm"
-                      className="h-8 rounded-lg text-xs cursor-pointer"
+                      className="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg text-xs cursor-pointer"
                     >
                       <Link href={`/finance/invoices/${detail.id}/print?template=official_receipt`}>
                         <Printer className="mr-1.5 h-3.5 w-3.5" /> A4 Receipt
@@ -569,7 +612,7 @@ export function InvoiceDetailSheet({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-8 rounded-lg text-xs cursor-pointer"
+                    className="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg text-xs cursor-pointer"
                     disabled={busyStatus}
                     onClick={() => void handleStatusChange("SENT")}
                   >
@@ -583,33 +626,33 @@ export function InvoiceDetailSheet({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 rounded-lg text-xs text-destructive hover:text-destructive cursor-pointer"
+                      className="shrink-0 whitespace-nowrap h-8 px-2.5 rounded-lg text-xs text-destructive hover:text-destructive cursor-pointer"
                       disabled={busyStatus}
                       onClick={() => setConfirmVoid(true)}
                     >
                       <Ban className="mr-1.5 h-3.5 w-3.5" /> Void
                     </Button>
                   )}
+                {detail.dueAmount > 0 && detail.status !== "VOID" && detail.status !== "PAID" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="ml-auto shrink-0 whitespace-nowrap h-8 px-3 rounded-lg gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-opacity text-xs font-semibold cursor-pointer"
+                    onClick={() =>
+                      onRecordPayment({
+                        id: detail.id,
+                        invoiceNumber: detail.invoiceNumber,
+                        clientName: detail.clientName,
+                        currency: detail.currency,
+                        dueAmount: detail.dueAmount,
+                      })
+                    }
+                  >
+                    <Banknote className="mr-1.5 h-3.5 w-3.5" />
+                    Record Payment ({formatCurrency(detail.dueAmount, detail.currency)})
+                  </Button>
+                )}
               </div>
-
-              {detail.dueAmount > 0 && detail.status !== "VOID" && detail.status !== "PAID" && (
-                <Button
-                  type="button"
-                  className="w-full h-9 rounded-xl gradient-primary text-primary-foreground shadow-elegant hover:opacity-95 transition-opacity text-xs font-semibold cursor-pointer"
-                  onClick={() =>
-                    onRecordPayment({
-                      id: detail.id,
-                      invoiceNumber: detail.invoiceNumber,
-                      clientName: detail.clientName,
-                      currency: detail.currency,
-                      dueAmount: detail.dueAmount,
-                    })
-                  }
-                >
-                  <Banknote className="mr-1.5 h-4 w-4" />
-                  Record Payment ({formatCurrency(detail.dueAmount, detail.currency)} due)
-                </Button>
-              )}
             </div>
           )}
         </DialogContent>

@@ -6,7 +6,11 @@ import { AuthError, requireModule } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
-export default async function AgreementsPage() {
+export default async function AgreementsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ clientId?: string }>;
+}) {
   try {
     await requireModule("agreements");
   } catch (err: unknown) {
@@ -16,7 +20,8 @@ export default async function AgreementsPage() {
     redirect("/dashboard");
   }
 
-  const [agreementsRes, clients, projects] = await Promise.all([
+  const [resolvedSearch, agreementsRes, clients, projects] = await Promise.all([
+    searchParams,
     listAgreements(),
     prisma.client.findMany({
       orderBy: { companyName: "asc" },
@@ -33,6 +38,7 @@ export default async function AgreementsPage() {
       initialAgreements={agreementsRes.ok ? agreementsRes.data : []}
       clients={clients}
       projects={projects}
+      initialClientFilter={resolvedSearch.clientId || "all"}
     />
   );
 }

@@ -6,6 +6,7 @@ import {
 import { listPendingPayments } from "@/app/actions/payments";
 import { InvoicesView } from "@/components/invoices/invoices-view";
 import { serializeDecimal } from "@/lib/billing/helpers";
+import type { WorkspaceBrandingInfo } from "@/lib/invoice-templates";
 import { prisma } from "@/lib/prisma";
 import { AuthError, requireModule } from "@/lib/rbac";
 
@@ -21,7 +22,7 @@ export default async function FinanceInvoicesPage() {
     redirect("/dashboard");
   }
 
-  const [invoicesRes, pendingRes, clients, servicesRaw, recentItemsRaw] = await Promise.all([
+  const [invoicesRes, pendingRes, clients, servicesRaw, recentItemsRaw, ws] = await Promise.all([
     listInvoices(),
     listPendingPayments(),
     prisma.client.findMany({
@@ -53,7 +54,30 @@ export default async function FinanceInvoicesPage() {
         invoice: { select: { currency: true } },
       },
     }),
+    prisma.workspaceSetting.findUnique({
+      where: { singletonKey: "default" },
+      select: {
+        companyName: true,
+        tagline: true,
+        website: true,
+        email: true,
+        phone: true,
+        address: true,
+        logoUrl: true,
+      },
+    }),
   ]);
+
+  const branding: WorkspaceBrandingInfo = {
+    companyName: ws?.companyName || "CodeNext IT",
+    tagline: ws?.tagline?.trim() || "Open New Door of Possibilities",
+    website: ws?.website?.trim() || "www.codenextit.com",
+    email: ws?.email?.trim() || "codenextit@gmail.com",
+    phone: ws?.phone?.trim() || "+880 1788 428 280 , +880 1300 793 313",
+    address:
+      ws?.address?.trim() || "4th Floor, Hazi Akbar Ali Super Market, A. Hamid Rd, Pabna",
+    logoUrl: ws?.logoUrl || null,
+  };
 
   const initialInvoices = invoicesRes.ok ? invoicesRes.data : [];
   const initialPendingPayments = pendingRes.ok ? pendingRes.data : [];
@@ -97,6 +121,7 @@ export default async function FinanceInvoicesPage() {
       clients={clients}
       services={services}
       lineItemSuggestions={lineItemSuggestions}
+      branding={branding}
     />
   );
 }

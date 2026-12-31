@@ -61,6 +61,7 @@ interface RemindersViewProps {
   initialReminders: SerializedReminder[];
   clients: Array<{ id: string; companyName: string }>;
   domains: Array<{ id: string; domainName: string }>;
+  initialSearch?: string;
 }
 
 function dueBadge(days: number): { label: string; cls: string } {
@@ -88,10 +89,15 @@ function dueBadge(days: number): { label: string; cls: string } {
   };
 }
 
-export function RemindersView({ initialReminders, clients, domains }: RemindersViewProps) {
+export function RemindersView({
+  initialReminders,
+  clients,
+  domains,
+  initialSearch = "",
+}: RemindersViewProps) {
   const [reminders, setReminders] = useState<SerializedReminder[]>(initialReminders);
   const [tab, setTab] = useState<"all" | "overdue" | "due_soon" | "upcoming">("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
 
   const [feedState, setFeedState] = useState<{

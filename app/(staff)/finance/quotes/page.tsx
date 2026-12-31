@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { listQuotes } from "@/app/actions/quotes";
 import { QuotesView } from "@/components/finance/quotes-view";
+import type { WorkspaceBrandingInfo } from "@/lib/invoice-templates";
 import { prisma } from "@/lib/prisma";
 import { AuthError, requireModule } from "@/lib/rbac";
 
@@ -16,7 +17,7 @@ export default async function FinanceQuotesPage() {
     redirect("/dashboard");
   }
 
-  const [quotesRes, clients, projects] = await Promise.all([
+  const [quotesRes, clients, projects, ws] = await Promise.all([
     listQuotes(),
     prisma.client.findMany({
       orderBy: { companyName: "asc" },
@@ -26,13 +27,37 @@ export default async function FinanceQuotesPage() {
       orderBy: { name: "asc" },
       select: { id: true, name: true, clientId: true },
     }),
+    prisma.workspaceSetting.findUnique({
+      where: { singletonKey: "default" },
+      select: {
+        companyName: true,
+        tagline: true,
+        website: true,
+        email: true,
+        phone: true,
+        address: true,
+        logoUrl: true,
+      },
+    }),
   ]);
+
+  const branding: WorkspaceBrandingInfo = {
+    companyName: ws?.companyName || "CodeNext IT",
+    tagline: ws?.tagline?.trim() || "Open New Door of Possibilities",
+    website: ws?.website?.trim() || "www.codenextit.com",
+    email: ws?.email?.trim() || "codenextit@gmail.com",
+    phone: ws?.phone?.trim() || "+880 1788 428 280 , +880 1300 793 313",
+    address:
+      ws?.address?.trim() || "4th Floor, Hazi Akbar Ali Super Market, A. Hamid Rd, Pabna",
+    logoUrl: ws?.logoUrl || null,
+  };
 
   return (
     <QuotesView
       initialQuotes={quotesRes.ok ? quotesRes.data : []}
       clients={clients}
       projects={projects}
+      branding={branding}
     />
   );
 }

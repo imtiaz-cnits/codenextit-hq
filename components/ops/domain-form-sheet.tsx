@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CalendarClock, Globe, Loader2, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -37,6 +37,7 @@ interface DomainFormSheetProps {
   onOpenChange: (open: boolean) => void;
   editing: SerializedDomain | null;
   clients: Array<{ id: string; companyName: string }>;
+  projects?: Array<{ id: string; name: string; clientId: string | null }>;
   onSaved: () => Promise<void>;
 }
 
@@ -45,43 +46,56 @@ export function DomainFormSheet({
   onOpenChange,
   editing,
   clients,
+  projects = [],
   onSaved,
 }: DomainFormSheetProps) {
-  const [submitting, setSubmitting] = useState(false);
-  const [domainName, setDomainName] = useState("");
-  const [clientId, setClientId] = useState("none");
-  const [registrar, setRegistrar] = useState("");
-  const [renewalDate, setRenewalDate] = useState(() => toLocalDateString());
-  const [reminderDays, setReminderDays] = useState("30");
-  const [autoRenew, setAutoRenew] = useState(false);
-  const [price, setPrice] = useState("");
-  const [currency, setCurrency] = useState("USD");
-  const [notes, setNotes] = useState("");
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-2xl">
+        {open && (
+          <DomainFormSheetInner
+            key={editing?.id ?? "new"}
+            onOpenChange={onOpenChange}
+            editing={editing}
+            clients={clients}
+            projects={projects}
+            onSaved={onSaved}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
 
-  useEffect(() => {
-    if (!open) return;
-    if (editing) {
-      setDomainName(editing.domainName);
-      setClientId(editing.clientId ?? "none");
-      setRegistrar(editing.registrar ?? "");
-      setRenewalDate(editing.renewalDate);
-      setReminderDays(String(editing.reminderDays));
-      setAutoRenew(editing.autoRenew);
-      setPrice(editing.price !== null ? String(editing.price) : "");
-      setCurrency(editing.currency);
-      setNotes(editing.notes ?? "");
-    } else {
-      setDomainName("");
-      setClientId("none");
-      setRegistrar("");
-      setRenewalDate(toLocalDateString());
-      setReminderDays("30");
-      setAutoRenew(false);
-      setPrice("");
-      setCurrency("USD");
-      setNotes("");
-    }
-  }, [open, editing]);
+function DomainFormSheetInner({
+  onOpenChange,
+  editing,
+  clients,
+  projects,
+  onSaved,
+}: Omit<DomainFormSheetProps, "open"> & {
+  projects: Array<{ id: string; name: string; clientId: string | null }>;
+}) {
+  const [submitting, setSubmitting] = useState(false);
+  const [domainName, setDomainName] = useState(editing?.domainName ?? "");
+  const [clientId, setClientId] = useState(editing?.clientId ?? "none");
+  const [projectId, setProjectId] = useState(editing?.projectId ?? "none");
+  const [registrar, setRegistrar] = useState(editing?.registrar ?? "");
+  const [renewalDate, setRenewalDate] = useState(
+    () => editing?.renewalDate ?? toLocalDateString()
+  );
+  const [reminderDays, setReminderDays] = useState(
+    () => (editing ? String(editing.reminderDays) : "30")
+  );
+  const [autoRenew, setAutoRenew] = useState(editing?.autoRenew ?? false);
+  const [price, setPrice] = useState(
+    () => (editing && editing.price !== null ? String(editing.price) : "")
+  );
+  const [currency, setCurrency] = useState(editing?.currency ?? "USD");
+  const [notes, setNotes] = useState(editing?.notes ?? "");
+
+  const filteredProjects =
+    clientId === "none" ? projects : projects.filter((p) => !p.clientId || p.clientId === clientId);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -89,6 +103,7 @@ export function DomainFormSheet({
     const payload = {
       domainName,
       clientId: clientId === "none" ? null : clientId,
+      projectId: projectId === "none" ? null : projectId,
       registrar,
       renewalDate: renewalDate || toLocalDateString(),
       reminderDays: Number(reminderDays) || 30,
@@ -114,8 +129,7 @@ export function DomainFormSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-2xl">
+    <>
         <div className="relative overflow-hidden py-4 px-6 border-b border-primary/15 bg-gradient-to-br from-primary/[0.08] via-card/90 to-primary-glow/[0.05] shrink-0 pr-14">
           <SheetHeader>
             <SheetTitle>{editing ? `Edit ${editing.domainName}` : "Add Domain"}</SheetTitle>
@@ -142,7 +156,18 @@ export function DomainFormSheet({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
                   <Label>Client</Label>
-                  <Select value={clientId} onValueChange={setClientId}>
+                  <Select
+                    value={clientId}
+                    onValueChange={(nextClientId) => {
+                      setClientId(nextClientId);
+                      if (nextClientId !== "none" && projectId !== "none") {
+                        const matched = projects.find((p) => p.id === projectId);
+                        if (matched?.clientId && matched.clientId !== nextClientId) {
+                          setProjectId("none");
+                        }
+                      }
+                    }}
+                  >
                     <SelectTrigger className="cursor-pointer">
                       <SelectValue placeholder="Select client" />
                     </SelectTrigger>
@@ -157,14 +182,40 @@ export function DomainFormSheet({
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="dom-reg">Registrar</Label>
-                  <Input
-                    id="dom-reg"
-                    value={registrar}
-                    onChange={(e) => setRegistrar(e.target.value)}
-                    placeholder="e.g. Namecheap, Cloudflare, GoDaddy"
-                  />
+                  <Label>Linked Project (Optional)</Label>
+                  <Select
+                    value={projectId}
+                    onValueChange={(nextProjectId) => {
+                      setProjectId(nextProjectId);
+                      if (nextProjectId !== "none" && clientId === "none") {
+                        const matched = projects.find((p) => p.id === nextProjectId);
+                        if (matched?.clientId) setClientId(matched.clientId);
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="cursor-pointer">
+                      <SelectValue placeholder="Select project" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No linked project</SelectItem>
+                      {filteredProjects.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="dom-reg">Registrar</Label>
+                <Input
+                  id="dom-reg"
+                  value={registrar}
+                  onChange={(e) => setRegistrar(e.target.value)}
+                  placeholder="e.g. Namecheap, Cloudflare, GoDaddy"
+                />
               </div>
             </SheetSectionCard>
 
@@ -261,7 +312,6 @@ export function DomainFormSheet({
             </SheetFooter>
           </div>
         </form>
-      </SheetContent>
-    </Sheet>
+    </>
   );
 }

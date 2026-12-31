@@ -76,6 +76,9 @@ import { DomainFormSheet } from "./domain-form-sheet";
 interface DomainsViewProps {
   initialDomains: SerializedDomain[];
   clients: Array<{ id: string; companyName: string }>;
+  projects?: Array<{ id: string; name: string; clientId: string | null }>;
+  initialSearch?: string;
+  highlightDomain?: string;
 }
 
 function addOneYearIso(isoDate: string): string {
@@ -110,11 +113,18 @@ function urgencyBadge(urgency: DomainUrgency, days: number): { label: string; cl
   };
 }
 
-export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
+export function DomainsView({
+  initialDomains,
+  clients,
+  projects = [],
+  initialSearch = "",
+  highlightDomain,
+}: DomainsViewProps) {
   const [domains, setDomains] = useState<SerializedDomain[]>(initialDomains);
   const [tab, setTab] = useState<"all" | "expiring" | "expired" | "healthy">("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
+  const normalizedHighlight = highlightDomain?.trim().toLowerCase() || "";
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<SerializedDomain | null>(null);
@@ -418,8 +428,18 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
                   <TableBody>
                     {pager.pageItems.map((d) => {
                       const badge = urgencyBadge(d.urgency, d.daysRemaining);
+                      const isPointed =
+                        normalizedHighlight.length > 0 &&
+                        d.domainName.trim().toLowerCase() === normalizedHighlight;
                       return (
-                        <TableRow key={d.id} className="hover:bg-muted/20 transition-colors">
+                        <TableRow
+                          key={d.id}
+                          className={
+                            isPointed
+                              ? "bg-primary/[0.08] hover:bg-primary/[0.11] ring-1 ring-inset ring-primary/40 transition-colors"
+                              : "hover:bg-muted/20 transition-colors"
+                          }
+                        >
                           <TableCell>
                             <div className="font-semibold text-sm">{d.domainName}</div>
                             {d.autoRenew && (
@@ -429,7 +449,15 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
                             )}
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
-                            {d.clientName ?? "Internal / Office"}
+                            <div>{d.clientName ?? "Internal / Office"}</div>
+                            {d.projectName && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] mt-0.5 bg-primary/10 text-primary border-primary/20"
+                              >
+                                {d.projectName}
+                              </Badge>
+                            )}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
                             {d.registrar ?? "—"}
@@ -492,10 +520,17 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
               >
                 {pager.pageItems.map((d) => {
                   const badge = urgencyBadge(d.urgency, d.daysRemaining);
+                  const isPointed =
+                    normalizedHighlight.length > 0 &&
+                    d.domainName.trim().toLowerCase() === normalizedHighlight;
                   return (
                     <Card
                       key={d.id}
-                      className="group bg-card/75 border border-primary/12 cnit-glow-surface transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 flex flex-col"
+                      className={
+                        isPointed
+                          ? "group bg-primary/[0.05] border-2 border-primary/50 ring-2 ring-primary/20 shadow-md transition-all duration-300 flex flex-col"
+                          : "group bg-card/75 border border-primary/12 cnit-glow-surface transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 flex flex-col"
+                      }
                     >
                       <CardContent className="p-4 space-y-3 flex-1 flex flex-col">
                         <div className="flex justify-between items-start gap-2">
@@ -507,7 +542,9 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
                               <div className="min-w-0">
                                 <div className="font-semibold text-sm truncate">{d.domainName}</div>
                                 <div className="text-xs text-muted-foreground truncate">
-                                  {d.clientName ?? "Internal / Office"} · {d.registrar ?? "—"}
+                                  {d.clientName ?? "Internal / Office"}
+                                  {d.projectName ? ` · ${d.projectName}` : ""} ·{" "}
+                                  {d.registrar ?? "—"}
                                 </div>
                               </div>
                             </div>
@@ -584,6 +621,7 @@ export function DomainsView({ initialDomains, clients }: DomainsViewProps) {
         onOpenChange={setSheetOpen}
         editing={editing}
         clients={clients}
+        projects={projects}
         onSaved={refreshDomains}
       />
 

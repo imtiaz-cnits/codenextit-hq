@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { QuoteStatus } from "@prisma/client";
-import { Calculator, FileText, ListChecks, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { Calculator, FileText, ListChecks, Loader2, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   createQuote,
@@ -31,12 +31,14 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency, toLocalDateString } from "@/lib/format";
-
-interface DraftLineItem {
-  description: string;
-  quantity: string;
-  unitPrice: string;
-}
+import {
+  CustomizableLineItemsBuilder,
+  DEFAULT_LINE_ITEM_COLUMNS,
+  makeCustomizableLineItem,
+  serializeCustomLineItems,
+  type CustomizableLineItem,
+  type LineItemsColumnConfig,
+} from "./customizable-line-items-builder";
 
 interface QuoteFormSheetProps {
   open: boolean;
@@ -60,54 +62,65 @@ export function QuoteFormSheet({
   projects,
   onSaved,
 }: QuoteFormSheetProps) {
-  const [submitting, setSubmitting] = useState(false);
-  const [clientId, setClientId] = useState("none");
-  const [projectId, setProjectId] = useState("none");
-  const [title, setTitle] = useState("");
-  const [currency, setCurrency] = useState("BDT");
-  const [status, setStatus] = useState<QuoteStatus>("DRAFT");
-  const [issuedAt, setIssuedAt] = useState(() => toLocalDateString());
-  const [validUntil, setValidUntil] = useState(() => addDaysIso(30));
-  const [taxRate, setTaxRate] = useState("0");
-  const [notes, setNotes] = useState("");
-  const [items, setItems] = useState<DraftLineItem[]>([
-    { description: "", quantity: "1", unitPrice: "" },
-  ]);
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-2xl">
+        {open && (
+          <QuoteFormSheetInner
+            key={editing?.id ?? "new"}
+            onOpenChange={onOpenChange}
+            editing={editing}
+            clients={clients}
+            projects={projects}
+            onSaved={onSaved}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
 
-  useEffect(() => {
-    if (!open) return;
-    if (editing) {
-      setClientId(editing.clientId ?? "none");
-      setProjectId(editing.projectId ?? "none");
-      setTitle(editing.title);
-      setCurrency(editing.currency);
-      setStatus(editing.status);
-      setIssuedAt(editing.issuedAt);
-      setValidUntil(editing.validUntil ?? "");
-      setTaxRate(String(editing.taxRate));
-      setNotes(editing.notes ?? "");
-      setItems(
-        editing.items.length > 0
-          ? editing.items.map((it) => ({
-              description: it.description,
-              quantity: String(it.quantity),
-              unitPrice: String(it.unitPrice),
-            }))
-          : [{ description: editing.title, quantity: "1", unitPrice: String(editing.subtotal) }]
-      );
-    } else {
-      setClientId("none");
-      setProjectId("none");
-      setTitle("");
-      setCurrency("BDT");
-      setStatus("DRAFT");
-      setIssuedAt(toLocalDateString());
-      setValidUntil(addDaysIso(30));
-      setTaxRate("0");
-      setNotes("");
-      setItems([{ description: "", quantity: "1", unitPrice: "" }]);
-    }
-  }, [open, editing]);
+function QuoteFormSheetInner({
+  onOpenChange,
+  editing,
+  clients,
+  projects,
+  onSaved,
+}: Omit<QuoteFormSheetProps, "open">) {
+  const [submitting, setSubmitting] = useState(false);
+  const [clientId, setClientId] = useState(editing?.clientId ?? "none");
+  const [projectId, setProjectId] = useState(editing?.projectId ?? "none");
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [currency, setCurrency] = useState(editing?.currency ?? "BDT");
+  const [status, setStatus] = useState<QuoteStatus>(editing?.status ?? "DRAFT");
+  const [issuedAt, setIssuedAt] = useState(() => editing?.issuedAt ?? toLocalDateString());
+  const [validUntil, setValidUntil] = useState(() =>
+    editing ? editing.validUntil ?? "" : addDaysIso(30)
+  );
+  const [taxRate, setTaxRate] = useState(() => (editing ? String(editing.taxRate) : "0"));
+  const [notes, setNotes] = useState(editing?.notes ?? "");
+  const [columns, setColumns] = useState<LineItemsColumnConfig>(DEFAULT_LINE_ITEM_COLUMNS);
+  const [items, setItems] = useState<CustomizableLineItem[]>(() =>
+    editing
+      ? editing.items.length > 0
+        ? editing.items.map((it) => ({
+            localId: it.id,
+            description: it.description,
+            typeOrUnit: "",
+            quantity: String(it.quantity),
+            unitPrice: String(it.unitPrice),
+            note: "",
+            customValues: {},
+          }))
+        : [
+            {
+              ...makeCustomizableLineItem(0),
+              description: editing.title,
+              unitPrice: String(editing.subtotal),
+            },
+          ]
+      : [makeCustomizableLineItem(0)]
+  );
 
   const filteredProjects = useMemo(
     () => (clientId === "none" ? projects : projects.filter((p) => p.clientId === clientId)),
@@ -116,36 +129,18 @@ export function QuoteFormSheet({
 
   const totals = useMemo(() => {
     const subtotal = items.reduce((sum, it) => {
-      const q = Number(it.quantity) || 0;
+      const q = columns.showQty ? Number(it.quantity) || 0 : 1;
       const p = Number(it.unitPrice) || 0;
       return sum + q * p;
     }, 0);
     const rate = Number(taxRate) || 0;
     const taxAmount = (subtotal * rate) / 100;
     return { subtotal, taxAmount, grandTotal: subtotal + taxAmount };
-  }, [items, taxRate]);
-
-  function updateItem(idx: number, patch: Partial<DraftLineItem>) {
-    setItems((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
-  }
-
-  function addItemRow() {
-    setItems((prev) => [...prev, { description: "", quantity: "1", unitPrice: "" }]);
-  }
-
-  function removeItemRow(idx: number) {
-    setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
-  }
+  }, [items, columns.showQty, taxRate]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const cleanedItems = items
-      .map((it) => ({
-        description: it.description.trim(),
-        quantity: Number(it.quantity) || 0,
-        unitPrice: Number(it.unitPrice) || 0,
-      }))
-      .filter((it) => it.description.length > 0 && it.quantity > 0);
+    const cleanedItems = serializeCustomLineItems(items, columns);
 
     if (cleanedItems.length === 0) {
       toast.error("Please add at least one valid line item.");
@@ -189,8 +184,7 @@ export function QuoteFormSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex flex-col h-full p-0 w-full sm:max-w-2xl">
+    <>
         <div className="relative overflow-hidden py-4 px-6 border-b border-primary/15 bg-gradient-to-br from-primary/[0.08] via-card/90 to-primary-glow/[0.05] shrink-0 pr-14">
           <SheetHeader>
             <SheetTitle>
@@ -270,38 +264,24 @@ export function QuoteFormSheet({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="space-y-1.5">
-                  <Label>Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
-                    <SelectTrigger className="cursor-pointer">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BDT">BDT (৳)</SelectItem>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Status</Label>
-                  <Select value={status} onValueChange={(v) => setStatus(v as QuoteStatus)}>
-                    <SelectTrigger className="cursor-pointer">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="DRAFT">Draft</SelectItem>
-                      <SelectItem value="SENT">Sent</SelectItem>
-                      <SelectItem value="ACCEPTED">Accepted</SelectItem>
-                      <SelectItem value="REJECTED">Rejected</SelectItem>
-                      <SelectItem value="EXPIRED">Expired</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="space-y-1.5">
+                <Label>Status</Label>
+                <Select value={status} onValueChange={(v) => setStatus(v as QuoteStatus)}>
+                  <SelectTrigger className="cursor-pointer">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="DRAFT">Draft</SelectItem>
+                    <SelectItem value="SENT">Sent</SelectItem>
+                    <SelectItem value="ACCEPTED">Accepted</SelectItem>
+                    <SelectItem value="REJECTED">Rejected</SelectItem>
+                    <SelectItem value="EXPIRED">Expired</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </SheetSectionCard>
 
-            {/* Dynamic Line Items */}
+            {/* Customizable Line Items */}
             <SheetSectionCard
               icon={<ListChecks />}
               title="Line Items"
@@ -310,69 +290,23 @@ export function QuoteFormSheet({
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={addItemRow}
+                  onClick={() =>
+                    setItems((prev) => [...prev, makeCustomizableLineItem(prev.length)])
+                  }
                   className="h-7 text-xs cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add Item
                 </Button>
               }
             >
-
-              <div className="space-y-2.5">
-                {items.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl border border-border/50 bg-muted/20 p-3 space-y-2"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Input
-                        required
-                        value={item.description}
-                        onChange={(e) => updateItem(idx, { description: e.target.value })}
-                        placeholder="e.g. Next.js Web Application & Admin Portal"
-                      />
-                      {items.length > 1 && (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => removeItemRow(idx)}
-                          className="h-9 w-9 text-destructive shrink-0 cursor-pointer"
-                          aria-label="Remove line item"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <Label className="text-[11px]">Qty</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          required
-                          value={item.quantity}
-                          onChange={(e) => updateItem(idx, { quantity: e.target.value })}
-                          placeholder="e.g. 1"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-[11px]">Unit Price ({currency})</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          required
-                          value={item.unitPrice}
-                          onChange={(e) => updateItem(idx, { unitPrice: e.target.value })}
-                          placeholder="e.g. 45000"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <CustomizableLineItemsBuilder
+                items={items}
+                columns={columns}
+                currency={currency}
+                descriptionPlaceholder="e.g. Next.js Web Application & Admin Portal"
+                onItemsChange={setItems}
+                onColumnsChange={setColumns}
+              />
             </SheetSectionCard>
 
             <SheetSectionCard icon={<Calculator />} title="Tax & Scope Summary">
@@ -434,7 +368,6 @@ export function QuoteFormSheet({
             </SheetFooter>
           </div>
         </form>
-      </SheetContent>
-    </Sheet>
+    </>
   );
 }

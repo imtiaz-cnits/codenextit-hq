@@ -9,6 +9,7 @@ import {
   Clock,
   Edit,
   FolderKanban,
+  Globe,
   Layers,
   LayoutGrid,
   MessageSquare,
@@ -427,6 +428,48 @@ export function ProjectsView({ initialData }: ProjectsViewProps) {
                       {p.deadline ? formatDate(p.deadline) : "No deadline"}
                     </span>
                   </div>
+
+                  {/* Linked Domain Badges (dynamic from Domain Tracker!) */}
+                  {p.domains.length > 0 && (
+                    <div
+                      className="flex flex-wrap items-center gap-1.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {p.domains.slice(0, 2).map((dom) => {
+                        const urgent = dom.daysRemaining <= 30;
+                        const expired = dom.daysRemaining < 0;
+                        return (
+                          <button
+                            key={dom.id}
+                            type="button"
+                            onClick={() =>
+                              router.push(`/domains?domain=${encodeURIComponent(dom.domainName)}`)
+                            }
+                            title={`Renewal: ${formatDate(dom.renewalDate)}`}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer",
+                              expired
+                                ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25 hover:bg-rose-500/20"
+                                : urgent
+                                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 hover:bg-amber-500/20"
+                                  : "bg-primary/10 text-primary border-primary/20 hover:bg-primary/18"
+                            )}
+                          >
+                            <Globe className="h-2.5 w-2.5 shrink-0" />
+                            <span className="truncate max-w-[140px]">{dom.domainName}</span>
+                            <span className="opacity-80">
+                              · {expired ? "Exp" : `${dom.daysRemaining}d`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {p.domains.length > 2 && (
+                        <span className="text-[10px] font-medium text-muted-foreground">
+                          +{p.domains.length - 2} more
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Created date + Today's Task Summary */}
                   <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">

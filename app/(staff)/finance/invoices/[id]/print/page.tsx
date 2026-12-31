@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 interface InvoicePrintPageProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ template?: string }>;
+  searchParams: Promise<{ template?: string; pay?: string }>;
 }
 
 export default async function InvoicePrintPage({
@@ -118,8 +118,11 @@ export default async function InvoicePrintPage({
         id: inv.id,
         clientId: inv.clientId,
         kind: "invoice" as const,
-        label: `${inv.invoiceNumber} — ${inv.title}`,
-        badge: due > 0 ? `${inv.currency} ${due.toLocaleString()} due` : inv.status,
+        label: inv.invoiceNumber,
+        badge:
+          due > 0
+            ? `${inv.currency} ${due.toLocaleString()} due`
+            : `${inv.currency} ${Number(inv.totalAmount).toLocaleString()} · ${inv.status}`,
         currency: inv.currency,
         amount: Number(inv.totalAmount),
       };
@@ -145,6 +148,7 @@ export default async function InvoicePrintPage({
       studioClients={studioClients}
       clientWorkItems={clientWorkItems}
       initialTemplate={resolvedSearch.template ?? null}
+      autoOpenPayment={resolvedSearch.pay === "1"}
     />
   );
 }

@@ -5,6 +5,7 @@ import {
   Briefcase,
   Building2,
   CheckCircle2,
+  Columns3,
   FileText,
   Globe,
   Info,
@@ -16,6 +17,7 @@ import {
   ShieldCheck,
   Trash2,
   User,
+  X,
 } from "lucide-react";
 import {
   amountToWords,
@@ -24,6 +26,7 @@ import {
   type InvoiceStudioDraft,
   type StudioLineRow,
 } from "@/lib/invoice-templates";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CodeNextIconMark, CodeNextInvoiceLogo } from "./codenext-logo";
 import { DynamicQrCode } from "./dynamic-qr-code";
 import { EditableArea, EditableLine } from "./editable-field";
@@ -172,7 +175,35 @@ export function LetterheadInvoicePaper({
   const softBorder = bright ? "#CBD5E1" : tintHex(accent, 0.58);
   const lightBorder = bright ? "#E2E8F0" : tintHex(accent, 0.74);
 
-  const rowsTotal = draft.rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  const showSl = draft.showSlColumn !== false;
+  const showServiceType = draft.showServiceTypeColumn !== false;
+  const showQty = Boolean(draft.showQtyColumn);
+  const showTotal = draft.showTotalColumn !== false;
+  const customCols = draft.customTableColumns ?? [];
+  const [newColName, setNewColName] = useState("");
+
+  const addCustomCol = () => {
+    const label = newColName.trim();
+    if (!label) return;
+    onChange({
+      customTableColumns: [
+        ...customCols,
+        { id: `tcol-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, label },
+      ],
+    });
+    setNewColName("");
+  };
+
+  const removeCustomCol = (colId: string) => {
+    onChange({
+      customTableColumns: customCols.filter((c) => c.id !== colId),
+    });
+  };
+
+  const rowsTotal = draft.rows.reduce((sum, r) => {
+    const q = showQty ? Number(r.quantity) || 1 : 1;
+    return sum + q * (Number(r.amount) || 0);
+  }, 0);
   const grandTotal = Math.max(0, rowsTotal + (Number(draft.discountTaxValue) || 0));
   const balance = Math.max(0, grandTotal - (Number(draft.paidAmountValue) || 0));
   const isAmountPaid = balance <= 0 && grandTotal > 0;
@@ -256,7 +287,7 @@ export function LetterheadInvoicePaper({
       {/* TOP SECTION: Smart-Contrast Header Banner */}
       <div className="relative z-10">
         <div
-          className="relative px-[14mm] pt-[8mm] pb-[7.5mm] overflow-hidden"
+          className="relative px-[14mm] pt-[8mm] pb-[7.5mm] print:px-[11mm] print:pt-[5mm] print:pb-[5mm] overflow-hidden"
           style={{
             background: headerGradient,
             color: onBannerText,
@@ -289,7 +320,7 @@ export function LetterheadInvoicePaper({
                 onChange={(v) => onChange({ docHeading: v })}
                 align="right"
                 ariaLabel="Document heading"
-                className={`w-[320px] font-black tracking-[0.06em] py-0 leading-none ${
+                className={`a4-heading-font w-[320px] font-black tracking-[0.06em] py-0 leading-none ${
                   draft.docHeading.trim().length > 8 ? "text-[30px]" : "text-[34px]"
                 } ${
                   bright
@@ -314,7 +345,7 @@ export function LetterheadInvoicePaper({
 
         {/* Balanced Single-Band Row: Website (Left) + Compact 2x2 Metadata Card (Right) — zero dead space */}
         <div
-          className="relative px-[14mm] py-[2.8mm] mb-[2.5mm] flex items-center justify-between gap-4 border-b"
+          className="relative px-[14mm] py-[2.8mm] mb-[2.5mm] print:px-[11mm] print:py-[2mm] print:mb-[1.5mm] flex items-center justify-between gap-4 border-b"
           style={{ borderColor: lightBorder }}
         >
           <div className="flex flex-col gap-0.5 min-w-0">
@@ -404,7 +435,7 @@ export function LetterheadInvoicePaper({
       </div>
 
       {/* MAIN BODY (With full-area CN logo watermark clearly visible through translucent table!) */}
-      <div className="relative z-10 flex flex-col flex-1 px-[14mm] pb-[4mm] space-y-3">
+      <div className="relative z-10 flex flex-col flex-1 px-[14mm] pb-[4mm] print:px-[11mm] print:pb-[2mm] space-y-3 print:space-y-2">
         {/* Centered Large Watermark Behind Translucent Cards & Table */}
         {draft.showWatermark && (
           <div
@@ -465,7 +496,7 @@ export function LetterheadInvoicePaper({
               value={draft.subjectBannerTitle}
               onChange={(v) => onChange({ subjectBannerTitle: v })}
               ariaLabel="Invoice subject title"
-              className="text-[12px] font-extrabold uppercase tracking-[0.04em] text-slate-900 py-0"
+              className="a4-heading-font text-[12px] font-extrabold uppercase tracking-[0.04em] text-slate-900 py-0"
             />
           </div>
           <EditableLine
@@ -505,7 +536,7 @@ export function LetterheadInvoicePaper({
                 onChange={(v) => onChange({ clientName: v })}
                 placeholder="Client / Company Name"
                 ariaLabel="Client name"
-                className="text-[13px] font-bold text-slate-900 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
+                className="a4-heading-font text-[13px] font-bold text-slate-900 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
               />
               <div className="flex items-start gap-1.5 text-slate-600">
                 <Building2 className="h-3 w-3 mt-0.5 shrink-0" style={{ color: uiAccent }} />
@@ -566,7 +597,7 @@ export function LetterheadInvoicePaper({
                 value={draft.companyDisplayName}
                 onChange={(v) => onChange({ companyDisplayName: v })}
                 ariaLabel="Provider company name"
-                className="text-[13px] font-bold text-slate-900 py-0"
+                className="a4-heading-font text-[13px] font-bold text-slate-900 py-0"
               />
               <div className="flex items-start gap-1.5 text-slate-600">
                 <MapPin className="h-3 w-3 mt-0.5 shrink-0" style={{ color: uiAccent }} />
@@ -614,16 +645,18 @@ export function LetterheadInvoicePaper({
                     color: onBannerText,
                   }}
                 >
-                  <th className="w-[7%] py-2.5 px-2.5 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
-                    <EditableLine
-                      value={draft.slColumnLabel}
-                      onChange={(v) => onChange({ slColumnLabel: v })}
-                      align="center"
-                      ariaLabel="SL column heading"
-                      className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
-                    />
-                  </th>
-                  <th className="w-[43%] py-2.5 px-3 text-left text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
+                  {showSl && (
+                    <th className="w-[7%] py-2.5 px-2.5 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
+                      <EditableLine
+                        value={draft.slColumnLabel}
+                        onChange={(v) => onChange({ slColumnLabel: v })}
+                        align="center"
+                        ariaLabel="SL column heading"
+                        className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
+                      />
+                    </th>
+                  )}
+                  <th className="py-2.5 px-3 text-left text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
                     <EditableLine
                       value={draft.descColumnLabel}
                       onChange={(v) => onChange({ descColumnLabel: v })}
@@ -631,16 +664,53 @@ export function LetterheadInvoicePaper({
                       className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
                     />
                   </th>
-                  <th className="w-[18%] py-2.5 px-2 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
-                    <EditableLine
-                      value={draft.serviceTypeColumnLabel}
-                      onChange={(v) => onChange({ serviceTypeColumnLabel: v })}
-                      align="center"
-                      ariaLabel="Service type column heading"
-                      className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
-                    />
-                  </th>
-                  <th className="w-[16%] py-2.5 px-2.5 text-right text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
+                  {showServiceType && (
+                    <th className="w-[16%] py-2.5 px-2 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
+                      <EditableLine
+                        value={draft.serviceTypeColumnLabel}
+                        onChange={(v) => onChange({ serviceTypeColumnLabel: v })}
+                        align="center"
+                        ariaLabel="Service type column heading"
+                        className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
+                      />
+                    </th>
+                  )}
+                  {customCols.map((col) => (
+                    <th
+                      key={col.id}
+                      className="w-[13%] py-2.5 px-2 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20"
+                    >
+                      <EditableLine
+                        value={col.label}
+                        onChange={(v) =>
+                          onChange({
+                            customTableColumns: customCols.map((c) =>
+                              c.id === col.id ? { ...c, label: v } : c
+                            ),
+                          })
+                        }
+                        align="center"
+                        ariaLabel={`${col.label} column heading`}
+                        className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
+                      />
+                    </th>
+                  ))}
+                  {showQty && (
+                    <th className="w-[9%] py-2.5 px-2 text-center text-[10.5px] font-bold uppercase tracking-wider border-r border-slate-400/20">
+                      <EditableLine
+                        value={draft.qtyColumnLabel || "QTY"}
+                        onChange={(v) => onChange({ qtyColumnLabel: v })}
+                        align="center"
+                        ariaLabel="Quantity column heading"
+                        className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
+                      />
+                    </th>
+                  )}
+                  <th
+                    className={`w-[15%] py-2.5 px-2.5 text-right text-[10.5px] font-bold uppercase tracking-wider ${
+                      showTotal ? "border-r border-slate-400/20" : ""
+                    }`}
+                  >
                     <EditableLine
                       value={draft.priceColumnLabel}
                       onChange={(v) => onChange({ priceColumnLabel: v })}
@@ -649,15 +719,17 @@ export function LetterheadInvoicePaper({
                       className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
                     />
                   </th>
-                  <th className="w-[16%] py-2.5 px-3 text-right text-[10.5px] font-bold uppercase tracking-wider">
-                    <EditableLine
-                      value={draft.totalColumnLabel}
-                      onChange={(v) => onChange({ totalColumnLabel: v })}
-                      align="right"
-                      ariaLabel="Total column heading"
-                      className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
-                    />
-                  </th>
+                  {showTotal && (
+                    <th className="w-[15%] py-2.5 px-3 text-right text-[10.5px] font-bold uppercase tracking-wider">
+                      <EditableLine
+                        value={draft.totalColumnLabel}
+                        onChange={(v) => onChange({ totalColumnLabel: v })}
+                        align="right"
+                        ariaLabel="Total column heading"
+                        className="font-bold py-0 focus:bg-white/20 hover:border-white/40"
+                      />
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="bg-transparent">
@@ -665,6 +737,8 @@ export function LetterheadInvoicePaper({
                   const displaySl = isDateLikeSerial(row.slOrDate)
                     ? String(idx + 1).padStart(2, "0")
                     : row.slOrDate;
+                  const rowQty = showQty ? Number(row.quantity) || 1 : 1;
+                  const rowLineTotal = rowQty * (Number(row.amount) || 0);
                   return (
                     <tr
                       key={row.id}
@@ -679,20 +753,22 @@ export function LetterheadInvoicePaper({
                             : "transparent",
                       }}
                     >
+                      {showSl && (
+                        <td
+                          className="py-2.5 px-2 print:py-1.5 text-center align-middle border-r font-semibold text-slate-700"
+                          style={{ borderColor: lightBorder }}
+                        >
+                          <EditableLine
+                            value={displaySl}
+                            onChange={(v) => updateRow(row.id, { slOrDate: v })}
+                            align="center"
+                            ariaLabel="Row serial number"
+                            className="text-[11px] font-semibold text-slate-700 py-0"
+                          />
+                        </td>
+                      )}
                       <td
-                        className="py-2.5 px-2 text-center align-middle border-r font-semibold text-slate-700"
-                        style={{ borderColor: lightBorder }}
-                      >
-                        <EditableLine
-                          value={displaySl}
-                          onChange={(v) => updateRow(row.id, { slOrDate: v })}
-                          align="center"
-                          ariaLabel="Row serial number"
-                          className="text-[11px] font-semibold text-slate-700 py-0"
-                        />
-                      </td>
-                      <td
-                        className="relative py-2.5 px-3 align-middle border-r"
+                        className="relative py-2.5 px-3 print:py-1.5 align-middle border-r"
                         style={{ borderColor: lightBorder }}
                       >
                         <EditableLine
@@ -700,7 +776,7 @@ export function LetterheadInvoicePaper({
                           onChange={(v) => updateRow(row.id, { title: v })}
                           placeholder="Item / Service title..."
                           ariaLabel="Item title"
-                          className="text-[12px] font-bold text-slate-900 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
+                          className="a4-heading-font text-[12px] font-bold text-slate-900 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
                         />
                         <EditableArea
                           value={row.description}
@@ -731,31 +807,74 @@ export function LetterheadInvoicePaper({
                           </button>
                         )}
                       </td>
-                      <td
-                        className="py-2.5 px-2 text-center align-middle border-r"
-                        style={{ borderColor: lightBorder }}
-                      >
-                        <div
-                          className="inline-flex items-center justify-center rounded-md px-2 py-0.5 border max-w-full"
-                          style={{
-                            backgroundColor: bright
-                              ? "rgba(241, 245, 249, 0.85)"
-                              : hexToRgba(accent, 0.1),
-                            borderColor: bright ? "#CBD5E1" : hexToRgba(accent, 0.35),
-                            color: uiAccent,
-                          }}
+                      {showServiceType && (
+                        <td
+                          className="py-2.5 px-2 print:py-1.5 text-center align-middle border-r"
+                          style={{ borderColor: lightBorder }}
+                        >
+                          <div
+                            className="inline-flex items-center justify-center rounded-md px-2 py-0.5 border max-w-full"
+                            style={{
+                              backgroundColor: bright
+                                ? "rgba(241, 245, 249, 0.85)"
+                                : hexToRgba(accent, 0.1),
+                              borderColor: bright ? "#CBD5E1" : hexToRgba(accent, 0.35),
+                              color: uiAccent,
+                            }}
+                          >
+                            <EditableLine
+                              value={row.serviceType ?? ""}
+                              onChange={(v) => updateRow(row.id, { serviceType: v })}
+                              align="center"
+                              ariaLabel="Service type badge"
+                              className="w-[88px] text-[9px] font-extrabold uppercase tracking-wider py-0"
+                            />
+                          </div>
+                        </td>
+                      )}
+                      {customCols.map((col) => (
+                        <td
+                          key={col.id}
+                          className="py-2.5 px-2 print:py-1.5 text-center align-middle border-r text-slate-700"
+                          style={{ borderColor: lightBorder }}
                         >
                           <EditableLine
-                            value={row.serviceType ?? ""}
-                            onChange={(v) => updateRow(row.id, { serviceType: v })}
+                            value={row.customCells?.[col.id] ?? ""}
+                            onChange={(v) =>
+                              updateRow(row.id, {
+                                customCells: { ...(row.customCells ?? {}), [col.id]: v },
+                              })
+                            }
+                            placeholder="—"
                             align="center"
-                            ariaLabel="Service type badge"
-                            className="w-[88px] text-[9px] font-extrabold uppercase tracking-wider py-0"
+                            ariaLabel={`${col.label} value`}
+                            className="text-[11px] font-medium text-slate-700 py-0 placeholder:text-slate-300 print:placeholder:text-transparent"
                           />
-                        </div>
-                      </td>
+                        </td>
+                      ))}
+                      {showQty && (
+                        <td
+                          className="py-2.5 px-2 print:py-1.5 text-center align-middle border-r font-semibold text-slate-800 tabular-nums"
+                          style={{ borderColor: lightBorder }}
+                        >
+                          <EditableLine
+                            value={String(row.quantity ?? 1)}
+                            onChange={(v) => {
+                              const n = Number(v);
+                              updateRow(row.id, {
+                                quantity: Number.isFinite(n) && n > 0 ? n : 1,
+                              });
+                            }}
+                            align="center"
+                            ariaLabel="Quantity"
+                            className="text-[11.5px] font-semibold tabular-nums text-slate-800 py-0"
+                          />
+                        </td>
+                      )}
                       <td
-                        className="py-2.5 px-2.5 text-right align-middle border-r font-semibold text-slate-800 tabular-nums"
+                        className={`py-2.5 px-2.5 print:py-1.5 text-right align-middle font-semibold text-slate-800 tabular-nums ${
+                          showTotal ? "border-r" : ""
+                        }`}
                         style={{ borderColor: lightBorder }}
                       >
                         <AmountCell
@@ -765,9 +884,11 @@ export function LetterheadInvoicePaper({
                           className="text-[11.5px] font-semibold tabular-nums text-slate-800"
                         />
                       </td>
-                      <td className="py-2.5 px-3 text-right align-middle font-bold text-slate-900 tabular-nums">
-                        {formatSlashAmount(row.amount, currency)}
-                      </td>
+                      {showTotal && (
+                        <td className="py-2.5 px-3 print:py-1.5 text-right align-middle font-bold text-slate-900 tabular-nums">
+                          {formatSlashAmount(rowLineTotal, currency)}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -775,7 +896,111 @@ export function LetterheadInvoicePaper({
             </table>
           </div>
 
-          <div data-print-hide="true" className="mt-1 flex justify-end">
+          <div data-print-hide="true" className="mt-1 flex items-center justify-end gap-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                >
+                  <Columns3 className="h-3 w-3" /> Columns
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-60 rounded-2xl p-3 space-y-2.5">
+                <p className="text-xs font-semibold">Customize Table Columns</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onChange({ showSlColumn: !showSl })}
+                    className={`rounded-lg border px-2 py-1 text-[10.5px] font-semibold cursor-pointer ${
+                      showSl
+                        ? "border-primary/40 bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground"
+                    }`}
+                  >
+                    SL
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChange({ showServiceTypeColumn: !showServiceType })}
+                    className={`rounded-lg border px-2 py-1 text-[10.5px] font-semibold cursor-pointer ${
+                      showServiceType
+                        ? "border-primary/40 bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground"
+                    }`}
+                  >
+                    Service Type
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChange({ showQtyColumn: !showQty })}
+                    className={`rounded-lg border px-2 py-1 text-[10.5px] font-semibold cursor-pointer ${
+                      showQty
+                        ? "border-primary/40 bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground"
+                    }`}
+                  >
+                    QTY
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChange({ showTotalColumn: !showTotal })}
+                    className={`rounded-lg border px-2 py-1 text-[10.5px] font-semibold cursor-pointer ${
+                      showTotal
+                        ? "border-primary/40 bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground"
+                    }`}
+                  >
+                    Total
+                  </button>
+                </div>
+
+                {customCols.length > 0 && (
+                  <div className="space-y-1 pt-1 border-t border-border/50">
+                    {customCols.map((col) => (
+                      <div
+                        key={col.id}
+                        className="flex items-center justify-between gap-2 text-xs rounded-md bg-muted/40 px-2 py-1"
+                      >
+                        <span className="truncate font-medium">{col.label}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeCustomCol(col.id)}
+                          className="text-muted-foreground hover:text-destructive cursor-pointer"
+                          title={`Remove ${col.label}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-1.5 pt-1 border-t border-border/50">
+                  <input
+                    type="text"
+                    value={newColName}
+                    onChange={(e) => setNewColName(e.target.value)}
+                    placeholder="e.g. Duration"
+                    className="h-7 flex-1 min-w-0 rounded-lg border border-border bg-background px-2 text-[11px]"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCustomCol();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={addCustomCol}
+                    className="h-7 rounded-lg bg-primary px-2 text-[11px] font-semibold text-primary-foreground cursor-pointer shrink-0"
+                  >
+                    + Add
+                  </button>
+                </div>
+              </PopoverContent>
+            </Popover>
+
             <button
               type="button"
               onClick={addRow}
@@ -1011,33 +1236,28 @@ export function LetterheadInvoicePaper({
         </div>
       </div>
 
-      {/* Single-Line Soft Gradient Contact Footer Bar */}
+      {/* Single-Line Soft Gradient Contact Footer Bar (Email, Phone & Address only — slightly larger) */}
       <div
-        className="relative z-10 px-[10mm] py-2.5 text-[8.7px] flex items-center justify-center gap-2 whitespace-nowrap overflow-hidden"
+        className="relative z-10 mt-auto px-[10mm] py-3 print:px-[8mm] print:py-2.5 text-[10.5px] font-medium flex items-center justify-center gap-3 whitespace-nowrap overflow-hidden"
         style={{
           background: footerGradient,
           color: onBannerText,
           borderTop: bright ? "1.5px solid #CBD5E1" : `2px solid ${tintHex(accent, 0.45)}`,
         }}
       >
-        <span className="inline-flex items-center gap-1">
-          <Mail className="h-2.5 w-2.5 shrink-0" />
+        <span className="inline-flex items-center gap-1.5">
+          <Mail className="h-3.5 w-3.5 shrink-0" />
           <span>{draft.email}</span>
         </span>
         <span className="opacity-45">|</span>
-        <span className="inline-flex items-center gap-1">
-          <Phone className="h-2.5 w-2.5 shrink-0" />
+        <span className="inline-flex items-center gap-1.5">
+          <Phone className="h-3.5 w-3.5 shrink-0" />
           <span>{draft.phone}</span>
         </span>
         <span className="opacity-45">|</span>
-        <span className="inline-flex items-center gap-1">
-          <MapPin className="h-2.5 w-2.5 shrink-0" />
+        <span className="inline-flex items-center gap-1.5">
+          <MapPin className="h-3.5 w-3.5 shrink-0" />
           <span>{draft.address}</span>
-        </span>
-        <span className="opacity-45">|</span>
-        <span className="inline-flex items-center gap-1">
-          <Globe className="h-2.5 w-2.5 shrink-0" />
-          <span>{draft.website}</span>
         </span>
       </div>
     </div>
