@@ -4,11 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Users, FolderKanban, ListTodo, Server, UserCircle,
-  Clock, CalendarDays, Wallet, FileText, Receipt, LifeBuoy, FolderLock,
+  LayoutDashboard, Users, UserCircle,
+  Clock, CalendarDays, Wallet, FileText, Receipt, FolderLock,
   Settings, Search, Bell, Moon, Sun, LogOut, Sparkles, ChevronLeft, Menu,
-  Briefcase, TrendingUp, FileSpreadsheet, Globe, HardDrive, ArrowDownCircle,
-  ArrowUpCircle, PiggyBank, AlertCircle, Banknote, Zap,
+  Briefcase, TrendingUp, FileSpreadsheet, Globe, Zap, CreditCard, KeyRound, MessagesSquare, X,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -22,17 +21,17 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import {
-  Popover, PopoverContent, PopoverTrigger,
-} from "../ui/popover";
-import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator,
 } from "../ui/command";
 import { Badge } from "../ui/badge";
 import { useTheme } from "../../lib/theme-context";
 import { useAuth } from "../../lib/auth-context";
-import { useMock } from "../../lib/mock-store";
+import { toAuthProfile, type AuthMeResponse } from "../../lib/auth-types";
 import { initials } from "../../lib/format";
 import { cn } from "../../lib/utils";
+import { NotificationBell } from "../layout/notification-bell";
+import { EmergencyAlertFab } from "../layout/emergency-alert-fab";
+import { TopbarClock } from "../layout/topbar-clock";
 
 interface NavItem {
   to: string;
@@ -67,30 +66,24 @@ export const STAFF_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: "/infrastructure/generator", label: "Generator Logs", icon: Zap, module: "infrastructure_generator" },
       { to: "/domains", label: "Domain Tracker", icon: Globe, module: "domain_tracker" },
       { to: "/reminders", label: "Reminders & Renewals", icon: Bell, module: "reminders_renewals" },
+      { to: "/billing/licenses", label: "Software Licenses", icon: KeyRound, module: "billing_licenses" },
     ],
   },
   {
-    label: "Sales",
+    label: "Clients & Delivery",
     items: [
-      { to: "/leads", label: "Leads Pipeline", icon: TrendingUp, module: "leads_pipeline" },
       { to: "/clients", label: "Clients", icon: Users, module: "clients" },
+      { to: "/projects", label: "Project Hub", icon: MessagesSquare, module: "projects" },
       { to: "/crm/agreements", label: "Agreements", icon: FileSpreadsheet, module: "agreements" },
-    ],
-  },
-  {
-    label: "Delivery",
-    items: [
-      { to: "/projects", label: "Projects", icon: FolderKanban, module: "projects" },
-      { to: "/tasks", label: "My Tasks", icon: ListTodo, module: "tasks" },
     ],
   },
   {
     label: "Finance",
     items: [
+      { to: "/billing/services", label: "Services & Billing", icon: CreditCard, module: "billing_services" },
       { to: "/finance/quotes", label: "Quotations", icon: FileText, module: "finance_quotes" },
       { to: "/finance/invoices", label: "Invoices", icon: Receipt, module: "finance_invoices" },
       { to: "/finance/transactions", label: "Transactions Ledger", icon: Wallet, module: "finance_transactions" },
-      { to: "/payroll", label: "Payroll", icon: Wallet, module: "payroll" },
       { to: "/finance/reports", label: "Financial Reports", icon: TrendingUp, module: "finance_reports" },
     ],
   },
@@ -105,18 +98,33 @@ export const STAFF_GROUPS: { label: string; items: NavItem[] }[] = [
 const CLIENT_NAV: NavItem[] = [
   { to: "/portal", label: "My Projects", icon: Briefcase },
   { to: "/portal/invoices", label: "Invoices", icon: Receipt },
-  { to: "/portal/tickets", label: "Support", icon: LifeBuoy },
 ];
 
-export function AppShell({ children, variant }: { children: ReactNode; variant: "staff" | "client" }) {
+export function AppShell({
+  children,
+  variant,
+  initialAuth = null,
+}: {
+  children: ReactNode;
+  variant: "staff" | "client";
+  initialAuth?: AuthMeResponse | null;
+}) {
+  const { hydrateAuth } = useAuth();
+
+  useEffect(() => {
+    if (initialAuth) {
+      hydrateAuth(initialAuth);
+    }
+  }, [initialAuth, hydrateAuth]);
+
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full bg-background">
-        <AppSidebar variant={variant} />
+        <AppSidebar variant={variant} initialAuth={initialAuth} />
         <div className="flex flex-1 flex-col min-w-0">
-          <TopBar variant={variant} />
+          <TopBar variant={variant} initialAuth={initialAuth} />
           <main className="flex-1 overflow-x-hidden">
-            <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6 lg:p-8">{children}</div>
+            <div className="w-full p-5">{children}</div>
           </main>
         </div>
       </div>
@@ -124,34 +132,56 @@ export function AppShell({ children, variant }: { children: ReactNode; variant: 
   );
 }
 
-function AppSidebar({ variant }: { variant: "staff" | "client" }) {
+function AppSidebar({
+  variant,
+  initialAuth,
+}: {
+  variant: "staff" | "client";
+  initialAuth?: AuthMeResponse | null;
+}) {
   const pathname = usePathname();
   const { state, setOpenMobile } = useSidebar();
-  const { canAccess } = useAuth();
+  const { canAccess, loading } = useAuth();
   const collapsed = state === "collapsed";
+
+  const effectiveCanAccess = (moduleKey: string): boolean => {
+    if (!loading) return canAccess(moduleKey);
+    if (!initialAuth) return false;
+    return initialAuth.isSuperAdmin || initialAuth.permissions.includes(moduleKey);
+  };
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-2 py-0">
-        <Link href={variant === "staff" ? "/dashboard" : "/portal"} className={cn("flex items-center gap-2 py-1.5 rounded-lg transition-colors", collapsed ? "h-8 w-8 justify-center p-0" : "w-full px-2")}>
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg gradient-primary shadow-elegant">
-            <Sparkles className="h-4 w-4 text-primary-foreground" />
+      <SidebarHeader className="h-14 flex-row items-center justify-between gap-2 border-b border-white/12 px-2 py-0">
+        <Link href={variant === "staff" ? "/dashboard" : "/portal"} className={cn("flex items-center gap-2 py-1.5 rounded-xl transition-colors hover:bg-white/10 min-w-0", collapsed ? "h-8 w-8 justify-center p-0" : "flex-1 px-2")}>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/18 border border-white/25 backdrop-blur-md shadow-sm">
+            <Sparkles className="h-4 w-4 text-white" />
           </div>
           {!collapsed && (
-            <div className="flex flex-col leading-tight">
-              <span className="font-semibold text-sm">CodeNext IT HQ</span>
-              <span className="text-[10px] text-sidebar-foreground/60 uppercase tracking-wider">
+            <div className="flex flex-col leading-tight text-white min-w-0">
+              <span className="font-bold text-sm tracking-tight truncate">CodeNext IT HQ</span>
+              <span className="text-[10px] text-white/65 uppercase tracking-wider font-medium">
                 {variant === "client" ? "Client Portal" : "Agency OS"}
               </span>
             </div>
           )}
         </Link>
+        <button
+          type="button"
+          onClick={() => setOpenMobile(false)}
+          aria-label="Close sidebar"
+          className="md:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </SidebarHeader>
 
       <SidebarContent>
         {variant === "staff" ? (
           STAFF_GROUPS.map((group) => {
-            const visibleItems = group.items.filter(i => !i.module || canAccess(i.module));
+            const visibleItems = group.items.filter(
+              (i) => !i.module || effectiveCanAccess(i.module)
+            );
             if (visibleItems.length === 0) return null;
 
             return (
@@ -203,51 +233,80 @@ function AppSidebar({ variant }: { variant: "staff" | "client" }) {
         )}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border px-2 py-2">
-        <UserMenu collapsed={collapsed} />
+      <SidebarFooter className="border-t border-white/12 px-2 py-2">
+        <UserMenu collapsed={collapsed} variant={variant} initialAuth={initialAuth} />
       </SidebarFooter>
     </Sidebar>
   );
 }
 
-function UserMenu({ collapsed }: { collapsed: boolean }) {
-  const { profile, signOut } = useAuth();
+function UserMenu({
+  collapsed,
+  variant,
+  initialAuth,
+}: {
+  collapsed: boolean;
+  variant: "staff" | "client";
+  initialAuth?: AuthMeResponse | null;
+}) {
+  const { profile, signOut, canAccess, loading } = useAuth();
   const router = useRouter();
-  const name = profile?.full_name || profile?.email || "User";
+  const resolvedProfile = profile ?? (initialAuth ? toAuthProfile(initialAuth.user) : null);
+  const name = resolvedProfile?.full_name || resolvedProfile?.email || "User";
+  const canOpenSettings =
+    variant === "staff" &&
+    (!loading
+      ? canAccess("settings")
+      : Boolean(initialAuth && (initialAuth.isSuperAdmin || initialAuth.permissions.includes("settings"))));
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className={cn("flex items-center gap-2 rounded-md transition-colors cursor-pointer hover:bg-sidebar-accent", collapsed ? "h-8 w-8 justify-center p-0" : "w-full p-2")}>
-          <Avatar className="h-8 w-8 shrink-0">
-            {profile?.avatar_url && <AvatarImage src={profile.avatar_url} className="object-cover" />}
-            <AvatarFallback className="bg-primary/15 text-primary text-xs">
+        <button
+          className={cn(
+            "flex items-center gap-2 transition-colors cursor-pointer",
+            collapsed
+              ? "h-9 w-9 justify-center rounded-xl p-0.5 border-2 border-primary/65 dark:border-primary/75 ring-2 ring-primary/15 bg-primary/[0.06] hover:border-primary"
+              : "w-full rounded-xl p-2 bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-white"
+          )}
+        >
+          <Avatar className={cn("shrink-0", collapsed ? "h-full w-full rounded-[9px]" : "h-8 w-8 ring-2 ring-white/25")}>
+            {resolvedProfile?.avatar_url && <AvatarImage src={resolvedProfile.avatar_url} className="object-cover" />}
+            <AvatarFallback className={cn("text-xs", collapsed ? "bg-primary/15 text-primary rounded-[9px] font-semibold" : "bg-white text-[#4941CC] font-bold")}>
               {initials(name)}
             </AvatarFallback>
           </Avatar>
           {!collapsed && (
             <div className="flex flex-col items-start min-w-0 flex-1">
-              <span className="text-xs font-medium truncate w-full text-left">{name}</span>
-              <span className="text-[10px] text-sidebar-foreground/60 truncate w-full text-left">
-                {profile?.designation || profile?.email}
+              <span className="text-xs font-semibold text-white truncate w-full text-left">{name}</span>
+              <span className="text-[10px] text-white/70 truncate w-full text-left">
+                {resolvedProfile?.designation || resolvedProfile?.email}
               </span>
             </div>
           )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent
+        align="end"
+        className="w-56 rounded-2xl border-2 border-primary/55 dark:border-primary/65 shadow-lg shadow-primary/15 bg-popover/95 backdrop-blur-md"
+      >
         <DropdownMenuLabel>{name}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push("/settings")}>
-          <Settings className="mr-2 h-4 w-4" /> Settings
-        </DropdownMenuItem>
+        {canOpenSettings && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push("/settings")} className="cursor-pointer">
+              <Settings className="mr-2 h-4 w-4" /> Settings
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={async () => {
             await signOut();
+            router.refresh();
             router.push("/login");
           }}
-          className="text-destructive focus:text-destructive"
+          className="text-destructive focus:text-destructive cursor-pointer"
         >
           <LogOut className="mr-2 h-4 w-4" /> Sign out
         </DropdownMenuItem>
@@ -256,12 +315,23 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function TopBar({ variant }: { variant: "staff" | "client" }) {
+function TopBar({
+  variant,
+  initialAuth,
+}: {
+  variant: "staff" | "client";
+  initialAuth?: AuthMeResponse | null;
+}) {
   const { theme, toggle } = useTheme();
   const [cmdOpen, setCmdOpen] = useState(false);
   const router = useRouter();
-  const { notifications, markAllNotificationsRead, markNotificationRead } = useMock();
-  const unread = notifications.filter((n) => !n.read).length;
+  const { canAccess, loading } = useAuth();
+
+  const effectiveCanAccess = (moduleKey: string): boolean => {
+    if (!loading) return canAccess(moduleKey);
+    if (!initialAuth) return false;
+    return initialAuth.isSuperAdmin || initialAuth.permissions.includes(moduleKey);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -279,11 +349,19 @@ function TopBar({ variant }: { variant: "staff" | "client" }) {
     router.push(to);
   };
 
-  const allItems = variant === "staff"
-    ? STAFF_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))
-    : CLIENT_NAV.map((i) => ({ ...i, group: "Portal" }));
+  const allItems =
+    variant === "staff"
+      ? STAFF_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))).filter(
+          (item) => !item.module || effectiveCanAccess(item.module)
+        )
+      : CLIENT_NAV.map((i) => ({ ...i, group: "Portal" }));
 
-  const [notifOpen, setNotifOpen] = useState(false);
+  const staffQuickActions =
+    variant === "staff"
+      ? [
+          { to: "/finance/invoices", label: "Create invoice", icon: Receipt, allowed: effectiveCanAccess("finance_invoices") },
+        ].filter((a) => a.allowed)
+      : [];
 
   return (
     <>
@@ -295,97 +373,50 @@ function TopBar({ variant }: { variant: "staff" | "client" }) {
           <ChevronLeft className="h-4 w-4" />
         </SidebarTrigger>
 
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => setCmdOpen(true)}
+          aria-label="Search"
+          className="sm:hidden h-9 w-9 ml-2 rounded-xl border border-primary/35 bg-primary/[0.04] hover:border-primary/65 hover:bg-primary/10 transition-colors cursor-pointer shrink-0"
+        >
+          <Search className="h-4 w-4" />
+        </Button>
+
         <button
           onClick={() => setCmdOpen(true)}
-          className="flex flex-1 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 h-9 text-sm text-muted-foreground hover:bg-muted transition-colors sm:max-w-md ml-2 mr-2 sm:mx-4 cursor-pointer"
+          className="hidden sm:flex flex-1 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 h-9 text-sm text-muted-foreground hover:bg-muted transition-colors sm:max-w-md sm:mx-4 cursor-pointer"
         >
           <Search className="h-4 w-4 shrink-0" />
-          <span className="flex-1 text-left truncate">
-            <span className="hidden xs:inline">Search anything…</span>
-            <span className="xs:hidden">Search</span>
-          </span>
-          <kbd className="hidden sm:inline-flex pointer-events-none h-5 select-none items-center gap-1 rounded border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0">
+          <span className="flex-1 text-left truncate">Search anything…</span>
+          <kbd className="inline-flex pointer-events-none h-5 select-none items-center gap-1 rounded border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0">
             <span className="text-xs">⌘</span>K
           </kbd>
         </button>
 
-        <div className="flex-1 hidden sm:block" />
+        <div className="flex-1" />
 
-        <Button variant="ghost" size="icon" onClick={toggle} aria-label="Toggle theme" className="cursor-pointer">
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          {variant === "staff" && <EmergencyAlertFab />}
+          <TopbarClock />
 
-        <Popover open={notifOpen} onOpenChange={setNotifOpen}>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative cursor-pointer">
-              <Bell className="h-4 w-4" />
-              {unread > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
-                  {unread}
-                </span>
-              )}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 p-0 rounded-2xl shadow-xl border-border">
-            <div className="flex items-center justify-between border-b border-border p-3">
-              <h4 className="font-semibold text-sm">Notifications</h4>
-              {unread > 0 && (
-                <button
-                  onClick={markAllNotificationsRead}
-                  className="text-xs text-primary hover:underline cursor-pointer"
-                >
-                  Mark all read
-                </button>
-              )}
-            </div>
-            <div className="max-h-96 overflow-auto">
-              {notifications.length === 0 ? (
-                <p className="p-6 text-center text-sm text-muted-foreground">No notifications</p>
-              ) : (
-                notifications.map((n) => (
-                  <button
-                    key={n.id}
-                    onClick={() => {
-                      setNotifOpen(false);
-                      markNotificationRead(n.id);
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggle}
+            aria-label="Toggle theme"
+            className="h-9 w-9 rounded-xl border border-primary/35 bg-primary/[0.04] hover:border-primary/65 hover:bg-primary/10 transition-colors cursor-pointer"
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
 
-                      // Handle explicit links
-                      if (n.link) {
-                        router.push(n.link);
-                      }
-                      // Fallback for older notifications
-                      else if (n.title.toLowerCase().includes("leave")) {
-                        router.push("/leave");
-                      } else if (n.title.toLowerCase().includes("clock")) {
-                        router.push("/attendance");
-                      }
-                    }}
-                    className={cn(
-                      "flex w-full items-start gap-3 border-b border-border p-3 text-left hover:bg-muted/50 transition-colors cursor-pointer",
-                      !n.read && "bg-accent/30"
-                    )}
-                  >
-                    <div className={cn(
-                      "h-2 w-2 mt-1.5 rounded-full shrink-0",
-                      n.type === "warning" && "bg-warning",
-                      n.type === "success" && "bg-success",
-                      n.type === "error" && "bg-destructive",
-                      n.type === "info" && "bg-info",
-                    )} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium">{n.title}</p>
-                      <p className="text-xs text-muted-foreground">{n.body}</p>
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
-          </PopoverContent>
-        </Popover>
+          <NotificationBell />
 
-        <div className="h-6 w-px bg-border mx-1" />
-        <div className="flex items-center">
-          <UserMenu collapsed={true} />
+          <div className="h-6 w-px bg-primary/25 mx-0.5" />
+          <div className="flex items-center">
+            <UserMenu collapsed={true} variant={variant} initialAuth={initialAuth} />
+          </div>
         </div>
       </header>
 
@@ -402,19 +433,15 @@ function TopBar({ variant }: { variant: "staff" | "client" }) {
               </CommandItem>
             ))}
           </CommandGroup>
-          {variant === "staff" && (
+          {staffQuickActions.length > 0 && (
             <>
               <CommandSeparator />
               <CommandGroup heading="Quick actions">
-                <CommandItem onSelect={() => go("/leads")}>
-                  <TrendingUp className="mr-2 h-4 w-4" /> Add new lead
-                </CommandItem>
-                <CommandItem onSelect={() => go("/finance/invoices")}>
-                  <Receipt className="mr-2 h-4 w-4" /> Create invoice
-                </CommandItem>
-                <CommandItem onSelect={() => go("/tickets")}>
-                  <LifeBuoy className="mr-2 h-4 w-4" /> Open ticket
-                </CommandItem>
+                {staffQuickActions.map((action) => (
+                  <CommandItem key={action.to} onSelect={() => go(action.to)}>
+                    <action.icon className="mr-2 h-4 w-4" /> {action.label}
+                  </CommandItem>
+                ))}
               </CommandGroup>
             </>
           )}

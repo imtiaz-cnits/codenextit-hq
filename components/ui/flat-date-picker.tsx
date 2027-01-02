@@ -36,26 +36,27 @@ export function FlatDatePicker({ date, onChange, placeholder = "Pick a date", cl
     try {
       const parsed = parse(date, "yyyy-MM-dd", new Date());
       return isValid(parsed) ? parsed : undefined;
-    } catch (e) {
+    } catch {
       return undefined;
     }
   }, [date]);
 
-  // Update navigation month when selection changes
-  React.useEffect(() => {
-    if (selectedDate) {
-      setMonthDate(selectedDate);
-    }
-  }, [selectedDate]);
+  const applyMonth = (nextDate: Date) => {
+    setMonthDate(nextDate);
+    setYearInput(String(nextDate.getFullYear()));
+  };
 
-  // Keep year input in sync when month changes from any source other than typing
-  React.useEffect(() => {
-    setYearInput(String(month.getFullYear()));
-  }, [month]);
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen && selectedDate) {
+      applyMonth(selectedDate);
+    }
+  };
 
   const handleSelect = (newDate: Date | undefined) => {
     if (newDate) {
       onChange(format(newDate, "yyyy-MM-dd"));
+      applyMonth(newDate);
       setOpen(false); // Close after selection
     } else {
       onChange("");
@@ -63,8 +64,7 @@ export function FlatDatePicker({ date, onChange, placeholder = "Pick a date", cl
   };
 
   const handleMonthChange = (monthIdx: string) => {
-    const newDate = setMonth(month, parseInt(monthIdx));
-    setMonthDate(newDate);
+    applyMonth(setMonth(month, parseInt(monthIdx)));
   };
 
   const handleYearChange = (yearStr: string) => {
@@ -72,8 +72,7 @@ export function FlatDatePicker({ date, onChange, placeholder = "Pick a date", cl
     setYearInput(yearStr);
     const year = parseInt(yearStr);
     if (yearStr.length === 4 && !isNaN(year) && year > 1900 && year < 2100) {
-      const newDate = setYear(month, year);
-      setMonthDate(newDate);
+      setMonthDate(setYear(month, year));
     }
   };
 
@@ -85,33 +84,36 @@ export function FlatDatePicker({ date, onChange, placeholder = "Pick a date", cl
     }
   };
 
-  const nextMonth = () => setMonthDate(addMonths(month, 1));
-  const prevMonth = () => setMonthDate(subMonths(month, 1));
+  const nextMonth = () => applyMonth(addMonths(month, 1));
+  const prevMonth = () => applyMonth(subMonths(month, 1));
 
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={setOpen} modal={true}>
+    <PopoverPrimitive.Root open={open} onOpenChange={handleOpenChange} modal={true}>
       <PopoverPrimitive.Trigger asChild>
         <Button
           type="button"
           variant={"outline"}
-          onClick={() => setOpen(true)}
           className={cn(
-            "w-full justify-start text-left font-normal h-10 px-3",
+            "w-full min-w-0 justify-start text-left font-normal h-10 px-3 overflow-hidden cursor-pointer",
             !date && "text-muted-foreground",
             className
           )}
         >
-          <CalendarIcon className="mr-2 h-4 w-4" />
-          {selectedDate && isValid(selectedDate) ? format(selectedDate, "PPP") : <span>{placeholder}</span>}
+          <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+          <span className="truncate">
+            {selectedDate && isValid(selectedDate) ? format(selectedDate, "PPP") : placeholder}
+          </span>
         </Button>
       </PopoverPrimitive.Trigger>
       
-      <PopoverPrimitive.Content 
-        className="z-[9999] w-[280px] rounded-md border bg-popover p-0 text-popover-foreground shadow-xl outline-none" 
-        align="start"
-        sideOffset={4}
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content 
+          className="z-[9999] w-[280px] rounded-md border bg-popover p-0 text-popover-foreground shadow-xl outline-none" 
+          align="start"
+          sideOffset={4}
+          collisionPadding={12}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
         <div className="flex items-center justify-between p-2 border-b bg-muted/5">
           <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={prevMonth}>
             <ChevronLeft className="h-4 w-4" />
@@ -155,7 +157,7 @@ export function FlatDatePicker({ date, onChange, placeholder = "Pick a date", cl
             selected={selectedDate}
             onSelect={handleSelect}
             month={month}
-            onMonthChange={setMonthDate}
+            onMonthChange={applyMonth}
             initialFocus
             className="w-full"
             classNames={{
@@ -166,7 +168,8 @@ export function FlatDatePicker({ date, onChange, placeholder = "Pick a date", cl
             }}
           />
         </div>
-      </PopoverPrimitive.Content>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
   );
 }

@@ -1,0 +1,135 @@
+import { redirect } from "next/navigation";
+import {
+  InvoiceA4Studio,
+  type StudioClientOption,
+  type StudioClientWorkItem,
+} from "@/components/invoices/studio/invoice-a4-studio";
+import type { WorkspaceBrandingInfo } from "@/lib/invoice-templates";
+import { prisma } from "@/lib/prisma";
+import { AuthError, requireModule } from "@/lib/rbac";
+
+export const dynamic = "force-dynamic";
+
+interface QuoteStudioPageProps {
+  searchParams: Promise<{ template?: string }>;
+}
+
+export default async function QuoteStudioPage({ searchParams }: QuoteStudioPageProps) {
+  try {
+    await requireModule("finance_quotes");
+  } catch (err: unknown) {
+    if (err instanceof AuthError && err.status === 401) {
+      redirect("/login");
+    }
+    redirect("/dashboard");
+  }
+
+  const [resolvedSearch, clientsRaw, projectsRaw, quotesRaw, ws] = await Promise.all([
+    searchParams,
+    prisma.client.findMany({
+      orderBy: { companyName: "asc" },
+      select: {
+        id: true,
+        name: true,
+        companyName: true,
+        email: true,
+        phone: true,
+        address: true,
+        currency: true,
+      },
+    }),
+    prisma.project.findMany({
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        clientId: true,
+        name: true,
+        category: true,
+        budget: true,
+        currency: true,
+      },
+    }),
+    prisma.quote.findMany({
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        clientId: true,
+        number: true,
+        title: true,
+        totalAmount: true,
+        currency: true,
+        status: true,
+      },
+    }),
+    prisma.workspaceSetting.findUnique({
+      where: { singletonKey: "default" },
+      select: {
+        companyName: true,
+        tagline: true,
+        website: true,
+        email: true,
+        phone: true,
+        address: true,
+        logoUrl: true,
+      },
+    }),
+  ]);
+
+  const branding: WorkspaceBrandingInfo = {
+    companyName: ws?.companyName || "CodeNext IT",
+    tagline: ws?.tagline?.trim() || "Open New Door of Possibilities",
+    website: ws?.website?.trim() || "www.codenextit.com",
+    email: ws?.email?.trim() || "codenextit@gmail.com",
+    phone: ws?.phone?.trim() || "+880 1788 428 280 , +880 1300 793 313",
+    address:
+      ws?.address?.trim() || "4th Floor, Hazi Akbar Ali Super Market, A. Hamid Rd, Pabna",
+    logoUrl: ws?.logoUrl || null,
+  };
+
+  const studioClients: StudioClientOption[] = clientsRaw.map((c) => ({
+    id: c.id,
+    name: c.name,
+    companyName: c.companyName,
+    email: c.email,
+    phone: c.phone,
+    address: c.address,
+    currency: c.currency,
+  }));
+
+  const clientWorkItems: StudioClientWorkItem[] = [
+    ...quotesRaw
+      .filter((q): q is typeof q & { clientId: string } => Boolean(q.clientId))
+      .map((q) => ({
+        id: q.id,
+        clientId: q.clientId,
+        kind: "quote" as const,
+        label: `${q.number} — ${q.title}`,
+        badge: q.status,
+        currency: q.currency,
+        amount: Number(q.totalAmount),
+      })),
+    ...projectsRaw
+      .filter((p): p is typeof p & { clientId: string } => Boolean(p.clientId))
+      .map((p) => ({
+        id: p.id,
+        clientId: p.clientId,
+        kind: "project" as const,
+        label: p.name,
+        badge: p.category.replace(/_/g, " "),
+        currency: p.currency,
+        amount: p.budget !== null ? Number(p.budget) : null,
+      })),
+  ];
+
+  return (
+    <InvoiceA4Studio
+      mode="quotation"
+      detail={null}
+      branding={branding}
+      dueInvoices={[]}
+      studioClients={studioClients}
+      clientWorkItems={clientWorkItems}
+      initialTemplate={resolvedSearch.template ?? null}
+    />
+  );
+}

@@ -20,6 +20,7 @@ export interface PdfInvoice {
   status: string;
   currency: string;
   subtotal: number;
+  discount?: number;
   tax_rate: number;
   tax_amount: number;
   total: number;

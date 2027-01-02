@@ -1,0 +1,165 @@
+"use client";
+
+import { useId, type CSSProperties } from "react";
+
+const CN_DARK_HALF =
+  "M13.5014 87.6714C13.5014 97.023 15.2548 105.965 18.411 114.207H84.9244C86.3855 114.207 87.5545 113.038 87.5545 111.576V73.2348C87.5545 73.1764 87.5545 73.1764 87.5545 73.1179H87.496V69.6695C87.496 67.8577 88.9572 66.3965 90.7691 66.3965H94.8604C95.5618 66.3965 96.2047 66.5134 96.9061 66.7471C98.3673 67.1563 99.5362 67.9746 100.471 69.1435L121.98 97.6659C122.272 98.0751 122.857 97.8413 122.857 97.3737V68.4421C122.857 67.7408 123.441 67.1563 124.201 67.1563H135.774C136.534 67.1563 137.118 67.7408 137.118 68.4421V121.279C137.118 122.74 136.65 124.084 135.774 125.253C134.897 126.422 133.728 127.24 132.208 127.708C130.747 128.176 129.286 128.176 127.825 127.708C126.364 127.299 125.195 126.481 124.26 125.312L102.4 96.4385C102.166 96.1463 101.757 96.3216 101.757 96.6723V126.247C101.757 127.007 101.114 127.65 100.296 127.65H9.64385C7.42284 123.383 5.55252 118.882 4.09133 114.207C1.46119 105.849 0 96.9061 0 87.6714C0 39.3352 39.3352 0 87.6714 0C116.077 0 141.385 13.6183 157.458 34.6594H139.514C126.13 21.5672 107.836 13.5014 87.6714 13.5014C46.7581 13.5014 13.5014 46.8165 13.5014 87.6714Z";
+
+const CN_ACCENT_HALF =
+  "M175.343 87.6712C175.343 136.007 136.008 175.343 87.6714 175.343C59.3828 175.343 34.1919 161.9 18.1772 141.034H36.2376C49.5636 153.892 67.7408 161.841 87.7299 161.841C128.643 161.841 161.9 128.584 161.9 87.6712C161.9 78.4949 160.205 69.6693 157.107 61.4866H64.76C52.8367 60.7268 48.6284 66.2794 48.6284 76.0985V82.7616C48.6284 92.2885 54.0056 97.0228 64.76 97.0228H76.3326C76.3326 97.0228 76.3911 97.0228 76.4495 97.0228H82.002C83.1125 97.0228 84.0477 97.8995 84.0477 99.0685V108.303C84.0477 109.414 83.171 110.349 82.002 110.349H76.4495C76.3911 110.349 76.3911 110.349 76.3326 110.349H58.5061C42.3746 110.349 33.7828 99.9452 34.3088 79.1963C34.8348 58.4474 42.8421 49.2127 58.5061 48.0437H165.933C168.095 52.3104 169.966 56.8108 171.427 61.4866C173.94 69.7862 175.343 78.6118 175.343 87.6712Z";
+
+function getLuminance(hex: string): number {
+  const clean = hex.replace("#", "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return 0.5;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+interface CodeNextIconMarkProps {
+  accentColor: string;
+  className?: string;
+  style?: CSSProperties;
+}
+
+/** Exact circular CN emblem extracted from public/images/invoice-logo.svg */
+export function CodeNextIconMark({ accentColor, className, style }: CodeNextIconMarkProps) {
+  const isWhite = getLuminance(accentColor) > 0.8;
+  const primaryHalf = isWhite ? "#0F172A" : accentColor;
+  const secondaryHalf = isWhite ? "#64748B" : accentColor;
+
+  return (
+    <svg
+      viewBox="0 0 176 176"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      style={style}
+      aria-hidden="true"
+    >
+      <path d={CN_DARK_HALF} fill={primaryHalf} />
+      <path d={CN_ACCENT_HALF} fill={secondaryHalf} fillOpacity={isWhite ? 0.72 : 0.78} />
+    </svg>
+  );
+}
+
+interface CodeNextInvoiceLogoProps {
+  headerHex: string;
+  className?: string;
+  variant?: "default" | "blue";
+}
+
+/**
+ * Full CodeNext IT horizontal wordmark logo from public/images/long-logo.svg.
+ * Smartly adapts logo colors to ensure crisp contrast against any header background:
+ * - White / bright headers -> authentic red (#B80009 -> #FF001F) CODE + navy (#0F172A) NEXT [IT]
+ * - Colored / dark headers -> crisp luminous white lockup
+ */
+const LONG_CODE_C =
+  "M76 64.2002C75.3 74.2002 71.6 82.1002 64.9 87.9002C58.2 93.7002 49.4 96.5002 38.5 96.5002C26.5 96.5002 17.1 92.5002 10.3 84.4002C3.4 76.4002 0 65.4002 0 51.3002V45.6002C0 36.6002 1.6 28.7002 4.7 21.9002C7.9 15.1002 12.4 9.8002 18.2 6.2002C24.1 2.5002 30.9 0.700195 38.7 0.700195C49.4 0.700195 58.1 3.6002 64.7 9.3002C71.3 15.1002 75.1 23.1002 76.1 33.6002H56.9C56.4 27.6002 54.8 23.2002 51.9 20.5002C49 17.8002 44.6 16.4002 38.7 16.4002C32.3 16.4002 27.5 18.7002 24.3 23.3002C21.1 27.9002 19.5 35.0002 19.4 44.6002V51.6002C19.4 61.7002 20.9 69.0002 24 73.7002C27.1 78.3002 31.9 80.7002 38.4 80.7002C44.3 80.7002 48.8 79.3002 51.7 76.6002C54.6 73.9002 56.3 69.7002 56.7 64.0002H76V64.2002Z";
+const LONG_CODE_O =
+  "M165.1 50.7001C165.1 59.9001 163.5 67.9001 160.2 74.8001C157 81.7001 152.3 87.1001 146.3 90.8001C140.3 94.6001 133.3 96.4001 125.5 96.4001C117.8 96.4001 110.9 94.5001 104.8 90.8001C98.7 87.1001 94 81.8001 90.7 74.9001C87.4 68.0001 85.7 60.1001 85.6 51.1001V46.5001C85.6 37.3001 87.3 29.2001 90.6 22.3001C93.9 15.3001 98.6 10.0001 104.6 6.2001C110.6 2.5001 117.5 0.600098 125.3 0.600098C133.1 0.600098 140 2.5001 146 6.2001C152 9.9001 156.7 15.3001 160 22.3001C163.3 29.3001 165 37.3001 165 46.5001V50.7001H165.1ZM145.6 46.5001C145.6 36.7001 143.9 29.3001 140.3 24.2001C136.8 19.1001 131.8 16.6001 125.3 16.6001C118.9 16.6001 113.9 19.1001 110.4 24.1001C106.9 29.1001 105.1 36.5001 105.1 46.1001V50.6001C105.1 60.1001 106.9 67.5001 110.4 72.7001C113.9 77.9001 118.9 80.6001 125.5 80.6001C131.9 80.6001 136.9 78.1001 140.4 73.0001C143.9 67.9001 145.6 60.6001 145.7 50.9001V46.5001H145.6Z";
+const LONG_CODE_D =
+  "M178.9 96.8002V0.700195H208.5C216.9 0.700195 224.5 2.60021 231.2 6.40021C237.9 10.2002 243.1 15.6002 246.8 22.6002C250.5 29.6002 252.4 37.6002 252.4 46.5002V50.9002C252.4 59.8002 250.6 67.8002 246.9 74.7002C243.2 81.7002 238 87.0002 231.4 90.9002C224.7 94.7002 217.2 96.7002 208.8 96.7002H178.9V96.8002ZM198.7 16.8002V80.9002H208.3C216 80.9002 222 78.4002 226 73.3002C230.1 68.2002 232.2 61.0002 232.3 51.6002V46.5002C232.3 36.7002 230.3 29.3002 226.2 24.3002C222.1 19.3002 216.2 16.7002 208.4 16.7002H198.7V16.8002Z";
+const LONG_CODE_E =
+  "M322.1 55.3002H284V81.1002H328.7V97.0002H264.1V0.700195H328.5V16.8002H284V39.8002H322.1V55.3002Z";
+const LONG_NEXT_N =
+  "M369.9 97.1001V0.100098H381C396.1 23.4001 431.6 77.6001 437.7 88.1001H437.8C437 74.1001 437.1 59.8001 437.1 44.0001V0.100098H444.7V97.1001H434.4C420 74.7001 384 18.3001 377 7.6001C377.7 20.3001 377.6 34.5001 377.6 52.1001V97.1001H369.9Z";
+const LONG_NEXT_E =
+  "M530.2 49.4H480.7V90.1H535L533.9 97H473.3V0H532.7V6.89999H480.7V42.4H530.2V49.4Z";
+const LONG_NEXT_X =
+  "M613.9 97.1001L584.7 53.4001H584.6L555.6 97.1001H546.9L580 47.8001L548.3 0.100098H557L584.7 41.5001H584.8L613.1 0.100098H621.8L589.1 47.2001L622.8 97.1001H613.9Z";
+const LONG_NEXT_T =
+  "M662.9 7.00012H630.3V0.100098H703.2V7.00012H670.5V97.1001H662.9V7.00012Z";
+const LONG_IT_I_STEM =
+  "M738.4 58.1001V89.2001C738.4 89.5001 738.3 89.7001 738.1 89.9001C737.9 90.1001 737.7 90.3001 737.3 90.4001C736.9 90.5001 736.4 90.6001 735.8 90.7001C735.2 90.8001 734.3 90.8001 733.3 90.8001C732.3 90.8001 731.5 90.8001 730.8 90.7001C730.1 90.6001 729.6 90.5001 729.2 90.4001C728.8 90.3001 728.5 90.1001 728.4 89.9001C728.2 89.7001 728.1 89.5001 728.1 89.2001V58.1001H738.4Z";
+const LONG_IT_I_DOT =
+  "M738.4 41.9001V54.8H728.2V41.9001C728.2 41.6001 728.3 41.4 728.5 41.2C728.7 41 728.9 40.8 729.4 40.7C729.8 40.6 730.3 40.5001 731 40.4001C731.6 40.3001 732.5 40.3 733.4 40.3C734.4 40.3 735.2 40.3001 735.9 40.4001C736.5 40.5001 737.1 40.6 737.4 40.7C737.8 40.8 738.1 41 738.2 41.2C738.4 41.4 738.4 41.7001 738.4 41.9001Z";
+const LONG_IT_T_TOP =
+  "M782.6 44.7C782.6 45.4 782.6 46.1 782.5 46.6C782.4 47.1 782.3 47.6 782.2 47.9C782.1 48.2 781.9 48.5 781.7 48.6C781.5 48.7 781.3 48.8 781.1 48.8H768.6V71.9H758.4V48.8H745.9C745.6 48.8 745.4 48.7 745.2 48.6C745 48.4 744.9 48.2 744.7 47.9C744.6 47.6 744.5 47.2 744.4 46.6C744.3 46.1 744.3 45.4 744.3 44.7C744.3 43.9 744.3 43.3 744.4 42.7C744.5 42.2 744.6 41.7 744.7 41.4C744.8 41.1 745 40.8 745.2 40.7C745.4 40.6 745.6 40.5 745.9 40.5H781.1C781.3 40.5 781.6 40.6 781.7 40.7C781.9 40.8 782.1 41.1 782.2 41.4C782.3 41.7 782.4 42.2 782.5 42.7C782.6 43.3 782.6 43.9 782.6 44.7Z";
+const LONG_IT_T_FOOT =
+  "M768.6 75.2V89.0999C768.6 89.3999 768.5 89.6 768.3 89.8C768.1 90 767.9 90.2 767.5 90.3C767.1 90.4 766.6 90.4999 765.9 90.5999C765.2 90.6999 764.4 90.7 763.4 90.7C762.4 90.7 761.6 90.6999 760.9 90.5999C760.3 90.4999 759.7 90.4 759.3 90.3C758.9 90.2 758.6 90 758.5 89.8C758.3 89.6 758.3 89.3999 758.3 89.0999V75.2H768.6Z";
+const LONG_IT_PX_1 = "M734.4 33H730.1V37.3H734.4V33Z";
+const LONG_IT_PX_2 = "M738.9 28.5H735.4V32H738.9V28.5Z";
+const LONG_BRACKET_TL = "M716.3 37.3H714V23.8H727.5V26.1H716.3V37.3Z";
+const LONG_BRACKET_BR = "M787.3 97.1001H773.8V94.8001H785V83.6001H787.3V97.1001Z";
+const LONG_BRACKET_BL = "M727.5 97.1001H714V83.6001H716.3V94.8001H727.5V97.1001Z";
+const LONG_BRACKET_TR = "M787.3 37.3H785V26.1H773.8V23.8H787.3V37.3Z";
+
+export function CodeNextInvoiceLogo({
+  headerHex,
+  className,
+  variant = "default",
+}: CodeNextInvoiceLogoProps) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const isLightHeader = getLuminance(headerHex) > 0.72;
+  const accentGradId = `cn-long-accent-${uid}`;
+  const isBlue = variant === "blue";
+
+  const codeFill = isLightHeader ? `url(#${accentGradId})` : "#FFFFFF";
+  const nextFill = isLightHeader ? (isBlue ? "currentColor" : "#0F172A") : "#FFFFFF";
+  const itPrimaryFill = isLightHeader ? (isBlue ? "currentColor" : "#0F172A") : "#FFFFFF";
+  const itAccentFill = isLightHeader ? `url(#${accentGradId})` : "rgba(255, 255, 255, 0.9)";
+
+  return (
+    <svg
+      viewBox="0 0 788 98"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      role="img"
+      aria-label="CodeNext IT"
+    >
+      <defs>
+        <linearGradient id={accentGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          {isBlue ? (
+            <>
+              <stop offset="0%" stopColor="#1D4ED8" />
+              <stop offset="55%" stopColor="#2563EB" />
+              <stop offset="100%" stopColor="#4F46E5" />
+            </>
+          ) : (
+            <>
+              <stop offset="0%" stopColor="#B80009" />
+              <stop offset="100%" stopColor="#FF001F" />
+            </>
+          )}
+        </linearGradient>
+      </defs>
+
+      {/* CODE */}
+      <path d={LONG_CODE_C} fill={codeFill} />
+      <path d={LONG_CODE_O} fill={codeFill} />
+      <path d={LONG_CODE_D} fill={codeFill} />
+      <path d={LONG_CODE_E} fill={codeFill} />
+
+      {/* NEXT */}
+      <path d={LONG_NEXT_N} fill={nextFill} />
+      <path d={LONG_NEXT_E} fill={nextFill} />
+      <path d={LONG_NEXT_X} fill={nextFill} />
+      <path d={LONG_NEXT_T} fill={nextFill} />
+
+      {/* [IT] Corner Brackets + Pixels */}
+      <path d={LONG_BRACKET_TL} fill={itPrimaryFill} />
+      <path d={LONG_BRACKET_TR} fill={itPrimaryFill} />
+      <path d={LONG_BRACKET_BL} fill={itPrimaryFill} />
+      <path d={LONG_BRACKET_BR} fill={itPrimaryFill} />
+      <path d={LONG_IT_PX_1} fill={itAccentFill} />
+      <path d={LONG_IT_PX_2} fill={itAccentFill} />
+
+      {/* IT */}
+      <path d={LONG_IT_I_STEM} fill={itPrimaryFill} />
+      <path d={LONG_IT_I_DOT} fill={itAccentFill} />
+      <path d={LONG_IT_T_TOP} fill={itPrimaryFill} />
+      <path d={LONG_IT_T_FOOT} fill={itAccentFill} />
+    </svg>
+  );
+}

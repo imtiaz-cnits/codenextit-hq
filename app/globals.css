@@ -63,27 +63,27 @@
   color-scheme: light;
   --radius: 0.65rem;
 
-  --background: oklch(0.99 0.005 280);
-  --foreground: oklch(0.18 0.04 270);
+  --background: oklch(0.974 0.008 272);
+  --foreground: oklch(0.19 0.035 272);
 
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.04 270);
+  --card-foreground: oklch(0.19 0.035 272);
 
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.04 270);
+  --popover-foreground: oklch(0.19 0.035 272);
 
-  --primary: oklch(0.55 0.22 285);
-  --primary-foreground: oklch(0.99 0.005 280);
-  --primary-glow: oklch(0.68 0.2 295);
+  --primary: oklch(0.54 0.195 274);
+  --primary-foreground: oklch(0.99 0.004 280);
+  --primary-glow: oklch(0.67 0.175 282);
 
-  --secondary: oklch(0.96 0.01 280);
-  --secondary-foreground: oklch(0.22 0.04 270);
+  --secondary: oklch(0.952 0.014 274);
+  --secondary-foreground: oklch(0.28 0.055 274);
 
-  --muted: oklch(0.96 0.008 280);
-  --muted-foreground: oklch(0.5 0.03 270);
+  --muted: oklch(0.958 0.01 274);
+  --muted-foreground: oklch(0.49 0.028 272);
 
-  --accent: oklch(0.95 0.04 285);
-  --accent-foreground: oklch(0.3 0.15 285);
+  --accent: oklch(0.946 0.028 278);
+  --accent-foreground: oklch(0.36 0.13 276);
 
   --destructive: oklch(0.6 0.23 27);
   --destructive-foreground: oklch(0.99 0.005 280);
@@ -97,29 +97,29 @@
   --info: oklch(0.65 0.15 230);
   --info-foreground: oklch(0.99 0.005 280);
 
-  --border: oklch(0.92 0.01 280);
-  --input: oklch(0.94 0.01 280);
-  --ring: oklch(0.55 0.22 285);
+  --border: oklch(0.91 0.012 272);
+  --input: oklch(0.925 0.01 272);
+  --ring: oklch(0.56 0.185 275);
 
-  --chart-1: oklch(0.55 0.22 285);
-  --chart-2: oklch(0.68 0.2 295);
-  --chart-3: oklch(0.65 0.18 230);
-  --chart-4: oklch(0.7 0.18 155);
-  --chart-5: oklch(0.78 0.16 75);
+  --chart-1: oklch(0.54 0.195 274);
+  --chart-2: oklch(0.66 0.185 286);
+  --chart-3: oklch(0.65 0.16 230);
+  --chart-4: oklch(0.68 0.16 155);
+  --chart-5: oklch(0.76 0.15 75);
 
-  --sidebar: oklch(0.985 0.005 280);
-  --sidebar-foreground: oklch(0.22 0.04 270);
-  --sidebar-primary: oklch(0.55 0.22 285);
-  --sidebar-primary-foreground: oklch(0.99 0.005 280);
-  --sidebar-accent: oklch(0.95 0.02 285);
-  --sidebar-accent-foreground: oklch(0.3 0.15 285);
-  --sidebar-border: oklch(0.92 0.01 280);
-  --sidebar-ring: oklch(0.55 0.22 285);
+  --sidebar: #4E46DC;
+  --sidebar-foreground: oklch(0.99 0.004 280);
+  --sidebar-primary: oklch(1 0 0);
+  --sidebar-primary-foreground: #4941CC;
+  --sidebar-accent: oklch(1 0 0 / 16%);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(1 0 0 / 14%);
+  --sidebar-ring: oklch(1 0 0 / 45%);
 
-  --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
-  --gradient-subtle: linear-gradient(180deg, oklch(0.99 0.005 280), oklch(0.97 0.015 285));
-  --shadow-elegant: 0 10px 30px -12px color-mix(in oklab, var(--primary) 25%, transparent);
-  --shadow-card: 0 1px 3px 0 oklch(0.18 0.04 270 / 0.05), 0 1px 2px -1px oklch(0.18 0.04 270 / 0.05);
+  --gradient-primary: linear-gradient(135deg, #564EE3 0%, #6B5DF0 54%, #826EF6 100%);
+  --gradient-subtle: linear-gradient(180deg, oklch(0.98 0.007 274), oklch(0.96 0.014 278));
+  --shadow-elegant: 0 8px 22px -8px rgba(86, 78, 227, 0.32);
+  --shadow-card: 0 1px 4px rgba(55, 48, 163, 0.05), 0 1px 2px rgba(55, 48, 163, 0.03);
 }
 
 .dark {
@@ -168,18 +168,18 @@
   --chart-4: oklch(0.7 0.16 155);
   --chart-5: oklch(0.78 0.16 75);
 
-  --sidebar: oklch(0.17 0.025 270);
-  --sidebar-foreground: oklch(0.92 0.01 280);
-  --sidebar-primary: oklch(0.7 0.2 290);
-  --sidebar-primary-foreground: oklch(0.15 0.02 270);
-  --sidebar-accent: oklch(0.24 0.04 285);
-  --sidebar-accent-foreground: oklch(0.92 0.05 290);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.7 0.2 290);
+  --sidebar: #1B1638;
+  --sidebar-foreground: oklch(0.95 0.01 280);
+  --sidebar-primary: oklch(0.68 0.19 280);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(1 0 0 / 12%);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.7 0.18 286);
 
-  --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
+  --gradient-primary: linear-gradient(135deg, #6358E8 0%, #7B6EF4 55%, #917CF8 100%);
   --gradient-subtle: linear-gradient(180deg, oklch(0.17 0.025 270), oklch(0.2 0.03 280));
-  --shadow-elegant: 0 10px 40px -12px color-mix(in oklab, var(--primary) 40%, transparent);
+  --shadow-elegant: 0 8px 26px -10px color-mix(in oklab, var(--primary) 40%, transparent);
   --shadow-card: 0 1px 3px 0 oklch(0 0 0 / 0.3), 0 1px 2px -1px oklch(0 0 0 / 0.3);
 }
 
@@ -223,13 +223,275 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: var(--font-sans);
+    font-family: var(--font-secondary), var(--font-bengali), sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
+  h1, h2, h3, h4, h5, h6, label, button {
+    font-family: var(--font-primary), var(--font-bengali), sans-serif;
+  }
+
   ::selection {
     background-color: color-mix(in oklab, var(--color-primary) 30%, transparent);
+  }
+}
+
+@layer components {
+  .cnit-glow-surface {
+    background-image:
+      radial-gradient(240px 145px at 0% 0%, color-mix(in oklab, var(--primary) 7%, transparent), transparent 72%),
+      radial-gradient(190px 120px at 100% 100%, color-mix(in oklab, var(--primary-glow) 5%, transparent), transparent 70%);
+    box-shadow:
+      0 2px 14px -6px rgba(46, 31, 127, 0.12),
+      0 1px 2px rgba(46, 31, 127, 0.05);
+  }
+  .dark .cnit-glow-surface {
+    background-image:
+      radial-gradient(260px 155px at 0% 0%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 72%),
+      radial-gradient(190px 120px at 100% 100%, color-mix(in oklab, var(--primary-glow) 7%, transparent), transparent 70%);
+    box-shadow:
+      -3px -3px 20px -10px color-mix(in oklab, var(--primary) 26%, transparent),
+      0 2px 14px -4px rgba(0, 0, 0, 0.36);
+  }
+
+  /* Smooth Luminous Indigo-Periwinkle Sidebar */
+  [data-sidebar="sidebar"] {
+    background: linear-gradient(180deg, #4B43D4 0%, #5B51E3 52%, #6C5AEF 100%) !important;
+    color: #ffffff;
+    box-shadow: 4px 0 24px -12px rgba(75, 67, 212, 0.24);
+    scrollbar-color: rgba(255, 255, 255, 0.26) transparent;
+  }
+  .dark [data-sidebar="sidebar"] {
+    background: linear-gradient(180deg, #1B1638 0%, #251E4E 55%, #191435 100%) !important;
+    border-right: 1px solid rgba(167, 139, 250, 0.14);
+  }
+  [data-sidebar="sidebar"] [data-sidebar="group-label"] {
+    color: rgba(255, 255, 255, 0.68) !important;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  [data-sidebar="sidebar"] [data-sidebar="menu-button"] {
+    color: rgba(255, 255, 255, 0.9);
+    border-radius: 12px;
+    transition: all 180ms ease;
+  }
+  [data-sidebar="sidebar"] [data-sidebar="menu-button"]:hover {
+    background: rgba(255, 255, 255, 0.15) !important;
+    color: #ffffff !important;
+  }
+  [data-sidebar="sidebar"] [data-sidebar="menu-button"][data-active="true"] {
+    background: #ffffff !important;
+    color: #4941CC !important;
+    font-weight: 600 !important;
+    box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.3);
+  }
+  .dark [data-sidebar="sidebar"] [data-sidebar="menu-button"][data-active="true"] {
+    background: linear-gradient(135deg, #6358E8 0%, #7C6FF4 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 20px -6px rgba(99, 88, 232, 0.48);
+  }
+  [data-sidebar="sidebar"] [data-sidebar="menu-button"][data-active="true"] svg {
+    color: #544BE0 !important;
+  }
+  .dark [data-sidebar="sidebar"] [data-sidebar="menu-button"][data-active="true"] svg {
+    color: #ffffff !important;
+  }
+  [data-sidebar="sidebar"] ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  /* Smooth Modern Indigo Hero Banner */
+  .cnit-hero-banner {
+    background: linear-gradient(135deg, #534ADF 0%, #685AED 54%, #7E6BF5 100%);
+    color: #ffffff;
+    box-shadow: 0 14px 32px -14px rgba(83, 74, 223, 0.36);
+  }
+  .dark .cnit-hero-banner {
+    background: linear-gradient(135deg, #2D2568 0%, #43379E 54%, #5B46C4 100%);
+    box-shadow: 0 16px 36px -14px rgba(91, 70, 196, 0.4);
+  }
+  .cnit-hero-banner h1,
+  .cnit-hero-banner strong {
+    color: #ffffff !important;
+  }
+  .cnit-hero-banner .cnit-hero-muted,
+  .cnit-hero-banner .text-muted-foreground {
+    color: rgba(255, 255, 255, 0.82) !important;
+  }
+  /* Translucent glass track for segmented Cards/Table toggles inside hero banners */
+  .cnit-hero-banner div[class*="bg-background/70"] {
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    border-color: rgba(255, 255, 255, 0.25) !important;
+    backdrop-filter: blur(8px);
+  }
+  .cnit-hero-banner button:not(.gradient-primary):not([aria-label="Clear search"]):not(.bg-secondary),
+  .cnit-hero-banner a:not(.gradient-primary) {
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+    color: #ffffff !important;
+    backdrop-filter: blur(8px);
+  }
+  .cnit-hero-banner div[class*="bg-background/70"] button:not(.gradient-primary):not([aria-label="Clear search"]):not(.bg-secondary) {
+    background-color: transparent !important;
+    border-color: transparent !important;
+    backdrop-filter: none;
+  }
+  .cnit-hero-banner div[class*="bg-background/70"] button:not(.gradient-primary):not([aria-label="Clear search"]):not(.bg-secondary):hover {
+    background-color: rgba(255, 255, 255, 0.2) !important;
+    border-color: transparent !important;
+  }
+  .cnit-hero-banner button.bg-secondary {
+    background-color: #ffffff !important;
+    border-color: #ffffff !important;
+    color: #4941CC !important;
+    box-shadow: 0 4px 12px -4px rgba(30, 27, 75, 0.24);
+  }
+  .cnit-hero-banner button:not(.gradient-primary):not([aria-label="Clear search"]):not(.bg-secondary):hover,
+  .cnit-hero-banner a:not(.gradient-primary):hover {
+    background-color: rgba(255, 255, 255, 0.24) !important;
+    border-color: rgba(255, 255, 255, 0.44) !important;
+    color: #ffffff !important;
+  }
+  .cnit-hero-banner button:not(.gradient-primary):not([aria-label="Clear search"]) svg {
+    color: currentColor !important;
+  }
+  .cnit-hero-banner button[aria-label="Clear search"] {
+    background-color: transparent !important;
+    border-color: transparent !important;
+    color: rgba(255, 255, 255, 0.8) !important;
+  }
+  .cnit-hero-banner button[aria-label="Clear search"]:hover {
+    color: #ffffff !important;
+  }
+  .cnit-hero-banner button.gradient-primary,
+  .cnit-hero-banner a.gradient-primary {
+    background: #ffffff !important;
+    color: #4941CC !important;
+    border-color: rgba(255, 255, 255, 0.92) !important;
+    box-shadow: 0 6px 18px -6px rgba(30, 27, 75, 0.28);
+  }
+  .cnit-hero-banner button.gradient-primary:hover,
+  .cnit-hero-banner a.gradient-primary:hover {
+    background: #f5f3ff !important;
+    color: #3E36B5 !important;
+  }
+  .cnit-hero-banner input {
+    background-color: rgba(255, 255, 255, 0.15) !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+    color: #ffffff !important;
+    backdrop-filter: blur(8px);
+  }
+  .cnit-hero-banner input::placeholder {
+    color: rgba(255, 255, 255, 0.68) !important;
+  }
+  .cnit-hero-banner svg.text-muted-foreground {
+    color: rgba(255, 255, 255, 0.78) !important;
+  }
+  .cnit-hero-banner [class*="rounded-full"][class*="border"] {
+    background-color: rgba(255, 255, 255, 0.18) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    color: #ffffff !important;
+  }
+
+  /* Clean Floating Card-Based Right Sidebar Form Drawers */
+  .cnit-glass-sheet {
+    background: #f6f7fb !important;
+    box-shadow: 0 24px 70px -16px rgba(30, 27, 75, 0.28) !important;
+  }
+  .dark .cnit-glass-sheet {
+    background: #110e1f !important;
+    box-shadow: 0 28px 80px -16px rgba(0, 0, 0, 0.6) !important;
+  }
+  .cnit-glass-sheet > div:first-of-type {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e7e9f2 !important;
+  }
+  .dark .cnit-glass-sheet > div:first-of-type {
+    background: #18142b !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+  .cnit-glass-sheet label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #334155;
+  }
+  .dark .cnit-glass-sheet label {
+    color: #cbd5e1;
+  }
+  .cnit-glass-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([data-borderless="true"]),
+  .cnit-glass-sheet textarea,
+  .cnit-glass-sheet button[role="combobox"]:not([data-borderless="true"]) {
+    border-radius: 12px;
+    background-color: #ffffff;
+    border-color: #e2e5f0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+  .dark .cnit-glass-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([data-borderless="true"]),
+  .dark .cnit-glass-sheet textarea,
+  .dark .cnit-glass-sheet button[role="combobox"]:not([data-borderless="true"]) {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  .cnit-glass-sheet input:not([data-borderless="true"]):focus,
+  .cnit-glass-sheet textarea:focus,
+  .cnit-glass-sheet button[role="combobox"]:not([data-borderless="true"]):focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+    background-color: #ffffff;
+  }
+  .dark .cnit-glass-sheet input:not([data-borderless="true"]):focus,
+  .dark .cnit-glass-sheet textarea:focus,
+  .dark .cnit-glass-sheet button[role="combobox"]:not([data-borderless="true"]):focus {
+    background-color: rgba(255, 255, 255, 0.07);
+  }
+  .cnit-glass-sheet form > div:last-child {
+    background: #ffffff !important;
+    border-top: 1px solid #e7e9f2 !important;
+  }
+  .dark .cnit-glass-sheet form > div:last-child {
+    background: #18142b !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+  .cnit-glass-sheet form button[type="submit"] {
+    background: #564ee3;
+    color: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 6px 18px -6px rgba(86, 78, 227, 0.45);
+  }
+  .cnit-glass-sheet form button[type="submit"]:hover {
+    background: #4941cc;
+  }
+  .cnit-glass-sheet > div:first-of-type {
+    padding: 16px !important;
+  }
+  .cnit-glass-sheet > div:first-of-type > div:first-child {
+    padding-right: 72px;
+  }
+  .cnit-glass-sheet form > div.overflow-y-auto {
+    padding: 16px !important;
+  }
+  .cnit-glass-sheet form > div:last-child {
+    padding: 12px 16px !important;
+  }
+  @media (max-width: 639px) {
+    .cnit-glass-sheet > div:first-of-type {
+      padding: 10px !important;
+    }
+    .cnit-glass-sheet > div:first-of-type > div:first-child {
+      padding-right: 68px;
+    }
+    .cnit-glass-sheet form > div.overflow-y-auto,
+    .cnit-glass-sheet > div.overflow-y-auto {
+      padding: 10px !important;
+    }
+    .cnit-glass-sheet form > div:last-child {
+      padding: 10px !important;
+    }
   }
 }
 
@@ -378,5 +640,284 @@ li[data-type="taskItem"][data-checked="true"] > .task-content {
 
 .collapsed-hidden {
   display: none !important;
+}
+
+/* Login frosted glass autofill overrides (Light & Dark modes) */
+.login-glass-input:-webkit-autofill,
+.login-glass-input:-webkit-autofill:hover,
+.login-glass-input:-webkit-autofill:focus,
+.login-glass-input:-webkit-autofill:active {
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a !important;
+  -webkit-box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.85) inset !important;
+  box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.85) inset !important;
+  border-color: rgba(148, 163, 184, 0.55) !important;
+  transition: background-color 99999s ease-out 0s, color 99999s ease-out 0s !important;
+}
+
+.dark .login-glass-input:-webkit-autofill,
+.dark .login-glass-input:-webkit-autofill:hover,
+.dark .login-glass-input:-webkit-autofill:focus,
+.dark .login-glass-input:-webkit-autofill:active,
+[data-login-theme="dark"] .login-glass-input:-webkit-autofill,
+[data-login-theme="dark"] .login-glass-input:-webkit-autofill:hover,
+[data-login-theme="dark"] .login-glass-input:-webkit-autofill:focus,
+[data-login-theme="dark"] .login-glass-input:-webkit-autofill:active {
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #f8fafc !important;
+  -webkit-box-shadow: 0 0 0 1000px rgba(15, 23, 42, 0.72) inset !important;
+  box-shadow: 0 0 0 1000px rgba(15, 23, 42, 0.72) inset !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  transition: background-color 99999s ease-out 0s, color 99999s ease-out 0s !important;
+}
+
+.login-glass-input:autofill {
+  color: #0f172a !important;
+  background-color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.dark .login-glass-input:autofill,
+[data-login-theme="dark"] .login-glass-input:autofill {
+  color: #f8fafc !important;
+  background-color: rgba(15, 23, 42, 0.72) !important;
+}
+
+/* CodeNext IT HQ Login — Standard CSS Gradients (immune to Tailwind v4 dev-cache drop) */
+.login-emblem-gradient {
+  background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 52%, #6366f1 100%);
+}
+
+.login-hq-text-dark {
+  background: linear-gradient(90deg, #ede9fe 0%, #c084fc 48%, #818cf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.login-hq-text-light {
+  background: linear-gradient(90deg, #6d28d9 0%, #7c3aed 50%, #4f46e5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.login-cta-gradient {
+  background: linear-gradient(90deg, #7c3aed 0%, #8b5cf6 50%, #6366f1 100%);
+}
+
+.login-cta-gradient:hover:not(:disabled) {
+  background: linear-gradient(90deg, #8b5cf6 0%, #9333ea 50%, #6366f1 100%);
+}
+
+.login-shift-progress-gradient {
+  background: linear-gradient(90deg, #7c3aed 0%, #9333ea 50%, #6366f1 100%);
+}
+
+/* CodeNext IT HQ — Exact A4 Invoice & Multi-Page Quotation Print Styles */
+@page {
+  size: 210mm 297mm;
+  margin: 0mm;
+}
+
+@media print {
+  html,
+  body[data-a4-print="true"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body[data-a4-print="true"] * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-sizing: border-box !important;
+  }
+
+  body[data-a4-print="true"] [data-print-hide="true"],
+  body[data-a4-print="true"] header,
+  body[data-a4-print="true"] [data-slot="sidebar"],
+  body[data-a4-print="true"] [data-slot="sidebar-gap"],
+  body[data-a4-print="true"] [data-slot="sidebar-container"],
+  body[data-a4-print="true"] [data-sidebar="sidebar"],
+  body[data-a4-print="true"] [data-sonner-toaster] {
+    display: none !important;
+  }
+
+  body[data-a4-print="true"] .min-h-screen,
+  body[data-a4-print="true"] main,
+  body[data-a4-print="true"] .a4-print-shell,
+  body[data-a4-print="true"] .a4-print-shell > div,
+  body[data-a4-print="true"] .a4-studio-layout,
+  body[data-a4-print="true"] .a4-stage-wrapper,
+  body[data-a4-print="true"] .a4-zoom-outer {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    display: block !important;
+    gap: 0 !important;
+  }
+
+  body[data-a4-print="true"] .a4-zoom-frame {
+    transform: none !important;
+    transition: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* Strict single-page full-bleed lock for Invoices & Official Receipts */
+  body[data-a4-print="true"] .a4-paper-sheet:not([data-multipage="true"]) {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100vh !important;
+    min-height: 100vh !important;
+    max-height: 100vh !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    transform: none !important;
+    overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  /* Discrete stacked A4 pages for Quotation Proposals (2, 3+ pages with zero clipping!) */
+  body[data-a4-print="true"] .a4-quote-pages-stack {
+    display: block !important;
+    width: 100% !important;
+    gap: 0 !important;
+  }
+
+  body[data-a4-print="true"] .a4-quote-page {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100vh !important;
+    min-height: 100vh !important;
+    max-height: 100vh !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  body[data-a4-print="true"] .a4-quote-page:last-child {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  body[data-a4-print="true"] .a4-paper-sheet[data-multipage="true"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    transform: none !important;
+    overflow: visible !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  body[data-a4-print="true"] .a4-paper-sheet[data-multipage="true"] .a4-print-block {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body[data-a4-print="true"] .a4-paper-sheet[data-multipage="true"] .a4-print-heading {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  body[data-a4-print="true"] .a4-editable-input,
+  body[data-a4-print="true"] .a4-editable-textarea {
+    background: transparent !important;
+    border-color: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+    resize: none !important;
+  }
+}
+
+/* Active Clocked-In Live Purple Gradient Effect */
+@keyframes cnitClockedInPurple {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.cnit-clocked-in-purple {
+  background: linear-gradient(
+    125deg,
+    rgba(86, 78, 227, 0.22) 0%,
+    rgba(124, 58, 237, 0.16) 34%,
+    rgba(168, 85, 247, 0.24) 68%,
+    rgba(86, 78, 227, 0.22) 100%
+  ) !important;
+  background-size: 300% 300% !important;
+  animation: cnitClockedInPurple 4.8s ease-in-out infinite;
+  border-color: rgba(109, 94, 243, 0.5) !important;
+  box-shadow: 0 8px 26px -10px rgba(109, 94, 243, 0.36) !important;
+}
+
+.dark .cnit-clocked-in-purple {
+  background: linear-gradient(
+    125deg,
+    rgba(109, 94, 243, 0.30) 0%,
+    rgba(139, 92, 246, 0.22) 36%,
+    rgba(168, 85, 247, 0.28) 70%,
+    rgba(109, 94, 243, 0.30) 100%
+  ) !important;
+  background-size: 300% 300% !important;
+  border-color: rgba(167, 139, 250, 0.5) !important;
+  box-shadow: 0 10px 30px -12px rgba(124, 58, 237, 0.45) !important;
+}
+
+.cnit-clocked-in-purple-row {
+  background: linear-gradient(
+    90deg,
+    rgba(86, 78, 227, 0.14) 0%,
+    rgba(168, 85, 247, 0.12) 50%,
+    rgba(86, 78, 227, 0.14) 100%
+  );
+  background-size: 260% 260%;
+  animation: cnitClockedInPurple 4.8s ease-in-out infinite;
+}
+
+.a4-heading-font {
+  font-family: var(--font-primary), var(--font-bengali), sans-serif !important;
 }
 
