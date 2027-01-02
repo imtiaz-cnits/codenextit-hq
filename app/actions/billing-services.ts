@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import type { BillingCycle, BillingType, InstallmentStatus, InstallmentTrigger, ServiceStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +8,7 @@ import {
   formatDateOnlyIso,
   parseIsoDateOnly,
   serializeDecimal,
+  toMoney,
   toPrismaDecimal,
 } from "@/lib/billing/helpers";
 import {
@@ -16,7 +16,11 @@ import {
   createInvoiceFromService,
   type InvoiceGenerationResult,
 } from "@/lib/billing/invoice-engine";
-import { evaluateServiceLicenseState } from "@/lib/billing/license-engine";
+import {
+  evaluateServiceLicenseState,
+  maybeTriggerStatusSyncWebhookForEval,
+} from "@/lib/billing/license-engine";
+import { revalidateBillingSuite } from "@/lib/billing/revalidate";
 import { fail, formatZodError, handleActionError, ok, type ActionResult } from "./_result";
 
 const BILLING_TYPE_VALUES = ["ONE_TIME", "INSTALLMENT", "RECURRING"] as const;
@@ -123,6 +127,8 @@ export interface SerializedClientService {
   autoSuspendEnabled: boolean;
   status: ServiceStatus;
   invoicesCount: number;
+  dueAmount: number;
+  overdueInvoicesCount: number;
   latestInvoice: {
     id: string;
     invoiceNumber: string;
@@ -177,7 +183,6 @@ export async function listClientServices(
         invoices: {
           where: { status: { not: "VOID" } },
           orderBy: { createdAt: "desc" },
-          take: 1,
           select: {
             id: true,
             invoiceNumber: true,
@@ -190,61 +195,76 @@ export async function listClientServices(
       },
     });
 
-    const data: SerializedClientService[] = services.map((s) => ({
-      id: s.id,
-      clientId: s.clientId,
-      clientName: s.client.companyName || s.client.name,
-      name: s.name,
-      serviceType: s.serviceType,
-      billingType: s.billingType,
-      billingCycle: s.billingCycle,
-      currency: s.currency,
-      amount: serializeDecimal(s.amount),
-      startDate: formatDateOnlyIso(s.startDate),
-      nextBillingDate: s.nextBillingDate ? formatDateOnlyIso(s.nextBillingDate) : null,
-      autoInvoiceDaysBefore: s.autoInvoiceDaysBefore,
-      graceDays: s.graceDays,
-      autoSuspendEnabled: s.autoSuspendEnabled,
-      status: s.status,
-      invoicesCount: s._count.invoices,
-      latestInvoice: s.invoices[0]
-        ? (() => {
-            const inv = s.invoices[0];
-            const total = serializeDecimal(inv.totalAmount);
-            const paid = serializeDecimal(inv.paidAmount);
-            return {
-              id: inv.id,
-              invoiceNumber: inv.invoiceNumber,
-              status: inv.status,
-              totalAmount: total,
-              paidAmount: paid,
-              dueAmount: Math.max(0, Number((total - paid).toFixed(2))),
-            };
-          })()
-        : null,
-      softwareInstance: s.softwareInstance
-        ? {
-            id: s.softwareInstance.id,
-            appName: s.softwareInstance.appName,
-            appDomain: s.softwareInstance.appDomain,
-            status: s.softwareInstance.status,
-            licenseKeyPrefix: s.softwareInstance.licenseKeyPrefix,
-          }
-        : null,
-      installments: s.installments.map((inst) => ({
-        id: inst.id,
-        serviceId: inst.serviceId,
-        sequenceNo: inst.sequenceNo,
-        title: inst.title,
-        amount: serializeDecimal(inst.amount),
-        triggerType: inst.triggerType,
-        dueDate: inst.dueDate ? formatDateOnlyIso(inst.dueDate) : null,
-        status: inst.status,
-        invoiceId: inst.invoiceId,
-        invoiceNumber: inst.invoice?.invoiceNumber ?? null,
-      })),
-      createdAt: s.createdAt.toISOString(),
-    }));
+    const data: SerializedClientService[] = services.map((s) => {
+      let dueAmount = 0;
+      let overdueInvoicesCount = 0;
+      for (const inv of s.invoices) {
+        if (inv.status === "SENT" || inv.status === "PARTIAL" || inv.status === "OVERDUE") {
+          const rem = toMoney(
+            Math.max(0, serializeDecimal(inv.totalAmount) - serializeDecimal(inv.paidAmount))
+          );
+          dueAmount = toMoney(dueAmount + rem);
+          if (inv.status === "OVERDUE" && rem > 0) overdueInvoicesCount += 1;
+        }
+      }
+      return {
+        id: s.id,
+        clientId: s.clientId,
+        clientName: s.client.companyName || s.client.name,
+        name: s.name,
+        serviceType: s.serviceType,
+        billingType: s.billingType,
+        billingCycle: s.billingCycle,
+        currency: s.currency,
+        amount: serializeDecimal(s.amount),
+        startDate: formatDateOnlyIso(s.startDate),
+        nextBillingDate: s.nextBillingDate ? formatDateOnlyIso(s.nextBillingDate) : null,
+        autoInvoiceDaysBefore: s.autoInvoiceDaysBefore,
+        graceDays: s.graceDays,
+        autoSuspendEnabled: s.autoSuspendEnabled,
+        status: s.status,
+        invoicesCount: s._count.invoices,
+        dueAmount,
+        overdueInvoicesCount,
+        latestInvoice: s.invoices[0]
+          ? (() => {
+              const inv = s.invoices[0];
+              const total = serializeDecimal(inv.totalAmount);
+              const paid = serializeDecimal(inv.paidAmount);
+              return {
+                id: inv.id,
+                invoiceNumber: inv.invoiceNumber,
+                status: inv.status,
+                totalAmount: total,
+                paidAmount: paid,
+                dueAmount: Math.max(0, Number((total - paid).toFixed(2))),
+              };
+            })()
+          : null,
+        softwareInstance: s.softwareInstance
+          ? {
+              id: s.softwareInstance.id,
+              appName: s.softwareInstance.appName,
+              appDomain: s.softwareInstance.appDomain,
+              status: s.softwareInstance.status,
+              licenseKeyPrefix: s.softwareInstance.licenseKeyPrefix,
+            }
+          : null,
+        installments: s.installments.map((inst) => ({
+          id: inst.id,
+          serviceId: inst.serviceId,
+          sequenceNo: inst.sequenceNo,
+          title: inst.title,
+          amount: serializeDecimal(inst.amount),
+          triggerType: inst.triggerType,
+          dueDate: inst.dueDate ? formatDateOnlyIso(inst.dueDate) : null,
+          status: inst.status,
+          invoiceId: inst.invoiceId,
+          invoiceNumber: inst.invoice?.invoiceNumber ?? null,
+        })),
+        createdAt: s.createdAt.toISOString(),
+      };
+    });
 
     return ok(data);
   } catch (err: unknown) {
@@ -318,9 +338,7 @@ export async function createClientService(
       };
     });
 
-    revalidatePath("/billing/services");
-    revalidatePath("/clients");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite(["/clients"]);
     return ok(created);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to create client service.");
@@ -358,17 +376,18 @@ export async function updateClientService(
         select: { id: true, status: true },
       });
 
+      let licenseEval = null;
       if (rest.graceDays !== undefined || rest.autoSuspendEnabled !== undefined) {
-        await evaluateServiceLicenseState(service.id, tx);
+        licenseEval = await evaluateServiceLicenseState(service.id, tx);
       }
 
-      return service;
+      return { service, licenseEval };
     });
 
-    revalidatePath("/billing/services");
-    revalidatePath("/billing/licenses");
-    revalidatePath("/dashboard");
-    return ok(updated);
+    await maybeTriggerStatusSyncWebhookForEval(updated.licenseEval);
+
+    revalidateBillingSuite(["/clients"]);
+    return ok(updated.service);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to update client service.");
   }
@@ -412,7 +431,7 @@ export async function addProjectInstallment(
       });
     });
 
-    revalidatePath("/billing/services");
+    revalidateBillingSuite();
     return ok({
       id: created.id,
       serviceId: created.serviceId,
@@ -439,11 +458,12 @@ export async function generateInstallmentInvoiceNow(
     if (!idCheck.success) return fail(formatZodError(idCheck.error));
 
     const result = await createInvoiceFromInstallment(idCheck.data, ctx.userId);
+    const evalRes = result.invoice.serviceId
+      ? await evaluateServiceLicenseState(result.invoice.serviceId)
+      : null;
+    await maybeTriggerStatusSyncWebhookForEval(evalRes);
 
-    revalidatePath("/billing/services");
-    revalidatePath("/finance/invoices");
-    revalidatePath("/billing/licenses");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite();
     return ok(result);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to generate installment invoice.");
@@ -461,11 +481,12 @@ export async function generateServiceInvoiceNow(
 
     const parsedDate = billingDate ? parseIsoDateOnly(billingDate) : undefined;
     const result = await createInvoiceFromService(idCheck.data, parsedDate, ctx.userId);
+    const evalRes = result.invoice.serviceId
+      ? await evaluateServiceLicenseState(result.invoice.serviceId)
+      : null;
+    await maybeTriggerStatusSyncWebhookForEval(evalRes);
 
-    revalidatePath("/billing/services");
-    revalidatePath("/finance/invoices");
-    revalidatePath("/billing/licenses");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite();
     return ok(result);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to generate service invoice.");

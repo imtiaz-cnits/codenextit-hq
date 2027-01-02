@@ -30,7 +30,7 @@ import {
   SheetSectionCard,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { formatCurrency, toLocalDateString } from "@/lib/format";
+import { formatCurrency, formatDate, toLocalDateString } from "@/lib/format";
 import {
   CustomizableLineItemsBuilder,
   DEFAULT_LINE_ITEM_COLUMNS,
@@ -53,6 +53,10 @@ export interface InvoiceServiceOption {
   name: string;
   currency: string;
   amount: number;
+  billingType?: string;
+  billingCycle?: string | null;
+  nextBillingDate?: string | null;
+  licenseStatus?: string | null;
 }
 
 function addDaysIso(baseIso: string, days: number): string {
@@ -202,12 +206,28 @@ function InvoiceFormSheetInner({
     setServiceId("__none");
   };
 
+  const selectedService = useMemo(
+    () => (serviceId !== "__none" ? services.find((s) => s.id === serviceId) ?? null : null),
+    [serviceId, services]
+  );
+
+  const cycleRolloverMatch = Boolean(
+    selectedService &&
+      selectedService.billingType === "RECURRING" &&
+      selectedService.nextBillingDate &&
+      dueDate === selectedService.nextBillingDate &&
+      status !== "DRAFT"
+  );
+
   const handleServiceChange = (nextServiceId: string) => {
     setServiceId(nextServiceId);
     if (nextServiceId === "__none") return;
     const svc = services.find((s) => s.id === nextServiceId);
     if (!svc) return;
     if (!title.trim()) setTitle(svc.name);
+    if (!isEditing && svc.nextBillingDate && dueDate === addDaysIso(today, 7)) {
+      setDueDate(svc.nextBillingDate);
+    }
     if (items.length === 1 && !items[0].description.trim() && !items[0].unitPrice.trim()) {
       setItems([
         {
@@ -282,6 +302,7 @@ function InvoiceFormSheetInner({
         issueDate,
         dueDate,
         status: finalStatus,
+        advanceBillingCycle: true,
         notes: notes.trim() || null,
         items: preparedItems,
       };
@@ -295,12 +316,15 @@ function InvoiceFormSheetInner({
         return;
       }
 
+      const cycleNote = res.data.cycleAdvancedTo
+        ? ` Next billing advanced to ${formatDate(res.data.cycleAdvancedTo)}.`
+        : "";
       toast.success(
         isDraftMode
           ? `Saved ${res.data.invoiceNumber} to Draft Invoices.`
           : editingInvoice
-            ? `Invoice ${res.data.invoiceNumber} updated.`
-            : `Invoice ${res.data.invoiceNumber} created.`
+            ? `Invoice ${res.data.invoiceNumber} updated.${cycleNote}`
+            : `Invoice ${res.data.invoiceNumber} created.${cycleNote}`
       );
       onOpenChange(false);
       onCreated();
@@ -350,20 +374,38 @@ function InvoiceFormSheetInner({
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="inv-service">Linked Service (Optional)</Label>
+                  <Label htmlFor="inv-service">Linked Billing Service (Kill-Switch)</Label>
                   <Select value={serviceId} onValueChange={handleServiceChange}>
                     <SelectTrigger id="inv-service">
-                      <SelectValue placeholder="None (Standalone)" />
+                      <SelectValue placeholder="None — Standalone Invoice" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none">None (Standalone)</SelectItem>
+                      <SelectItem value="__none">None — Standalone Invoice</SelectItem>
                       {clientServices.map((svc) => (
                         <SelectItem key={svc.id} value={svc.id}>
                           {svc.name}
+                          {svc.billingCycle ? ` (${svc.billingCycle.replace(/_/g, " ")})` : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  {selectedService && (
+                    <p className="text-[11px] text-primary/90">
+                      Linked to Kill-Switch
+                      {selectedService.nextBillingDate
+                        ? ` · Next due: ${formatDate(selectedService.nextBillingDate)}`
+                        : ""}
+                      {selectedService.licenseStatus
+                        ? ` · License: ${selectedService.licenseStatus}`
+                        : ""}
+                    </p>
+                  )}
+                  {cycleRolloverMatch && (
+                    <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                      Matches active cycle — saving will lock this cycle against duplicate cron
+                      invoices and advance Next Billing automatically.
+                    </p>
+                  )}
                 </div>
               </div>
 

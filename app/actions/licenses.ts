@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import type { LicenseStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -8,7 +7,6 @@ import { requireModule } from "@/lib/rbac";
 import {
   formatDateOnlyIso,
   generateLicenseKey,
-  hashSha256,
   parseIsoDateOnly,
   serializeDecimal,
   toMoney,
@@ -16,10 +14,12 @@ import {
 } from "@/lib/billing/helpers";
 import {
   evaluateServiceLicenseState,
+  maybeTriggerStatusSyncWebhookForEval,
   triggerLicenseUnlockWebhook,
   type LicenseEvaluationResult,
   type UnlockWebhookResult,
 } from "@/lib/billing/license-engine";
+import { revalidateBillingSuite } from "@/lib/billing/revalidate";
 import { fail, formatZodError, handleActionError, ok, type ActionResult } from "./_result";
 
 const createSoftwareInstanceSchema = z.object({
@@ -30,13 +30,6 @@ const createSoftwareInstanceSchema = z.object({
     .string()
     .trim()
     .max(255)
-    .optional()
-    .nullable()
-    .transform((v) => (v && v.length > 0 ? v : null)),
-  webhookSecret: z
-    .string()
-    .trim()
-    .max(191)
     .optional()
     .nullable()
     .transform((v) => (v && v.length > 0 ? v : null)),
@@ -66,13 +59,6 @@ const updateLicenseSettingsSchema = z.object({
     .string()
     .trim()
     .max(255)
-    .optional()
-    .nullable()
-    .transform((v) => (v && v.length > 0 ? v : null)),
-  webhookSecret: z
-    .string()
-    .trim()
-    .max(191)
     .optional()
     .nullable()
     .transform((v) => (v && v.length > 0 ? v : null)),
@@ -221,7 +207,6 @@ export async function createSoftwareInstance(
           licenseKeyPrefix: generated.prefix,
           licenseKeyHash: generated.hash,
           webhookUnlockUrl: safeWebhookUrl,
-          webhookSecretHash: input.webhookSecret ? hashSha256(input.webhookSecret) : null,
           customLockMessage: input.customLockMessage,
           status: "ACTIVE",
         },
@@ -244,9 +229,7 @@ export async function createSoftwareInstance(
       };
     });
 
-    revalidatePath("/billing/licenses");
-    revalidatePath("/billing/services");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite();
     return ok(created);
   } catch (err: unknown) {
     return handleActionError(err, "Failed to provision software license.");
@@ -277,7 +260,7 @@ export async function rotateLicenseKey(
       select: { id: true, licenseKeyPrefix: true },
     });
 
-    revalidatePath("/billing/licenses");
+    revalidateBillingSuite();
     return ok({
       id: updated.id,
       licenseKeyPrefix: updated.licenseKeyPrefix,
@@ -331,24 +314,9 @@ export async function extendGraceOverride(
       return fail("Failed to evaluate license state.");
     }
 
-    let unlockWebhookResult: UnlockWebhookResult | null = null;
-    const unlocked =
-      (evaluated.previousStatus === "SUSPENDED" || evaluated.previousStatus === "GRACE") &&
-      (evaluated.status === "ACTIVE" || evaluated.status === "WARNING");
+    const unlockWebhookResult = await maybeTriggerStatusSyncWebhookForEval(evaluated);
 
-    if (unlocked) {
-      unlockWebhookResult = await triggerLicenseUnlockWebhook({
-        id: evaluated.instanceId,
-        serviceId: evaluated.serviceId,
-        appName: evaluated.appName ?? evaluated.serviceName,
-        status: evaluated.status,
-        webhookUnlockUrl: evaluated.webhookUnlockUrl,
-        webhookSecretHash: evaluated.webhookSecretHash,
-      });
-    }
-
-    revalidatePath("/billing/licenses");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite();
     return ok({
       id: evaluated.instanceId,
       status: evaluated.status,
@@ -362,7 +330,13 @@ export async function extendGraceOverride(
 
 export async function updateLicenseSettings(
   rawInput: z.input<typeof updateLicenseSettingsSchema>
-): Promise<ActionResult<{ id: string; status: LicenseStatus }>> {
+): Promise<
+  ActionResult<{
+    id: string;
+    status: LicenseStatus;
+    unlockWebhookResult: UnlockWebhookResult | null;
+  }>
+> {
   try {
     await requireModule("billing_licenses");
     const parsed = updateLicenseSettingsSchema.safeParse(rawInput);
@@ -395,13 +369,6 @@ export async function updateLicenseSettings(
               ? { customLockMessage: input.customLockMessage }
               : {}),
             ...(safeWebhookUrl !== undefined ? { webhookUnlockUrl: safeWebhookUrl } : {}),
-            ...(input.webhookSecret !== undefined
-              ? {
-                  webhookSecretHash: input.webhookSecret
-                    ? hashSha256(input.webhookSecret)
-                    : null,
-                }
-              : {}),
           },
         }),
       ];
@@ -428,10 +395,14 @@ export async function updateLicenseSettings(
       return fail("Failed to evaluate updated license state.");
     }
 
-    revalidatePath("/billing/licenses");
-    revalidatePath("/billing/services");
-    revalidatePath("/dashboard");
-    return ok({ id: evaluated.instanceId, status: evaluated.status });
+    const unlockWebhookResult = await maybeTriggerStatusSyncWebhookForEval(evaluated);
+
+    revalidateBillingSuite();
+    return ok({
+      id: evaluated.instanceId,
+      status: evaluated.status,
+      unlockWebhookResult,
+    });
   } catch (err: unknown) {
     return handleActionError(err, "Failed to update license settings.");
   }
@@ -442,7 +413,7 @@ export async function syncInstanceLicenseNow(
   fireUnlockWebhook: boolean = false
 ): Promise<
   ActionResult<{
-    evaluation: Omit<LicenseEvaluationResult, "webhookSecretHash">;
+    evaluation: LicenseEvaluationResult;
     unlockWebhookResult: UnlockWebhookResult | null;
   }>
 > {
@@ -463,31 +434,33 @@ export async function syncInstanceLicenseNow(
     }
 
     let unlockWebhookResult: UnlockWebhookResult | null = null;
-    const transitionedUnlocked =
-      (evaluated.previousStatus === "SUSPENDED" || evaluated.previousStatus === "GRACE") &&
-      (evaluated.status === "ACTIVE" || evaluated.status === "WARNING");
+    const statusChanged =
+      evaluated.previousStatus !== null && evaluated.previousStatus !== evaluated.status;
 
-    if (
-      (fireUnlockWebhook || transitionedUnlocked) &&
-      evaluated.status !== "SUSPENDED" &&
-      evaluated.webhookUnlockUrl
-    ) {
+    if ((fireUnlockWebhook || statusChanged) && evaluated.webhookUnlockUrl) {
       unlockWebhookResult = await triggerLicenseUnlockWebhook({
         id: evaluated.instanceId,
         serviceId: evaluated.serviceId,
         appName: evaluated.appName ?? evaluated.serviceName,
         status: evaluated.status,
+        reminderMode: evaluated.reminderMode,
         webhookUnlockUrl: evaluated.webhookUnlockUrl,
-        webhookSecretHash: evaluated.webhookSecretHash,
+        event: evaluated.locked
+          ? "license.status_changed"
+          : evaluated.previousStatus === "SUSPENDED" || evaluated.previousStatus === "GRACE"
+            ? "license.unlocked"
+            : fireUnlockWebhook
+              ? "license.unlocked"
+              : "license.status_changed",
       });
+    } else if (fireUnlockWebhook && !evaluated.webhookUnlockUrl) {
+      unlockWebhookResult = { triggered: false, ok: false, reason: "no_webhook_url" };
     }
 
-    revalidatePath("/billing/licenses");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite();
 
-    const { webhookSecretHash: _secretOmitted, ...safeEval } = evaluated;
     return ok({
-      evaluation: safeEval,
+      evaluation: evaluated,
       unlockWebhookResult,
     });
   } catch (err: unknown) {

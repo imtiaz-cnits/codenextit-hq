@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   Activity,
   CalendarPlus,
@@ -93,7 +94,13 @@ export function LicensesList({
               </div>
 
               <div className="text-xs text-muted-foreground">
-                {inst.clientName} · {inst.serviceName}
+                {inst.clientName} ·{" "}
+                <Link
+                  href={`/billing/services?serviceId=${inst.serviceId}`}
+                  className="text-primary hover:underline font-medium"
+                >
+                  {inst.serviceName}
+                </Link>
               </div>
 
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
@@ -103,9 +110,16 @@ export function LicensesList({
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-muted-foreground">Due Balance</p>
-                  <p className="font-mono font-semibold">
+                  <Link
+                    href={`/finance/invoices?serviceId=${inst.serviceId}`}
+                    className={cn(
+                      "font-mono font-semibold hover:underline",
+                      inst.dueAmount > 0 ? "text-rose-600 dark:text-rose-400" : ""
+                    )}
+                    title="View linked invoices for this service"
+                  >
                     {formatCurrency(inst.dueAmount, inst.currency)}
-                  </p>
+                  </Link>
                 </div>
               </div>
 
@@ -137,7 +151,7 @@ export function LicensesList({
                   <RefreshCw
                     className={cn("h-3.5 w-3.5 mr-1", syncingId === inst.id && "animate-spin")}
                   />
-                  Sync
+                  Sync &amp; Test Webhook
                 </Button>
                 <Button
                   variant="ghost"
@@ -215,9 +229,13 @@ export function LicensesList({
                 </TableCell>
                 <TableCell>
                   <div className="text-xs font-medium">{inst.clientName}</div>
-                  <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">
+                  <Link
+                    href={`/billing/services?serviceId=${inst.serviceId}`}
+                    className="block text-[11px] text-primary hover:underline truncate max-w-[180px]"
+                    title="View billing service details"
+                  >
                     {inst.serviceName}
-                  </div>
+                  </Link>
                 </TableCell>
                 <TableCell className="font-mono text-xs">{inst.licenseKeyPrefix}...</TableCell>
                 <TableCell>
@@ -244,7 +262,13 @@ export function LicensesList({
                     inst.dueAmount > 0 ? "text-rose-600 dark:text-rose-400" : ""
                   )}
                 >
-                  {formatCurrency(inst.dueAmount, inst.currency)}
+                  <Link
+                    href={`/finance/invoices?serviceId=${inst.serviceId}`}
+                    className="hover:underline"
+                    title="View invoices driving this license status"
+                  >
+                    {formatCurrency(inst.dueAmount, inst.currency)}
+                  </Link>
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                   {inst.lastPingAt ? (
@@ -277,8 +301,8 @@ export function LicensesList({
                       className="h-8 w-8 cursor-pointer"
                       disabled={syncingId === inst.id}
                       onClick={() => onSync(inst)}
-                      aria-label="Sync license status now"
-                      title="Sync Status Now"
+                      aria-label="Sync and test unlock webhook"
+                      title="Sync & Test Unlock Webhook"
                     >
                       <RefreshCw
                         className={cn("h-4 w-4", syncingId === inst.id && "animate-spin")}

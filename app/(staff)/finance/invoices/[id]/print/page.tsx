@@ -2,9 +2,11 @@ import { notFound, redirect } from "next/navigation";
 import { getInvoiceDetail, listDueInvoicesForStudio } from "@/app/actions/invoices";
 import {
   InvoiceA4Studio,
+  type StudioBillingServiceOption,
   type StudioClientOption,
   type StudioClientWorkItem,
 } from "@/components/invoices/studio/invoice-a4-studio";
+import { formatDateOnlyIso } from "@/lib/billing/helpers";
 import type { WorkspaceBrandingInfo } from "@/lib/invoice-templates";
 import { prisma } from "@/lib/prisma";
 import { AuthError, requireModule } from "@/lib/rbac";
@@ -31,7 +33,7 @@ export default async function InvoicePrintPage({
 
   const [{ id }, resolvedSearch] = await Promise.all([params, searchParams]);
 
-  const [detailRes, dueInvoices, clientsRaw, projectsRaw, invoicesRaw, ws] =
+  const [detailRes, dueInvoices, clientsRaw, servicesRaw, projectsRaw, invoicesRaw, ws] =
     await Promise.all([
       getInvoiceDetail(id),
       listDueInvoicesForStudio(),
@@ -45,6 +47,19 @@ export default async function InvoicePrintPage({
           phone: true,
           address: true,
           currency: true,
+        },
+      }),
+      prisma.clientService.findMany({
+        where: { status: { not: "CANCELLED" } },
+        orderBy: { name: "asc" },
+        select: {
+          id: true,
+          clientId: true,
+          name: true,
+          billingType: true,
+          billingCycle: true,
+          amount: true,
+          nextBillingDate: true,
         },
       }),
       prisma.project.findMany({
@@ -140,6 +155,16 @@ export default async function InvoicePrintPage({
       })),
   ];
 
+  const billingServices: StudioBillingServiceOption[] = servicesRaw.map((s) => ({
+    id: s.id,
+    clientId: s.clientId,
+    name: s.name,
+    billingType: s.billingType,
+    billingCycle: s.billingCycle,
+    amount: Number(s.amount),
+    nextBillingDate: s.nextBillingDate ? formatDateOnlyIso(s.nextBillingDate) : null,
+  }));
+
   return (
     <InvoiceA4Studio
       detail={detailRes.data}
@@ -147,6 +172,7 @@ export default async function InvoicePrintPage({
       dueInvoices={dueInvoices}
       studioClients={studioClients}
       clientWorkItems={clientWorkItems}
+      billingServices={billingServices}
       initialTemplate={resolvedSearch.template ?? null}
       autoOpenPayment={resolvedSearch.pay === "1"}
     />

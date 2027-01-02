@@ -5,14 +5,20 @@ import {
 } from "@/app/actions/invoices";
 import { listPendingPayments } from "@/app/actions/payments";
 import { InvoicesView } from "@/components/invoices/invoices-view";
-import { serializeDecimal } from "@/lib/billing/helpers";
+import { formatDateOnlyIso, serializeDecimal } from "@/lib/billing/helpers";
 import type { WorkspaceBrandingInfo } from "@/lib/invoice-templates";
 import { prisma } from "@/lib/prisma";
 import { AuthError, requireModule } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
-export default async function FinanceInvoicesPage() {
+interface FinanceInvoicesPageProps {
+  searchParams: Promise<{ serviceId?: string }>;
+}
+
+export default async function FinanceInvoicesPage({
+  searchParams,
+}: FinanceInvoicesPageProps) {
   try {
     await requireModule("finance_invoices");
   } catch (err: unknown) {
@@ -22,51 +28,57 @@ export default async function FinanceInvoicesPage() {
     redirect("/dashboard");
   }
 
-  const [invoicesRes, pendingRes, clients, servicesRaw, recentItemsRaw, ws] = await Promise.all([
-    listInvoices(),
-    listPendingPayments(),
-    prisma.client.findMany({
-      orderBy: { companyName: "asc" },
-      select: {
-        id: true,
-        name: true,
-        companyName: true,
-        currency: true,
-      },
-    }),
-    prisma.clientService.findMany({
-      where: { status: { not: "CANCELLED" } },
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        clientId: true,
-        name: true,
-        currency: true,
-        amount: true,
-      },
-    }),
-    prisma.invoiceItem.findMany({
-      take: 40,
-      orderBy: { invoice: { createdAt: "desc" } },
-      select: {
-        description: true,
-        unitPrice: true,
-        invoice: { select: { currency: true } },
-      },
-    }),
-    prisma.workspaceSetting.findUnique({
-      where: { singletonKey: "default" },
-      select: {
-        companyName: true,
-        tagline: true,
-        website: true,
-        email: true,
-        phone: true,
-        address: true,
-        logoUrl: true,
-      },
-    }),
-  ]);
+  const [resolvedSearch, invoicesRes, pendingRes, clients, servicesRaw, recentItemsRaw, ws] =
+    await Promise.all([
+      searchParams,
+      listInvoices(),
+      listPendingPayments(),
+      prisma.client.findMany({
+        orderBy: { companyName: "asc" },
+        select: {
+          id: true,
+          name: true,
+          companyName: true,
+          currency: true,
+        },
+      }),
+      prisma.clientService.findMany({
+        where: { status: { not: "CANCELLED" } },
+        orderBy: { name: "asc" },
+        select: {
+          id: true,
+          clientId: true,
+          name: true,
+          currency: true,
+          amount: true,
+          billingType: true,
+          billingCycle: true,
+          nextBillingDate: true,
+          softwareInstance: { select: { status: true } },
+        },
+      }),
+      prisma.invoiceItem.findMany({
+        take: 40,
+        orderBy: { invoice: { createdAt: "desc" } },
+        select: {
+          description: true,
+          unitPrice: true,
+          invoice: { select: { currency: true } },
+        },
+      }),
+      prisma.workspaceSetting.findUnique({
+        where: { singletonKey: "default" },
+        select: {
+          companyName: true,
+          tagline: true,
+          website: true,
+          email: true,
+          phone: true,
+          address: true,
+          logoUrl: true,
+        },
+      }),
+    ]);
 
   const branding: WorkspaceBrandingInfo = {
     companyName: ws?.companyName || "CodeNext IT",
@@ -87,6 +99,10 @@ export default async function FinanceInvoicesPage() {
     name: s.name,
     currency: s.currency,
     amount: serializeDecimal(s.amount),
+    billingType: s.billingType,
+    billingCycle: s.billingCycle,
+    nextBillingDate: s.nextBillingDate ? formatDateOnlyIso(s.nextBillingDate) : null,
+    licenseStatus: s.softwareInstance?.status ?? null,
   }));
 
   const seenDescriptions = new Set<string>();
@@ -122,6 +138,7 @@ export default async function FinanceInvoicesPage() {
       services={services}
       lineItemSuggestions={lineItemSuggestions}
       branding={branding}
+      initialServiceFilter={resolvedSearch.serviceId?.trim() || null}
     />
   );
 }

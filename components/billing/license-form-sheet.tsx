@@ -65,7 +65,6 @@ export function LicenseFormSheet({
   const [appName, setAppName] = useState("");
   const [appDomain, setAppDomain] = useState("");
   const [webhookUnlockUrl, setWebhookUnlockUrl] = useState("");
-  const [webhookSecret, setWebhookSecret] = useState("");
   const [customLockMessage, setCustomLockMessage] = useState("");
   const [autoSuspendEnabled, setAutoSuspendEnabled] = useState(true);
   const [graceDays, setGraceDays] = useState("5");
@@ -84,7 +83,6 @@ export function LicenseFormSheet({
       setAppName(editingInstance.appName);
       setAppDomain(editingInstance.appDomain);
       setWebhookUnlockUrl(editingInstance.webhookUnlockUrl ?? "");
-      setWebhookSecret("");
       setCustomLockMessage(editingInstance.customLockMessage ?? "");
       setAutoSuspendEnabled(editingInstance.autoSuspendEnabled);
       setGraceDays(String(editingInstance.graceDays));
@@ -96,7 +94,6 @@ export function LicenseFormSheet({
       setAppName("");
       setAppDomain("");
       setWebhookUnlockUrl("");
-      setWebhookSecret("");
       setCustomLockMessage("");
       setAutoSuspendEnabled(true);
       setGraceDays("5");
@@ -127,13 +124,20 @@ export function LicenseFormSheet({
           graceDays: Number(graceDays) || 0,
           customLockMessage: customLockMessage.trim() || null,
           webhookUnlockUrl: webhookUnlockUrl.trim() || null,
-          ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
         });
         if (!res.ok) {
           toast.error(res.error);
           return;
         }
         toast.success("License settings updated.");
+        const hook = res.data.unlockWebhookResult;
+        if (hook) {
+          if (hook.ok) {
+            toast.success(`Unlock webhook delivered (HTTP ${hook.statusCode ?? 200}).`);
+          } else {
+            toast.warning(`Unlock webhook skipped/failed: ${hook.reason ?? `HTTP ${hook.statusCode ?? "error"}`}`);
+          }
+        }
         onOpenChange(false);
         onSaved();
       } else {
@@ -142,7 +146,6 @@ export function LicenseFormSheet({
           appName,
           appDomain,
           webhookUnlockUrl: webhookUnlockUrl.trim() || null,
-          webhookSecret: webhookSecret.trim() || null,
           customLockMessage: customLockMessage.trim() || null,
         });
         if (!res.ok) {
@@ -310,16 +313,16 @@ export function LicenseFormSheet({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="lic-webhook-secret">
-                  Webhook Signing Secret {editingInstance ? "(Leave blank to keep existing)" : "(Optional)"}
-                </Label>
-                <Input
-                  id="lic-webhook-secret"
-                  value={webhookSecret}
-                  onChange={(e) => setWebhookSecret(e.target.value)}
-                  placeholder="e.g. shared_hmac_secret_2026"
-                />
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground space-y-1">
+                <p className="font-semibold text-foreground">Global HMAC Webhook Signing</p>
+                <p>
+                  All outbound unlock webhooks are signed globally with{" "}
+                  <code className="font-mono text-foreground">LICENSE_WEBHOOK_SECRET</code> using{" "}
+                  <code className="font-mono text-foreground">X-CNIT-Timestamp</code>,{" "}
+                  <code className="font-mono text-foreground">X-CNIT-Nonce</code>, and{" "}
+                  <code className="font-mono text-foreground">X-CNIT-Signature</code> (HMAC-SHA256
+                  over <code className="font-mono text-foreground">timestamp.nonce.rawBody</code>).
+                </p>
               </div>
 
               <div className="space-y-1.5">

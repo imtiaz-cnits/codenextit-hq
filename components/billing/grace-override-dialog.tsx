@@ -70,6 +70,16 @@ export function GraceOverrideDialog({
         return;
       }
       toast.success(`Grace override active until ${overrideDate} (Status: ${res.data.status}).`);
+      const hook = res.data.unlockWebhookResult;
+      if (hook) {
+        if (hook.ok) {
+          toast.success(`Unlock webhook delivered (HTTP ${hook.statusCode ?? 200}).`);
+        } else {
+          toast.warning(
+            `Unlock webhook skipped/failed: ${hook.reason ?? `HTTP ${hook.statusCode ?? "error"}`}`
+          );
+        }
+      }
       onOpenChange(false);
       onUpdated();
     } finally {

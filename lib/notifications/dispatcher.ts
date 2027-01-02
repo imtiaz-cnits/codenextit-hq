@@ -124,6 +124,7 @@ export async function sendBillingNotification(
 
   let outcomeStatus: "SENT" | "FAILED" | "SKIPPED" = "SKIPPED";
   let errorMessage: string | undefined;
+  let persistLog = true;
 
   try {
     if (input.channel === "IN_APP") {
@@ -135,11 +136,14 @@ export async function sendBillingNotification(
       const smsApiKey = process.env.SMS_GATEWAY_API_KEY?.trim();
       const smsSenderId = process.env.SMS_SENDER_ID?.trim() || "CodeNextIT";
 
-      if (!smsUrl || !smsApiKey || !input.recipient.trim()) {
+      if (!input.recipient.trim()) {
         outcomeStatus = "SKIPPED";
-        errorMessage = !input.recipient.trim()
-          ? "Missing recipient phone number"
-          : "SMS gateway not configured (set SMS_GATEWAY_URL and SMS_GATEWAY_API_KEY)";
+        errorMessage = "Missing recipient phone number";
+      } else if (!smsUrl || !smsApiKey) {
+        // Do not poison the idempotencyKey while external gateway env vars are unset
+        outcomeStatus = "SKIPPED";
+        persistLog = false;
+        errorMessage = "SMS gateway not configured (set SMS_GATEWAY_URL and SMS_GATEWAY_API_KEY)";
       } else {
         const res = await sendViaHttpAdapter(
           smsUrl,
@@ -158,11 +162,14 @@ export async function sendBillingNotification(
       const emailWebhookUrl = process.env.EMAIL_WEBHOOK_URL?.trim();
       const emailApiKey = process.env.EMAIL_WEBHOOK_API_KEY?.trim();
 
-      if (!emailWebhookUrl || !input.recipient.trim()) {
+      if (!input.recipient.trim()) {
         outcomeStatus = "SKIPPED";
-        errorMessage = !input.recipient.trim()
-          ? "Missing recipient email address"
-          : "Email adapter not configured (set EMAIL_WEBHOOK_URL)";
+        errorMessage = "Missing recipient email address";
+      } else if (!emailWebhookUrl) {
+        // Do not poison the idempotencyKey while external email webhook env var is unset
+        outcomeStatus = "SKIPPED";
+        persistLog = false;
+        errorMessage = "Email adapter not configured (set EMAIL_WEBHOOK_URL)";
       } else {
         const headers: Record<string, string> = emailApiKey
           ? { Authorization: `Bearer ${emailApiKey}` }
@@ -181,11 +188,14 @@ export async function sendBillingNotification(
       const waUrl = process.env.WHATSAPP_WEBHOOK_URL?.trim();
       const waApiKey = process.env.WHATSAPP_WEBHOOK_API_KEY?.trim();
 
-      if (!waUrl || !input.recipient.trim()) {
+      if (!input.recipient.trim()) {
         outcomeStatus = "SKIPPED";
-        errorMessage = !input.recipient.trim()
-          ? "Missing recipient WhatsApp number"
-          : "WhatsApp adapter not configured (set WHATSAPP_WEBHOOK_URL)";
+        errorMessage = "Missing recipient WhatsApp number";
+      } else if (!waUrl) {
+        // Do not poison the idempotencyKey while external WhatsApp webhook env var is unset
+        outcomeStatus = "SKIPPED";
+        persistLog = false;
+        errorMessage = "WhatsApp adapter not configured (set WHATSAPP_WEBHOOK_URL)";
       } else {
         const headers: Record<string, string> = waApiKey
           ? { Authorization: `Bearer ${waApiKey}` }
@@ -202,6 +212,14 @@ export async function sendBillingNotification(
   } catch (err: unknown) {
     outcomeStatus = "FAILED";
     errorMessage = err instanceof Error ? err.message : "Unexpected notification error";
+  }
+
+  if (!persistLog) {
+    return {
+      status: outcomeStatus,
+      alreadySent: false,
+      errorMessage,
+    };
   }
 
   try {

@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import type { InvoiceStatus, PaymentMethod, PaymentSource, VerificationStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireClientPortal, requireModule } from "@/lib/rbac";
 import {
+  addBillingCycle,
   formatDateOnlyIso,
   generateNextInvoiceNumber,
   isPrismaUniqueError,
@@ -13,8 +13,14 @@ import {
   serializeDecimal,
   toMoney,
   toPrismaDecimal,
+  type DbClient,
 } from "@/lib/billing/helpers";
-import { evaluateServiceLicenseState } from "@/lib/billing/license-engine";
+import {
+  evaluateServiceLicenseState,
+  maybeTriggerStatusSyncWebhookForEval,
+  type LicenseEvaluationResult,
+} from "@/lib/billing/license-engine";
+import { revalidateBillingSuite } from "@/lib/billing/revalidate";
 import { fail, formatZodError, handleActionError, ok, type ActionResult } from "./_result";
 
 const INVOICE_STATUS_VALUES = ["DRAFT", "SENT", "PARTIAL", "PAID", "OVERDUE", "VOID"] as const;
@@ -50,9 +56,55 @@ const createManualInvoiceSchema = z.object({
   issueDate: z.string().trim().min(8, "Issue date is required"),
   dueDate: z.string().trim().min(8, "Due date is required"),
   status: z.enum(["DRAFT", "SENT"]).default("SENT"),
+  advanceBillingCycle: z.boolean().optional().default(true),
   notes: z.string().trim().max(5000).optional().nullable(),
   items: z.array(invoiceItemInputSchema).min(1, "At least one invoice line item is required"),
 });
+
+async function tryMatchRecurringCycleRollover(
+  tx: DbClient,
+  params: {
+    service: {
+      id: string;
+      billingType: string;
+      billingCycle: "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY" | null;
+      nextBillingDate: Date | null;
+    } | null;
+    existingIdempotencyKey: string | null;
+    dueDate: Date;
+    status: InvoiceStatus;
+    advanceBillingCycle: boolean;
+  }
+): Promise<{ idempotencyKey: string; nextBillingDate: Date } | null> {
+  const { service, existingIdempotencyKey, dueDate, status, advanceBillingCycle } = params;
+  if (
+    !advanceBillingCycle ||
+    !service ||
+    service.billingType !== "RECURRING" ||
+    !service.billingCycle ||
+    !service.nextBillingDate ||
+    status === "DRAFT" ||
+    existingIdempotencyKey
+  ) {
+    return null;
+  }
+
+  const dueIso = formatDateOnlyIso(dueDate);
+  const nextIso = formatDateOnlyIso(service.nextBillingDate);
+  if (dueIso !== nextIso) return null;
+
+  const candidateKey = `sub_${service.id}_${dueIso.replace(/-/g, "_")}`;
+  const conflict = await tx.invoice.findUnique({
+    where: { idempotencyKey: candidateKey },
+    select: { id: true },
+  });
+  if (conflict) return null;
+
+  return {
+    idempotencyKey: candidateKey,
+    nextBillingDate: addBillingCycle(dueDate, service.billingCycle),
+  };
+}
 
 const updateInvoiceSchema = createManualInvoiceSchema.extend({
   id: z.string().uuid("Invalid invoice ID"),
@@ -359,7 +411,14 @@ export async function getInvoiceDetail(
 
 export async function createManualInvoice(
   rawInput: z.input<typeof createManualInvoiceSchema>
-): Promise<ActionResult<{ id: string; invoiceNumber: string; totalAmount: number }>> {
+): Promise<
+  ActionResult<{
+    id: string;
+    invoiceNumber: string;
+    totalAmount: number;
+    cycleAdvancedTo: string | null;
+  }>
+> {
   try {
     const ctx = await requireModule("finance_invoices");
     const parsed = createManualInvoiceSchema.safeParse(rawInput);
@@ -391,7 +450,13 @@ export async function createManualInvoice(
       return fail("Invoice total amount must be greater than 0.");
     }
 
-    let created: { id: string; invoiceNumber: string; totalAmount: number } | null = null;
+    let created: {
+      id: string;
+      invoiceNumber: string;
+      totalAmount: number;
+      cycleAdvancedTo: string | null;
+      licenseEval: LicenseEvaluationResult | null;
+    } | null = null;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
         created = await prisma.$transaction(async (tx) => {
@@ -400,7 +465,13 @@ export async function createManualInvoice(
             input.serviceId
               ? tx.clientService.findUnique({
                   where: { id: input.serviceId },
-                  select: { id: true, clientId: true },
+                  select: {
+                    id: true,
+                    clientId: true,
+                    billingType: true,
+                    billingCycle: true,
+                    nextBillingDate: true,
+                  },
                 })
               : Promise.resolve(null),
             input.projectId
@@ -419,11 +490,20 @@ export async function createManualInvoice(
             throw new Error("Selected project does not belong to this client.");
           }
 
+          const rollover = await tryMatchRecurringCycleRollover(tx, {
+            service,
+            existingIdempotencyKey: null,
+            dueDate,
+            status: input.status,
+            advanceBillingCycle: input.advanceBillingCycle,
+          });
+
           const invoiceNumber = await generateNextInvoiceNumber(tx, issueDate);
 
           const invoice = await tx.invoice.create({
             data: {
               invoiceNumber,
+              ...(rollover ? { idempotencyKey: rollover.idempotencyKey } : {}),
               clientId: input.clientId,
               serviceId: input.serviceId ?? null,
               projectId: input.projectId ?? null,
@@ -453,11 +533,25 @@ export async function createManualInvoice(
             select: { id: true, invoiceNumber: true },
           });
 
-          if (input.serviceId && input.status === "SENT") {
-            await evaluateServiceLicenseState(input.serviceId, tx);
+          if (rollover && service) {
+            await tx.clientService.update({
+              where: { id: service.id },
+              data: { nextBillingDate: rollover.nextBillingDate },
+            });
           }
 
-          return { id: invoice.id, invoiceNumber: invoice.invoiceNumber, totalAmount };
+          let licenseEval: LicenseEvaluationResult | null = null;
+          if (input.serviceId) {
+            licenseEval = await evaluateServiceLicenseState(input.serviceId, tx);
+          }
+
+          return {
+            id: invoice.id,
+            invoiceNumber: invoice.invoiceNumber,
+            totalAmount,
+            cycleAdvancedTo: rollover ? formatDateOnlyIso(rollover.nextBillingDate) : null,
+            licenseEval,
+          };
         });
         break;
       } catch (err: unknown) {
@@ -467,10 +561,15 @@ export async function createManualInvoice(
     }
     if (!created) return fail("Failed to allocate unique invoice number.");
 
-    revalidatePath("/finance/invoices");
-    revalidatePath("/billing/licenses");
-    revalidatePath("/dashboard");
-    return ok(created);
+    await maybeTriggerStatusSyncWebhookForEval(created.licenseEval);
+
+    revalidateBillingSuite();
+    return ok({
+      id: created.id,
+      invoiceNumber: created.invoiceNumber,
+      totalAmount: created.totalAmount,
+      cycleAdvancedTo: created.cycleAdvancedTo,
+    });
   } catch (err: unknown) {
     return handleActionError(err, "Failed to create invoice.");
   }
@@ -522,18 +621,18 @@ export async function updateInvoiceStatus(
         });
       }
 
+      let licenseEval = null;
       if (inv.serviceId) {
-        await evaluateServiceLicenseState(inv.serviceId, tx);
+        licenseEval = await evaluateServiceLicenseState(inv.serviceId, tx);
       }
 
-      return { id: inv.id, status: inv.status };
+      return { id: inv.id, status: inv.status, licenseEval };
     });
 
-    revalidatePath("/finance/invoices");
-    revalidatePath("/billing/services");
-    revalidatePath("/billing/licenses");
-    revalidatePath("/dashboard");
-    return ok(updated);
+    await maybeTriggerStatusSyncWebhookForEval(updated.licenseEval);
+
+    revalidateBillingSuite([`/finance/invoices/${updated.id}/print`]);
+    return ok({ id: updated.id, status: updated.status });
   } catch (err: unknown) {
     return handleActionError(err, "Failed to update invoice status.");
   }
@@ -541,7 +640,15 @@ export async function updateInvoiceStatus(
 
 export async function updateInvoice(
   rawInput: z.input<typeof updateInvoiceSchema>
-): Promise<ActionResult<{ id: string; invoiceNumber: string; totalAmount: number; status: InvoiceStatus }>> {
+): Promise<
+  ActionResult<{
+    id: string;
+    invoiceNumber: string;
+    totalAmount: number;
+    status: InvoiceStatus;
+    cycleAdvancedTo: string | null;
+  }>
+> {
   try {
     await requireModule("finance_invoices");
     const parsed = updateInvoiceSchema.safeParse(rawInput);
@@ -580,6 +687,7 @@ export async function updateInvoice(
           select: {
             id: true,
             invoiceNumber: true,
+            idempotencyKey: true,
             currency: true,
             status: true,
             paidAmount: true,
@@ -593,7 +701,13 @@ export async function updateInvoice(
         input.serviceId
           ? tx.clientService.findUnique({
               where: { id: input.serviceId },
-              select: { id: true, clientId: true },
+              select: {
+                id: true,
+                clientId: true,
+                billingType: true,
+                billingCycle: true,
+                nextBillingDate: true,
+              },
             })
           : Promise.resolve(null),
         input.projectId
@@ -641,6 +755,14 @@ export async function updateInvoice(
             ? "PARTIAL"
             : input.status;
 
+      const rollover = await tryMatchRecurringCycleRollover(tx, {
+        service,
+        existingIdempotencyKey: existing.idempotencyKey,
+        dueDate,
+        status: nextStatus,
+        advanceBillingCycle: input.advanceBillingCycle,
+      });
+
       await tx.invoiceItem.deleteMany({ where: { invoiceId: existing.id } });
       await tx.invoiceItem.createMany({
         data: computedItems.map((ci) => ({
@@ -656,6 +778,7 @@ export async function updateInvoice(
       const inv = await tx.invoice.update({
         where: { id: existing.id },
         data: {
+          ...(rollover ? { idempotencyKey: rollover.idempotencyKey } : {}),
           clientId: input.clientId,
           serviceId: input.serviceId ?? null,
           ...(input.projectId !== undefined ? { projectId: input.projectId ?? null } : {}),
@@ -675,6 +798,13 @@ export async function updateInvoice(
         select: { id: true, invoiceNumber: true, status: true, serviceId: true },
       });
 
+      if (rollover && service) {
+        await tx.clientService.update({
+          where: { id: service.id },
+          data: { nextBillingDate: rollover.nextBillingDate },
+        });
+      }
+
       if (
         nextStatus === "PAID" &&
         existing.installment &&
@@ -689,8 +819,10 @@ export async function updateInvoice(
       const affectedServices = new Set<string>();
       if (existing.serviceId) affectedServices.add(existing.serviceId);
       if (inv.serviceId) affectedServices.add(inv.serviceId);
+      const licenseEvals: LicenseEvaluationResult[] = [];
       for (const svcId of affectedServices) {
-        await evaluateServiceLicenseState(svcId, tx);
+        const evalRes = await evaluateServiceLicenseState(svcId, tx);
+        if (evalRes) licenseEvals.push(evalRes);
       }
 
       return {
@@ -698,16 +830,23 @@ export async function updateInvoice(
         invoiceNumber: inv.invoiceNumber,
         totalAmount,
         status: inv.status,
+        cycleAdvancedTo: rollover ? formatDateOnlyIso(rollover.nextBillingDate) : null,
+        licenseEvals,
       };
     });
 
-    revalidatePath("/finance/invoices");
-    revalidatePath(`/finance/invoices/${input.id}/print`);
-    revalidatePath("/billing/services");
-    revalidatePath("/billing/licenses");
-    revalidatePath("/portal/invoices");
-    revalidatePath("/dashboard");
-    return ok(updated);
+    for (const evalRes of updated.licenseEvals) {
+      await maybeTriggerStatusSyncWebhookForEval(evalRes);
+    }
+
+    revalidateBillingSuite([`/finance/invoices/${input.id}/print`]);
+    return ok({
+      id: updated.id,
+      invoiceNumber: updated.invoiceNumber,
+      totalAmount: updated.totalAmount,
+      status: updated.status,
+      cycleAdvancedTo: updated.cycleAdvancedTo,
+    });
   } catch (err: unknown) {
     return handleActionError(err, "Failed to update invoice.");
   }

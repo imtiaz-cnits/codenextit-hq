@@ -386,6 +386,11 @@ export function ServiceFormSheet({
                     onChange={setNextBillingDate}
                     placeholder="Select next billing date"
                   />
+                  <p className="text-[11px] text-muted-foreground">
+                    Set any custom due date per client (e.g. 5th, 10th, 15th, or 20th). The
+                    reminder, modal, and auto-lock schedule adapts automatically to that date +
+                    Grace Days.
+                  </p>
                 </div>
               )}
 

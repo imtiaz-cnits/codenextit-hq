@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Banknote, Download, Eye, Pencil, Printer, Receipt } from "lucide-react";
+import { Banknote, Download, Eye, Link2, Pencil, Printer, Receipt } from "lucide-react";
 import type { SerializedInvoiceListItem } from "@/app/actions/invoices";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,7 @@ function invoiceStatusDotClass(status: string): string {
 
 interface InvoicesListProps {
   invoices: SerializedInvoiceListItem[];
+  clientsWithServices?: Set<string>;
   viewMode?: "card" | "list";
   heading?: string;
   downloadingId: string | null;
@@ -65,6 +66,7 @@ interface InvoicesListProps {
 
 export function InvoicesList({
   invoices,
+  clientsWithServices,
   viewMode = "list",
   heading = "All invoices",
   downloadingId,
@@ -114,9 +116,32 @@ export function InvoicesList({
                         )}
                       </div>
                       <p className="text-sm font-semibold truncate">{inv.clientName}</p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {inv.serviceName || inv.title}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        {inv.serviceId && inv.serviceName ? (
+                          <Link
+                            href={`/billing/services?serviceId=${inv.serviceId}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/[0.07] px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/15 transition-colors"
+                          >
+                            <Link2 className="h-2.5 w-2.5" />
+                            {inv.serviceName}
+                          </Link>
+                        ) : (
+                          <>
+                            <span className="text-xs text-muted-foreground truncate">
+                              {inv.title}
+                            </span>
+                            {clientsWithServices?.has(inv.clientId) && inv.status !== "VOID" && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] border-dashed text-amber-600 dark:text-amber-400 border-amber-500/40 px-1.5 py-0"
+                              >
+                                Unlinked
+                              </Badge>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <Badge
@@ -352,8 +377,31 @@ export function InvoicesList({
                         <div className="font-medium text-sm leading-tight truncate max-w-[260px]">
                           {inv.clientName}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate max-w-[260px] mt-0.5">
-                          {inv.serviceName || inv.title}
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5 max-w-[280px]">
+                          {inv.serviceId && inv.serviceName ? (
+                            <Link
+                              href={`/billing/services?serviceId=${inv.serviceId}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/[0.07] px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/15 transition-colors"
+                            >
+                              <Link2 className="h-2.5 w-2.5" />
+                              {inv.serviceName}
+                            </Link>
+                          ) : (
+                            <>
+                              <span className="text-xs text-muted-foreground truncate">
+                                {inv.title}
+                              </span>
+                              {clientsWithServices?.has(inv.clientId) && inv.status !== "VOID" && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] border-dashed text-amber-600 dark:text-amber-400 border-amber-500/40 px-1.5 py-0"
+                                >
+                                  Unlinked
+                                </Badge>
+                              )}
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

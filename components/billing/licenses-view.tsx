@@ -12,6 +12,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeroBanner } from "@/components/ui/page-banner";
@@ -62,15 +63,18 @@ export function LicensesView({
   initialInstances,
   unlinkedServices,
   clients,
+  initialServiceFilter = null,
 }: {
   initialInstances: SerializedSoftwareInstance[];
   unlinkedServices: UnlinkedServiceOption[];
   clients: LicenseClientOption[];
+  initialServiceFilter?: string | null;
 }) {
   const router = useRouter();
   const [instances, setInstances] = useState<SerializedSoftwareInstance[]>(initialInstances);
   const [tab, setTab] = useState<LicenseFilterTab>("all");
   const [search, setSearch] = useState("");
+  const [serviceFilterId, setServiceFilterId] = useState<string | null>(initialServiceFilter);
   const [viewMode, setViewMode] = useState<"card" | "list">("list");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingInstance, setEditingInstance] = useState<SerializedSoftwareInstance | null>(null);
@@ -105,9 +109,15 @@ export function LicensesView({
     return { active, warning, grace, suspended };
   }, [instances]);
 
+  const activeServiceFilter = useMemo(
+    () => (serviceFilterId ? instances.find((i) => i.serviceId === serviceFilterId) ?? null : null),
+    [serviceFilterId, instances]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return instances.filter((inst) => {
+      if (serviceFilterId && inst.serviceId !== serviceFilterId) return false;
       if (tab === "ACTIVE" && inst.status !== "ACTIVE") return false;
       if (tab === "ATTENTION" && inst.status !== "WARNING" && inst.status !== "GRACE") return false;
       if (tab === "SUSPENDED" && inst.status !== "SUSPENDED") return false;
@@ -120,17 +130,29 @@ export function LicensesView({
         inst.licenseKeyPrefix.toLowerCase().includes(q)
       );
     });
-  }, [instances, tab, search]);
+  }, [instances, tab, search, serviceFilterId]);
 
-  const handleSyncNow = async (inst: SerializedSoftwareInstance) => {
+  const handleSyncAndTestWebhook = async (inst: SerializedSoftwareInstance) => {
     setSyncingId(inst.id);
     try {
-      const res = await syncInstanceLicenseNow(inst.id, false);
+      const res = await syncInstanceLicenseNow(inst.id, true);
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
-      toast.success(`Synced ${inst.appName}: ${res.data.evaluation.status}`);
+      const ev = res.data.evaluation;
+      const hook = res.data.unlockWebhookResult;
+      if (hook?.ok) {
+        toast.success(
+          `Synced ${inst.appName} (${ev.status} · ${ev.reminderMode}) — Unlock webhook delivered (HTTP ${hook.statusCode ?? 200}).`
+        );
+      } else if (hook) {
+        toast.warning(
+          `Synced ${inst.appName} (${ev.status} · ${ev.reminderMode}) — Webhook: ${hook.reason ?? `HTTP ${hook.statusCode ?? "failed"}`}.`
+        );
+      } else {
+        toast.success(`Synced ${inst.appName}: ${ev.status} (${ev.reminderMode})`);
+      }
       await refreshInstances();
     } finally {
       setSyncingId(null);
@@ -285,6 +307,29 @@ export function LicensesView({
         </div>
       </div>
 
+      {serviceFilterId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/[0.06] px-3.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground">Filtered by Billing Service:</span>
+            <span className="font-semibold text-primary">
+              {activeServiceFilter?.serviceName ?? "Selected Service"}
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs cursor-pointer"
+            onClick={() => {
+              setServiceFilterId(null);
+              router.replace("/billing/licenses");
+            }}
+          >
+            <X className="h-3.5 w-3.5 mr-1" /> Show All Licenses
+          </Button>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <Card className="bg-card/60 border-border/60 shadow-sm">
           <CardContent className="py-12 text-center space-y-2">
@@ -301,7 +346,7 @@ export function LicensesView({
           viewMode={viewMode}
           syncingId={syncingId}
           onExtendGrace={(inst) => setOverrideTarget(inst)}
-          onSync={(inst) => void handleSyncNow(inst)}
+          onSync={(inst) => void handleSyncAndTestWebhook(inst)}
           onShowGuide={(inst) => setGuideInstance(inst)}
           onConfigure={(inst) => {
             setEditingInstance(inst);
@@ -340,7 +385,7 @@ export function LicensesView({
           if (!isOpen) setGuideInstance(null);
         }}
       >
-        <DialogContent className="max-w-lg rounded-2xl p-5 space-y-3">
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl p-5 space-y-3">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg">
               <Code2 className="h-5 w-5 text-primary" />
@@ -351,19 +396,103 @@ export function LicensesView({
               <strong>{guideInstance?.appName}</strong> ({guideInstance?.appDomain}).
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2.5 text-xs">
-            <div className="rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11px] overflow-x-auto whitespace-pre">
+          <div className="space-y-3 text-xs">
+            <div className="space-y-1.5">
+              <p className="font-semibold text-foreground">
+                1. Status Poll Endpoint (Bearer or X-License-Key)
+              </p>
+              <div className="rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11px] overflow-x-auto whitespace-pre">
 {`GET /api/v1/license/status
 Authorization: Bearer ${guideInstance?.licenseKeyPrefix ?? "CNIT-XXXXXXXX"}-<YOUR_SECRET_KEY>
+# Alternative header: X-License-Key: <FULL_KEY>
 X-App-Domain: ${guideInstance?.appDomain ?? "app.clientdomain.com"}
 X-App-Version: 1.0.0`}
+              </div>
+              <p className="text-muted-foreground">
+                HTTP <code>Cache-Control</code> is capped at <code>private, max-age=300</code> (5
+                min) even when JSON <code>cacheTtlSeconds</code> is higher (<code>7200</code> when{" "}
+                <code>ACTIVE</code>, <code>3600</code> when <code>WARNING</code>,{" "}
+                <code>900</code> when <code>GRACE</code>/<code>SUSPENDED</code>). Always fail-open
+                on HQ network timeouts.
+              </p>
             </div>
-            <p className="text-muted-foreground">
-              Cache the JSON response for <code>cacheTtlSeconds</code> (default 7200s when ACTIVE)
-              and fail-open on HQ network timeout so client apps stay online during temporary HQ
-              maintenance. Block access only when <code>locked === true</code> (
-              <code>status === &quot;SUSPENDED&quot;</code>).
-            </p>
+
+            <div className="space-y-1.5">
+              <p className="font-semibold text-foreground">
+                2. Response Fields &amp; Monthly Payment Policy
+              </p>
+              <div className="rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11px] overflow-x-auto whitespace-pre">
+{`{
+  "valid": true,
+  "status": "ACTIVE | WARNING | GRACE | SUSPENDED",
+  "reminderMode": "NONE | NAVBAR | MODAL | LOCKED",
+  "locked": false,
+  "invoiceNumber": "INV-2027-0001",
+  "dueAmount": 4000,
+  "currency": "BDT",
+  "overdueCount": 0,
+  "daysOverdue": 0,
+  "daysUntilDue": 8,
+  "graceDays": 0,
+  "earliestDueDate": "2027-02-10",
+  "overrideUntil": null,
+  "portalUrl": "https://hq.codenextit.com/portal/invoices",
+  "supportPhone": "+880...",
+  "supportEmail": "billing@codenextit.com",
+  "message": "...",
+  "cacheTtlSeconds": 900
+}`}
+              </div>
+              <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
+                <li>
+                  <code>NONE</code> (<code>ACTIVE</code>): No unpaid balance.
+                </li>
+                <li>
+                  <code>NAVBAR</code> (<code>WARNING</code>, 25th prev month – 1st): Show navbar
+                  banner + notification alert.
+                </li>
+                <li>
+                  <code>MODAL</code> (<code>GRACE</code>, 2nd – 10th or within{" "}
+                  <code>graceDays</code>): Show navbar alert + dashboard modal on every login.
+                </li>
+                <li>
+                  <code>LOCKED</code> (<code>SUSPENDED</code>, 11th+ /{" "}
+                  <code>daysOverdue &gt; graceDays</code>): Block login when{" "}
+                  <code>locked === true</code>.
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="font-semibold text-foreground">
+                3. Instant-Unlock Webhook (HMAC-SHA256 with global{" "}
+                <code>LICENSE_WEBHOOK_SECRET</code>)
+              </p>
+              <div className="rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11px] overflow-x-auto whitespace-pre">
+{`POST ${guideInstance?.webhookUnlockUrl ?? "https://app.clientdomain.com/api/cnit/unlock"}
+Content-Type: application/json
+X-CNIT-Event: license.unlocked
+X-CNIT-Timestamp: <unix_epoch_seconds>
+X-CNIT-Nonce: <32_hex_chars>
+X-CNIT-Signature: sha256=<hmac_sha256(LICENSE_WEBHOOK_SECRET, timestamp + "." + nonce + "." + rawBody)>
+
+{
+  "event": "license.unlocked",
+  "instanceId": "${guideInstance?.id ?? "<uuid>"}",
+  "serviceId": "${guideInstance?.serviceId ?? "<uuid>"}",
+  "appName": "${guideInstance?.appName ?? "Client App"}",
+  "status": "ACTIVE",
+  "locked": false,
+  "timestamp": "2027-02-11T04:15:00.000Z"
+}`}
+              </div>
+              <p className="text-muted-foreground">
+                Verify timestamp skew (e.g. &le; 5 min), reject replayed nonces, compare{" "}
+                <code>X-CNIT-Signature</code> using constant-time HMAC equality over{" "}
+                <code>&quot;timestamp.nonce.rawBody&quot;</code>, then flush your cached license
+                status immediately. Retries once after 500ms on network/5xx errors.
+              </p>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

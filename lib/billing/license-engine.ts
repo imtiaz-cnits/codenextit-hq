@@ -1,6 +1,8 @@
+import crypto from "crypto";
 import type { LicenseStatus } from "@prisma/client";
 import { prisma } from "../prisma";
 import {
+  addDaysToDateOnly,
   diffCalendarDays,
   formatDateOnlyIso,
   getDhakaTodayIso,
@@ -11,6 +13,8 @@ import {
   type DbClient,
 } from "./helpers";
 
+export type ReminderMode = "NONE" | "NAVBAR" | "MODAL" | "LOCKED";
+
 export interface LicenseEvaluationResult {
   instanceId: string | null;
   serviceId: string;
@@ -18,24 +22,33 @@ export interface LicenseEvaluationResult {
   appName: string | null;
   status: LicenseStatus;
   previousStatus: LicenseStatus | null;
+  reminderMode: ReminderMode;
   locked: boolean;
   dueAmount: number;
   currency: string;
   overdueCount: number;
+  earliestInvoiceId: string | null;
+  earliestInvoiceNumber: string | null;
   earliestDueDate: string | null;
+  lockDate: string | null;
+  daysOverdue: number;
+  daysUntilDue: number | null;
+  graceDays: number;
   overrideUntil: string | null;
   customLockMessage: string | null;
   webhookUnlockUrl: string | null;
-  webhookSecretHash: string | null;
 }
+
+export type LicenseWebhookEvent = "license.unlocked" | "license.status_changed";
 
 export interface UnlockWebhookInstance {
   id: string;
   serviceId: string;
   appName: string;
   status: LicenseStatus;
+  reminderMode?: ReminderMode;
   webhookUnlockUrl: string | null;
-  webhookSecretHash: string | null;
+  event?: LicenseWebhookEvent;
 }
 
 export interface UnlockWebhookResult {
@@ -45,15 +58,26 @@ export interface UnlockWebhookResult {
   reason?: string;
 }
 
+export interface EvaluateLicenseOptions {
+  /** When false (e.g. cron ?dryRun=1), computes state transitions without writing to DB. */
+  persist?: boolean;
+}
+
 /**
- * Strictly service-level license state evaluator.
- * Only invoices attached to the specific `serviceId` influence that service's
- * SoftwareInstance lock state (`ACTIVE | WARNING | GRACE | SUSPENDED`).
+ * Strictly service-level license state evaluator operating in Asia/Dhaka calendar dates.
+ * Only unpaid SENT | PARTIAL | OVERDUE invoices attached to `serviceId` affect lock state.
+ *
+ * Universal relative windows (works for ANY custom monthly due day 1–31 + `graceDays`):
+ * - Unpaid invoice with `daysUntilDue >= 9`: WARNING / NAVBAR / locked=false
+ * - `0 <= daysUntilDue <= 8` or `1 <= maxDaysOverdue <= graceDays`: GRACE / MODAL / locked=false
+ * - `maxDaysOverdue > graceDays` (i.e. on/after `lockDate = dueDate + graceDays + 1`): SUSPENDED / LOCKED / locked=true
  */
 export async function evaluateServiceLicenseState(
   serviceId: string,
-  db: DbClient = prisma
+  db: DbClient = prisma,
+  options?: EvaluateLicenseOptions
 ): Promise<LicenseEvaluationResult | null> {
+  const persist = options?.persist ?? true;
   const [service, unpaidInvoices] = await Promise.all([
     db.clientService.findUnique({
       where: { id: serviceId },
@@ -71,7 +95,6 @@ export async function evaluateServiceLicenseState(
             manualOverrideUntil: true,
             customLockMessage: true,
             webhookUnlockUrl: true,
-            webhookSecretHash: true,
           },
         },
       },
@@ -81,9 +104,10 @@ export async function evaluateServiceLicenseState(
         serviceId,
         status: { in: ["SENT", "PARTIAL", "OVERDUE"] },
       },
-      orderBy: { dueDate: "asc" },
+      orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
       select: {
         id: true,
+        invoiceNumber: true,
         totalAmount: true,
         paidAmount: true,
         dueDate: true,
@@ -99,27 +123,31 @@ export async function evaluateServiceLicenseState(
   let dueAmount = 0;
   let overdueCount = 0;
   let maxDaysOverdue = 0;
-  let hasDueWithin3Days = false;
   let earliestDueDate: Date | null = null;
+  let earliestInvoiceId: string | null = null;
+  let earliestInvoiceNumber: string | null = null;
+  let earliestDaysUntilDue: number | null = null;
 
   for (const inv of unpaidInvoices) {
     const remaining = toMoney(toMoney(inv.totalAmount) - toMoney(inv.paidAmount));
     if (remaining <= 0) continue;
 
     dueAmount = toMoney(dueAmount + remaining);
+    const daysUntilDue = diffCalendarDays(inv.dueDate, today);
+
     if (!earliestDueDate || inv.dueDate < earliestDueDate) {
       earliestDueDate = inv.dueDate;
+      earliestInvoiceId = inv.id;
+      earliestInvoiceNumber = inv.invoiceNumber;
+      earliestDaysUntilDue = daysUntilDue;
     }
 
-    const daysUntilDue = diffCalendarDays(inv.dueDate, today);
     if (daysUntilDue < 0) {
       overdueCount += 1;
       const daysOverdue = Math.abs(daysUntilDue);
       if (daysOverdue > maxDaysOverdue) {
         maxDaysOverdue = daysOverdue;
       }
-    } else if (daysUntilDue <= 3) {
-      hasDueWithin3Days = true;
     }
   }
 
@@ -129,35 +157,53 @@ export async function evaluateServiceLicenseState(
   );
 
   let computedStatus: LicenseStatus = "ACTIVE";
+  let reminderMode: ReminderMode = "NONE";
+
   if (dueAmount > 0) {
     if (maxDaysOverdue > service.graceDays) {
       computedStatus = "SUSPENDED";
-    } else if (maxDaysOverdue > 0) {
+      reminderMode = "LOCKED";
+    } else if (
+      maxDaysOverdue >= 1 ||
+      (earliestDaysUntilDue !== null &&
+        earliestDaysUntilDue >= 0 &&
+        earliestDaysUntilDue <= 8)
+    ) {
+      // 9-day modal window ending on dueDate (e.g. 2nd–10th when due is 10th,
+      // 12th–20th when due is 20th) plus any positive grace days after dueDate.
       computedStatus = "GRACE";
-    } else if (hasDueWithin3Days) {
+      reminderMode = "MODAL";
+    } else {
+      // Unpaid invoice already issued with 9+ days remaining before dueDate
       computedStatus = "WARNING";
+      reminderMode = "NAVBAR";
     }
   }
 
-  // Respect service auto-suspend flag: keep ACTIVE or WARNING (never SUSPENDED)
-  if (!service.autoSuspendEnabled) {
-    if (computedStatus === "SUSPENDED" || computedStatus === "GRACE") {
-      computedStatus = hasDueWithin3Days || overdueCount > 0 ? "WARNING" : "ACTIVE";
+  // Respect service auto-suspend flag or active manual grace override:
+  // suppress SUSPENDED lock and downgrade reminderMode to NAVBAR while unpaid balance exists.
+  if (dueAmount > 0 && (!service.autoSuspendEnabled || overrideActive)) {
+    if (computedStatus === "SUSPENDED" || (overrideActive && computedStatus === "GRACE")) {
+      computedStatus = "WARNING";
+      reminderMode = "NAVBAR";
+    } else if (!service.autoSuspendEnabled && computedStatus === "GRACE") {
+      computedStatus = "WARNING";
+      reminderMode = "NAVBAR";
     }
-  }
-
-  // Respect active manual grace override: cap at WARNING (never SUSPENDED)
-  if (overrideActive && (computedStatus === "SUSPENDED" || computedStatus === "GRACE")) {
-    computedStatus = "WARNING";
   }
 
   const previousStatus = instance?.status ?? null;
-  if (instance && instance.status !== computedStatus) {
+  if (persist && instance && instance.status !== computedStatus) {
     await db.softwareInstance.update({
       where: { id: instance.id },
       data: { status: computedStatus },
     });
   }
+
+  const earliestDueDateIso = earliestDueDate ? formatDateOnlyIso(earliestDueDate) : null;
+  const lockDateIso = earliestDueDate
+    ? formatDateOnlyIso(addDaysToDateOnly(earliestDueDate, service.graceDays + 1))
+    : null;
 
   return {
     instanceId: instance?.id ?? null,
@@ -166,24 +212,132 @@ export async function evaluateServiceLicenseState(
     appName: instance?.appName ?? null,
     status: computedStatus,
     previousStatus,
+    reminderMode,
     locked: computedStatus === "SUSPENDED",
     dueAmount,
     currency: service.currency,
     overdueCount,
-    earliestDueDate: earliestDueDate ? formatDateOnlyIso(earliestDueDate) : null,
+    earliestInvoiceId,
+    earliestInvoiceNumber,
+    earliestDueDate: earliestDueDateIso,
+    lockDate: lockDateIso,
+    daysOverdue: maxDaysOverdue,
+    daysUntilDue: earliestDaysUntilDue,
+    graceDays: service.graceDays,
     overrideUntil: instance?.manualOverrideUntil
       ? formatDateOnlyIso(instance.manualOverrideUntil)
       : null,
     customLockMessage: instance?.customLockMessage ?? null,
     webhookUnlockUrl: instance?.webhookUnlockUrl ?? null,
-    webhookSecretHash: instance?.webhookSecretHash ?? null,
   };
+}
+
+export function didTransitionToUnlocked(
+  evaluation: Pick<LicenseEvaluationResult, "instanceId" | "previousStatus" | "status"> | null
+): boolean {
+  return Boolean(
+    evaluation &&
+      evaluation.instanceId &&
+      (evaluation.previousStatus === "SUSPENDED" || evaluation.previousStatus === "GRACE") &&
+      (evaluation.status === "ACTIVE" || evaluation.status === "WARNING")
+  );
+}
+
+/**
+ * Fires the signed cache-refresh webhook only when an instance actually transitioned
+ * out of `SUSPENDED` / `GRACE` into `ACTIVE` / `WARNING`.
+ */
+export async function maybeTriggerUnlockWebhookForEval(
+  evaluation: LicenseEvaluationResult | null
+): Promise<UnlockWebhookResult | null> {
+  if (!evaluation || !didTransitionToUnlocked(evaluation) || !evaluation.instanceId) {
+    return null;
+  }
+  return triggerLicenseUnlockWebhook({
+    id: evaluation.instanceId,
+    serviceId: evaluation.serviceId,
+    appName: evaluation.appName ?? evaluation.serviceName,
+    status: evaluation.status,
+    reminderMode: evaluation.reminderMode,
+    webhookUnlockUrl: evaluation.webhookUnlockUrl,
+    event: "license.unlocked",
+  });
+}
+
+/**
+ * Fires the signed zero-trust cache-refresh webhook whenever a SoftwareInstance's
+ * status changes in ANY direction (ACTIVE ↔ WARNING ↔ GRACE ↔ SUSPENDED) so
+ * connected client apps immediately re-fetch live truth from `/api/v1/license/status`.
+ */
+export async function maybeTriggerStatusSyncWebhookForEval(
+  evaluation: LicenseEvaluationResult | null
+): Promise<UnlockWebhookResult | null> {
+  if (
+    !evaluation ||
+    !evaluation.instanceId ||
+    evaluation.previousStatus === null ||
+    evaluation.previousStatus === evaluation.status ||
+    !evaluation.webhookUnlockUrl
+  ) {
+    return null;
+  }
+  const event: LicenseWebhookEvent = evaluation.locked
+    ? "license.status_changed"
+    : evaluation.previousStatus === "SUSPENDED" || evaluation.previousStatus === "GRACE"
+      ? "license.unlocked"
+      : "license.status_changed";
+  return triggerLicenseUnlockWebhook({
+    id: evaluation.instanceId,
+    serviceId: evaluation.serviceId,
+    appName: evaluation.appName ?? evaluation.serviceName,
+    status: evaluation.status,
+    reminderMode: evaluation.reminderMode,
+    webhookUnlockUrl: evaluation.webhookUnlockUrl,
+    event,
+  });
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function postUnlockOnce(
+  safeUrl: string,
+  payload: string,
+  headers: Record<string, string>
+): Promise<{ ok: boolean; statusCode?: number; retryable: boolean; reason?: string }> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(safeUrl, {
+      method: "POST",
+      headers,
+      body: payload,
+      signal: controller.signal,
+    });
+    return {
+      ok: res.ok,
+      statusCode: res.status,
+      retryable: res.status >= 500,
+      ...(res.ok ? {} : { reason: `http_${res.status}` }),
+    };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "webhook_request_failed";
+    return {
+      ok: false,
+      retryable: true,
+      reason: message,
+    };
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 /**
  * Non-blocking signed POST to the client application's unlock webhook
- * so it flushes cached lock state immediately upon payment settlement.
- * Never throws if the remote endpoint times out or fails.
+ * so it flushes cached lock state immediately upon payment settlement or override.
+ * Signs `${timestamp}.${nonce}.${rawJsonBody}` using global `LICENSE_WEBHOOK_SECRET`.
+ * Retries once after 500ms on network error or 5xx responses only. Never throws.
  */
 export async function triggerLicenseUnlockWebhook(
   instance: UnlockWebhookInstance
@@ -203,16 +357,6 @@ export async function triggerLicenseUnlockWebhook(
     };
   }
 
-  const payload = JSON.stringify({
-    event: "license.unlocked",
-    instanceId: instance.id,
-    serviceId: instance.serviceId,
-    appName: instance.appName,
-    status: instance.status,
-    locked: instance.status === "SUSPENDED",
-    timestamp: new Date().toISOString(),
-  });
-
   const signingSecret = process.env.LICENSE_WEBHOOK_SECRET?.trim();
   if (!signingSecret) {
     console.warn(
@@ -224,45 +368,47 @@ export async function triggerLicenseUnlockWebhook(
       reason: "no_license_webhook_secret",
     };
   }
-  const signature = `sha256=${hmacSha256Hex(signingSecret, payload)}`;
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const event: LicenseWebhookEvent =
+    instance.event ?? (instance.status === "SUSPENDED" ? "license.status_changed" : "license.unlocked");
+  const payload = JSON.stringify({
+    event,
+    instanceId: instance.id,
+    serviceId: instance.serviceId,
+    appName: instance.appName,
+    status: instance.status,
+    ...(instance.reminderMode ? { reminderMode: instance.reminderMode } : {}),
+    locked: instance.status === "SUSPENDED",
+    timestamp: new Date().toISOString(),
+  });
 
-  try {
-    const res = await fetch(safeUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CNIT-Signature": signature,
-        "X-CNIT-Event": "license.unlocked",
-      },
-      body: payload,
-      signal: controller.signal,
-    });
+  const signature = `sha256=${hmacSha256Hex(signingSecret, `${timestamp}.${nonce}.${payload}`)}`;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-CNIT-Event": event,
+    "X-CNIT-Timestamp": timestamp,
+    "X-CNIT-Nonce": nonce,
+    "X-CNIT-Signature": signature,
+  };
 
-    if (!res.ok) {
-      console.warn(
-        `[license-unlock-webhook] Non-OK response (${res.status}) from ${safeUrl} for instance ${instance.id}`
-      );
-    }
-
-    return {
-      triggered: true,
-      ok: res.ok,
-      statusCode: res.status,
-    };
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "webhook_request_failed";
-    console.warn(
-      `[license-unlock-webhook] Failed calling ${safeUrl} for instance ${instance.id}: ${message}`
-    );
-    return {
-      triggered: true,
-      ok: false,
-      reason: message,
-    };
-  } finally {
-    clearTimeout(timeoutId);
+  let attemptResult = await postUnlockOnce(safeUrl, payload, headers);
+  if (!attemptResult.ok && attemptResult.retryable) {
+    await sleep(500);
+    attemptResult = await postUnlockOnce(safeUrl, payload, headers);
   }
+
+  if (!attemptResult.ok) {
+    console.warn(
+      `[license-unlock-webhook] Failed calling ${safeUrl} for instance ${instance.id}: ${attemptResult.reason ?? `HTTP ${attemptResult.statusCode ?? "unknown"}`}`
+    );
+  }
+
+  return {
+    triggered: true,
+    ok: attemptResult.ok,
+    ...(attemptResult.statusCode !== undefined ? { statusCode: attemptResult.statusCode } : {}),
+    ...(attemptResult.reason ? { reason: attemptResult.reason } : {}),
+  };
 }

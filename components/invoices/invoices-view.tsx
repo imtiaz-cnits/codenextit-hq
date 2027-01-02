@@ -71,6 +71,7 @@ export function InvoicesView({
   services,
   lineItemSuggestions = [],
   branding,
+  initialServiceFilter = null,
 }: {
   initialInvoices: SerializedInvoiceListItem[];
   initialPendingPayments: SerializedPendingPayment[];
@@ -78,6 +79,7 @@ export function InvoicesView({
   services: InvoiceServiceOption[];
   lineItemSuggestions?: InvoiceLineItemSuggestion[];
   branding?: WorkspaceBrandingInfo;
+  initialServiceFilter?: string | null;
 }) {
   const router = useRouter();
   const [invoices, setInvoices] = useState<SerializedInvoiceListItem[]>(initialInvoices);
@@ -85,6 +87,7 @@ export function InvoicesView({
     useState<SerializedPendingPayment[]>(initialPendingPayments);
   const [tab, setTab] = useState<InvoiceTab>("all");
   const [search, setSearch] = useState("");
+  const [serviceFilterId, setServiceFilterId] = useState<string | null>(initialServiceFilter);
   const [viewMode, setViewMode] = useState<"card" | "list">("list");
   const [createOpen, setCreateOpen] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<SerializedInvoiceDetail | null>(null);
@@ -184,9 +187,20 @@ export function InvoicesView({
     { value: "draft_void", label: "Draft & Void", count: kpis.draftVoidCount, icon: Archive },
   ];
 
+  const clientsWithServices = useMemo(
+    () => new Set(services.map((s) => s.clientId)),
+    [services]
+  );
+
+  const activeServiceFilter = useMemo(
+    () => (serviceFilterId ? services.find((s) => s.id === serviceFilterId) ?? null : null),
+    [serviceFilterId, services]
+  );
+
   const filteredInvoices = useMemo(() => {
     const q = search.trim().toLowerCase();
     return invoices.filter((inv) => {
+      if (serviceFilterId && inv.serviceId !== serviceFilterId) return false;
       if (tab === "unpaid" && inv.status !== "SENT" && inv.status !== "PARTIAL") return false;
       if (tab === "overdue" && inv.status !== "OVERDUE") return false;
       if (tab === "paid" && inv.status !== "PAID") return false;
@@ -199,7 +213,7 @@ export function InvoicesView({
         (inv.serviceName ?? "").toLowerCase().includes(q)
       );
     });
-  }, [invoices, tab, search]);
+  }, [invoices, tab, search, serviceFilterId]);
 
   const handleQuickPdf = async (invoiceId: string, kind: "invoice" | "receipt") => {
     setDownloadingId(invoiceId);
@@ -556,6 +570,33 @@ export function InvoicesView({
         )}
       </div>
 
+      {/* Active Service Filter Pill */}
+      {serviceFilterId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/[0.06] px-3.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground">Filtered by Billing Service:</span>
+            <Link
+              href={`/billing/services?serviceId=${serviceFilterId}`}
+              className="font-semibold text-primary hover:underline"
+            >
+              {activeServiceFilter?.name ?? "Selected Service"}
+            </Link>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs cursor-pointer"
+            onClick={() => {
+              setServiceFilterId(null);
+              router.replace("/finance/invoices");
+            }}
+          >
+            <X className="h-3.5 w-3.5 mr-1" /> Clear Filter
+          </Button>
+        </div>
+      )}
+
       {/* Main Content */}
       {tab === "pending_proofs" ? (
         <PendingPaymentsPanel
@@ -577,6 +618,7 @@ export function InvoicesView({
       ) : (
         <InvoicesList
           invoices={filteredInvoices}
+          clientsWithServices={clientsWithServices}
           viewMode={viewMode}
           heading={TAB_HEADINGS[tab]}
           downloadingId={downloadingId}

@@ -88,12 +88,24 @@ export function ServicesList({
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-border/50 text-xs">
                 <div>
                   <p className="text-[10px] text-muted-foreground">Amount</p>
                   <p className="font-mono font-semibold">
                     {formatCurrency(svc.amount, svc.currency)}
                   </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Due</p>
+                  <Link
+                    href={`/finance/invoices?serviceId=${svc.id}`}
+                    className={cn(
+                      "font-mono font-semibold hover:underline",
+                      svc.dueAmount > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground"
+                    )}
+                  >
+                    {formatCurrency(svc.dueAmount, svc.currency)}
+                  </Link>
                 </div>
                 <div>
                   <p className="text-[10px] text-muted-foreground">Schedule</p>
@@ -102,15 +114,17 @@ export function ServicesList({
                 <div className="text-right">
                   <p className="text-[10px] text-muted-foreground">License</p>
                   {svc.softwareInstance ? (
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "text-[10px]",
-                        licenseBadgeClass(svc.softwareInstance.status)
-                      )}
-                    >
-                      {svc.softwareInstance.status}
-                    </Badge>
+                    <Link href={`/billing/licenses?serviceId=${svc.id}`}>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-[10px] cursor-pointer",
+                          licenseBadgeClass(svc.softwareInstance.status)
+                        )}
+                      >
+                        {svc.softwareInstance.status}
+                      </Badge>
+                    </Link>
                   ) : (
                     <span className="text-muted-foreground">Unlinked</span>
                   )}
@@ -127,41 +141,42 @@ export function ServicesList({
                   >
                     <ListChecks className="h-3.5 w-3.5 mr-1" /> Installments
                   </Button>
-                ) : svc.latestInvoice ? (
+                ) : (
                   <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-xs cursor-pointer"
+                      onClick={() => onGenerateInvoice(svc)}
+                    >
+                      <Receipt className="h-3.5 w-3.5 mr-1" /> Invoice Now
+                    </Button>
                     <Button
                       variant="outline"
                       size="sm"
                       asChild
                       className="h-7 px-2.5 text-xs border-primary/25 text-primary hover:bg-primary/10 cursor-pointer"
                     >
-                      <Link href={`/finance/invoices/${svc.latestInvoice.id}/print`}>
-                        <Receipt className="h-3.5 w-3.5 mr-1" /> View Invoice
+                      <Link href={`/finance/invoices?serviceId=${svc.id}`}>
+                        Invoices ({svc.invoicesCount})
                       </Link>
                     </Button>
-                    {svc.latestInvoice.dueAmount > 0 && svc.latestInvoice.status !== "PAID" && (
-                      <Button
-                        size="sm"
-                        asChild
-                        className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                      >
-                        <Link
-                          href={`/finance/invoices/${svc.latestInvoice.id}/print?template=official_receipt&pay=1`}
+                    {svc.latestInvoice &&
+                      svc.latestInvoice.dueAmount > 0 &&
+                      svc.latestInvoice.status !== "PAID" && (
+                        <Button
+                          size="sm"
+                          asChild
+                          className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                         >
-                          <Banknote className="h-3.5 w-3.5 mr-1" /> Pay
-                        </Link>
-                      </Button>
-                    )}
+                          <Link
+                            href={`/finance/invoices/${svc.latestInvoice.id}/print?template=official_receipt&pay=1`}
+                          >
+                            <Banknote className="h-3.5 w-3.5 mr-1" /> Pay
+                          </Link>
+                        </Button>
+                      )}
                   </>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2.5 text-xs cursor-pointer"
-                    onClick={() => onGenerateInvoice(svc)}
-                  >
-                    <Receipt className="h-3.5 w-3.5 mr-1" /> Invoice Now
-                  </Button>
                 )}
                 <Button
                   variant="ghost"
@@ -172,7 +187,7 @@ export function ServicesList({
                   <Edit className="h-3.5 w-3.5 mr-1" /> Edit
                 </Button>
                 <Button variant="ghost" size="sm" asChild className="h-7 px-2 text-xs">
-                  <Link href="/billing/licenses">
+                  <Link href={`/billing/licenses?serviceId=${svc.id}`}>
                     <KeyRound className="h-3.5 w-3.5" />
                   </Link>
                 </Button>
@@ -207,6 +222,9 @@ export function ServicesList({
               </TableHead>
               <TableHead className="text-right text-[10px] font-semibold uppercase tracking-wider">
                 Amount
+              </TableHead>
+              <TableHead className="text-right text-[10px] font-semibold uppercase tracking-wider">
+                Due
               </TableHead>
               <TableHead className="text-[10px] font-semibold uppercase tracking-wider">
                 Next Billing / Progress
@@ -244,6 +262,18 @@ export function ServicesList({
                 <TableCell className="text-right font-mono text-xs font-semibold whitespace-nowrap">
                   {formatCurrency(svc.amount, svc.currency)}
                 </TableCell>
+                <TableCell className="text-right font-mono text-xs font-semibold whitespace-nowrap">
+                  <Link
+                    href={`/finance/invoices?serviceId=${svc.id}`}
+                    className={cn(
+                      "hover:underline",
+                      svc.dueAmount > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground"
+                    )}
+                    title="View linked invoices for this service"
+                  >
+                    {formatCurrency(svc.dueAmount, svc.currency)}
+                  </Link>
+                </TableCell>
                 <TableCell className="text-xs whitespace-nowrap">
                   {renderScheduleText(svc)}
                 </TableCell>
@@ -252,7 +282,7 @@ export function ServicesList({
                 </TableCell>
                 <TableCell>
                   {svc.softwareInstance ? (
-                    <Link href="/billing/licenses">
+                    <Link href={`/billing/licenses?serviceId=${svc.id}`}>
                       <Badge
                         variant="outline"
                         className={cn(
@@ -278,41 +308,42 @@ export function ServicesList({
                       >
                         <ListChecks className="h-3.5 w-3.5 mr-1" /> Schedule
                       </Button>
-                    ) : svc.latestInvoice ? (
+                    ) : (
                       <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-xs cursor-pointer"
+                          onClick={() => onGenerateInvoice(svc)}
+                        >
+                          <Receipt className="h-3.5 w-3.5 mr-1" /> Invoice Now
+                        </Button>
                         <Button
                           variant="outline"
                           size="sm"
                           asChild
                           className="h-7 px-2 text-xs border-primary/25 text-primary hover:bg-primary/10 cursor-pointer"
                         >
-                          <Link href={`/finance/invoices/${svc.latestInvoice.id}/print`}>
-                            <Receipt className="h-3.5 w-3.5 mr-1" /> View Invoice
+                          <Link href={`/finance/invoices?serviceId=${svc.id}`}>
+                            Invoices ({svc.invoicesCount})
                           </Link>
                         </Button>
-                        {svc.latestInvoice.dueAmount > 0 && svc.latestInvoice.status !== "PAID" && (
-                          <Button
-                            size="sm"
-                            asChild
-                            className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                          >
-                            <Link
-                              href={`/finance/invoices/${svc.latestInvoice.id}/print?template=official_receipt&pay=1`}
+                        {svc.latestInvoice &&
+                          svc.latestInvoice.dueAmount > 0 &&
+                          svc.latestInvoice.status !== "PAID" && (
+                            <Button
+                              size="sm"
+                              asChild
+                              className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                             >
-                              <Banknote className="h-3.5 w-3.5 mr-1" /> Pay
-                            </Link>
-                          </Button>
-                        )}
+                              <Link
+                                href={`/finance/invoices/${svc.latestInvoice.id}/print?template=official_receipt&pay=1`}
+                              >
+                                <Banknote className="h-3.5 w-3.5 mr-1" /> Pay
+                              </Link>
+                            </Button>
+                          )}
                       </>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2 text-xs cursor-pointer"
-                        onClick={() => onGenerateInvoice(svc)}
-                      >
-                        <Receipt className="h-3.5 w-3.5 mr-1" /> Invoice
-                      </Button>
                     )}
                     <Button
                       variant="ghost"
@@ -330,7 +361,7 @@ export function ServicesList({
                       asChild
                       aria-label="Manage software license"
                     >
-                      <Link href="/billing/licenses">
+                      <Link href={`/billing/licenses?serviceId=${svc.id}`}>
                         <KeyRound className="h-4 w-4" />
                       </Link>
                     </Button>

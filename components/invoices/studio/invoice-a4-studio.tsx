@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -267,12 +267,23 @@ export interface StudioClientWorkItem {
   amount: number | null;
 }
 
+export interface StudioBillingServiceOption {
+  id: string;
+  clientId: string;
+  name: string;
+  billingType: string;
+  billingCycle: string | null;
+  amount: number;
+  nextBillingDate: string | null;
+}
+
 interface InvoiceA4StudioProps {
   detail: SerializedInvoiceDetail | null;
   branding: WorkspaceBrandingInfo;
   dueInvoices: DueStudioInvoiceOption[];
   studioClients?: StudioClientOption[];
   clientWorkItems?: StudioClientWorkItem[];
+  billingServices?: StudioBillingServiceOption[];
   initialTemplate?: string | null;
   mode?: "invoice" | "quotation";
   autoOpenPayment?: boolean;
@@ -308,6 +319,7 @@ export function InvoiceA4Studio({
   dueInvoices,
   studioClients = [],
   clientWorkItems = [],
+  billingServices = [],
   initialTemplate = null,
   mode = "invoice",
   autoOpenPayment = false,
@@ -330,6 +342,9 @@ export function InvoiceA4Studio({
   );
   const [selectedClientId, setSelectedClientId] = useState<string>(
     initialDetail?.clientId || "__blank"
+  );
+  const [selectedServiceId, setSelectedServiceId] = useState<string>(
+    initialDetail?.serviceId || "__none"
   );
   const [selectedWorkKey, setSelectedWorkKey] = useState<string>(
     initialDetail ? `${isQuote ? "quote" : "invoice"}:${initialDetail.id}` : ""
@@ -1084,8 +1099,17 @@ export function InvoiceA4Studio({
     }
   };
 
+  const activeClientServices = useMemo(
+    () =>
+      selectedClientId && selectedClientId !== "__blank"
+        ? billingServices.filter((s) => s.clientId === selectedClientId)
+        : [],
+    [billingServices, selectedClientId]
+  );
+
   const handleSelectClient = async (clientId: string) => {
     setSelectedClientId(clientId);
+    setSelectedServiceId("__none");
     setSelectedWorkKey("");
     if (clientId === "__blank") {
       await handleSelectClientInvoice("__blank");
@@ -1127,6 +1151,7 @@ export function InvoiceA4Studio({
   const handleSelectClientInvoice = async (invoiceId: string) => {
     if (invoiceId === "__blank") {
       setSelectedDetail(null);
+      setSelectedServiceId("__none");
       const freshBlank = buildBlankStudioDraft(branding, draft.templateId);
       const cleared: InvoiceStudioDraft = {
         ...freshBlank,
@@ -1162,6 +1187,7 @@ export function InvoiceA4Studio({
         return;
       }
       setSelectedDetail(res.data);
+      setSelectedServiceId(res.data.serviceId || "__none");
       const loadedDraft = buildInitialStudioDraft(res.data, branding, null);
       setDraft(loadedDraft);
       hydratedKeyRef.current = `cnit-invoice-studio-${res.data.id}`;
@@ -1509,7 +1535,7 @@ export function InvoiceA4Studio({
         const res = await updateInvoice({
           id: selectedDetail.id,
           clientId: resolvedClientId,
-          serviceId: selectedDetail.serviceId || null,
+          serviceId: selectedServiceId === "__none" ? null : selectedServiceId,
           title: cleanTitle,
           currency,
           discount: 0,
@@ -1517,6 +1543,7 @@ export function InvoiceA4Studio({
           issueDate,
           dueDate,
           status: selectedDetail.status === "DRAFT" ? "DRAFT" : "SENT",
+          advanceBillingCycle: true,
           notes: draft.thankYouText || null,
           items,
         });
@@ -1524,10 +1551,14 @@ export function InvoiceA4Studio({
           toast.error(res.error);
           return;
         }
-        toast.success(`Invoice ${res.data.invoiceNumber} updated!`);
+        const cycleNote = res.data.cycleAdvancedTo
+          ? ` Next billing advanced to ${res.data.cycleAdvancedTo}.`
+          : "";
+        toast.success(`Invoice ${res.data.invoiceNumber} updated!${cycleNote}`);
       } else {
         const res = await createManualInvoice({
           clientId: resolvedClientId,
+          serviceId: selectedServiceId === "__none" ? null : selectedServiceId,
           title: cleanTitle,
           currency,
           discount: 0,
@@ -1535,6 +1566,7 @@ export function InvoiceA4Studio({
           issueDate,
           dueDate,
           status: "SENT",
+          advanceBillingCycle: true,
           notes: draft.thankYouText || null,
           items,
         });
@@ -1545,10 +1577,14 @@ export function InvoiceA4Studio({
         const detailRes = await getInvoiceDetail(res.data.id);
         if (detailRes.ok) {
           setSelectedDetail(detailRes.data);
+          setSelectedServiceId(detailRes.data.serviceId || "__none");
           setSelectedWorkKey(`invoice:${detailRes.data.id}`);
         }
         patchDraft({ invoiceNoValue: res.data.invoiceNumber });
-        toast.success(`Saved invoice ${res.data.invoiceNumber} to Invoices table!`);
+        const cycleNote = res.data.cycleAdvancedTo
+          ? ` Next billing advanced to ${res.data.cycleAdvancedTo}.`
+          : "";
+        toast.success(`Saved invoice ${res.data.invoiceNumber} to Invoices table!${cycleNote}`);
       }
       router.refresh();
     } finally {
@@ -2047,6 +2083,38 @@ export function InvoiceA4Studio({
                           </SelectItem>
                         );
                       })}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              {!isQuote && studioClients.length > 0 && selectedClientId !== "__blank" && (
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="studio-billing-service"
+                    className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                  >
+                    Linked Billing Service (Kill-Switch)
+                  </Label>
+                  <Select
+                    value={selectedServiceId}
+                    onValueChange={setSelectedServiceId}
+                  >
+                    <SelectTrigger
+                      id="studio-billing-service"
+                      className="h-9 rounded-xl w-full bg-background/80 text-xs font-medium"
+                    >
+                      <SelectValue placeholder="None — Standalone Invoice" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="__none" className="cursor-pointer">
+                        None — Standalone Invoice
+                      </SelectItem>
+                      {activeClientServices.map((svc) => (
+                        <SelectItem key={svc.id} value={svc.id} className="cursor-pointer">
+                          {svc.name}
+                          {svc.nextBillingDate ? ` (Next: ${svc.nextBillingDate})` : ""}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

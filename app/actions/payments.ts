@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateBillingSuite } from "@/lib/billing/revalidate";
 import type { PaymentMethod, PaymentSource, VerificationStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -164,12 +164,7 @@ export async function recordAdminPayment(
 
     const settlement = await runPostSettlementEffects(txOutcome);
 
-    revalidatePath("/finance/invoices");
-    revalidatePath("/finance/transactions");
-    revalidatePath("/billing/services");
-    revalidatePath("/billing/licenses");
-    revalidatePath("/portal/invoices");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite(["/finance/transactions"]);
     return ok(settlement);
   } catch (err: unknown) {
     if (err instanceof PaymentValidationError) {
@@ -301,9 +296,7 @@ export async function submitClientPaymentProof(
       inAppType: "info",
     });
 
-    revalidatePath("/portal/invoices");
-    revalidatePath("/finance/invoices");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite();
 
     return ok({
       paymentId: payment.id,
@@ -325,12 +318,7 @@ export async function approveClientPayment(
 
     const settlement = await settleVerifiedPayment(idCheck.data, ctx.userId);
 
-    revalidatePath("/finance/invoices");
-    revalidatePath("/finance/transactions");
-    revalidatePath("/billing/services");
-    revalidatePath("/billing/licenses");
-    revalidatePath("/portal/invoices");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite(["/finance/transactions"]);
     return ok(settlement);
   } catch (err: unknown) {
     if (err instanceof PaymentValidationError) {
@@ -374,9 +362,7 @@ export async function rejectClientPayment(
       return fail("Payment has already been rejected.");
     }
 
-    revalidatePath("/finance/invoices");
-    revalidatePath("/portal/invoices");
-    revalidatePath("/dashboard");
+    revalidateBillingSuite();
     return ok({
       paymentId: parsed.data.paymentId,
       verificationStatus: "REJECTED",

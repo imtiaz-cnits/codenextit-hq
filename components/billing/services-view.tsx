@@ -10,6 +10,7 @@ import {
   Repeat,
   Search,
   ShieldCheck,
+  X,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -66,14 +67,17 @@ function normalizeMonthlyValue(svc: SerializedClientService): number {
 export function ServicesView({
   initialServices,
   clients,
+  initialServiceFilter = null,
 }: {
   initialServices: SerializedClientService[];
   clients: ClientOption[];
+  initialServiceFilter?: string | null;
 }) {
   const router = useRouter();
   const [services, setServices] = useState<SerializedClientService[]>(initialServices);
   const [tab, setTab] = useState<BillingFilterTab>("all");
   const [search, setSearch] = useState("");
+  const [serviceFilterId, setServiceFilterId] = useState<string | null>(initialServiceFilter);
   const [viewMode, setViewMode] = useState<"card" | "list">("list");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingService, setEditingService] = useState<SerializedClientService | null>(null);
@@ -93,9 +97,15 @@ export function ServicesView({
 
   const existingServiceTypes = useMemo(() => services.map((s) => s.serviceType), [services]);
 
+  const activeServiceFilter = useMemo(
+    () => (serviceFilterId ? services.find((s) => s.id === serviceFilterId) ?? null : null),
+    [serviceFilterId, services]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return services.filter((s) => {
+      if (serviceFilterId && s.id !== serviceFilterId) return false;
       if (tab !== "all" && s.billingType !== tab) return false;
       if (!q) return true;
       return (
@@ -104,7 +114,7 @@ export function ServicesView({
         s.serviceType.toLowerCase().includes(q)
       );
     });
-  }, [services, tab, search]);
+  }, [services, tab, search, serviceFilterId]);
 
   const kpis = useMemo(() => {
     const activeCount = services.filter((s) => s.status === "ACTIVE").length;
@@ -272,6 +282,29 @@ export function ServicesView({
           </div>
         </div>
       </div>
+
+      {serviceFilterId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/[0.06] px-3.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground">Showing service:</span>
+            <span className="font-semibold text-primary">
+              {activeServiceFilter?.name ?? "Selected Service"}
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs cursor-pointer"
+            onClick={() => {
+              setServiceFilterId(null);
+              router.replace("/billing/services");
+            }}
+          >
+            <X className="h-3.5 w-3.5 mr-1" /> Show All Services
+          </Button>
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <Card className="bg-card/60 border-border/60 shadow-sm">

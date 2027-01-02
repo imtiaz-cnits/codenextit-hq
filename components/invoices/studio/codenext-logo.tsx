@@ -54,6 +54,7 @@ export function CodeNextIconMark({ accentColor, className, style }: CodeNextIcon
 interface CodeNextInvoiceLogoProps {
   headerHex: string;
   className?: string;
+  variant?: "default" | "blue";
 }
 
 /**
@@ -93,14 +94,19 @@ const LONG_BRACKET_BR = "M787.3 97.1001H773.8V94.8001H785V83.6001H787.3V97.1001Z
 const LONG_BRACKET_BL = "M727.5 97.1001H714V83.6001H716.3V94.8001H727.5V97.1001Z";
 const LONG_BRACKET_TR = "M787.3 37.3H785V26.1H773.8V23.8H787.3V37.3Z";
 
-export function CodeNextInvoiceLogo({ headerHex, className }: CodeNextInvoiceLogoProps) {
+export function CodeNextInvoiceLogo({
+  headerHex,
+  className,
+  variant = "default",
+}: CodeNextInvoiceLogoProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const isLightHeader = getLuminance(headerHex) > 0.72;
   const accentGradId = `cn-long-accent-${uid}`;
+  const isBlue = variant === "blue";
 
   const codeFill = isLightHeader ? `url(#${accentGradId})` : "#FFFFFF";
-  const nextFill = isLightHeader ? "#0F172A" : "#FFFFFF";
-  const itPrimaryFill = isLightHeader ? "#0F172A" : "#FFFFFF";
+  const nextFill = isLightHeader ? (isBlue ? "currentColor" : "#0F172A") : "#FFFFFF";
+  const itPrimaryFill = isLightHeader ? (isBlue ? "currentColor" : "#0F172A") : "#FFFFFF";
   const itAccentFill = isLightHeader ? `url(#${accentGradId})` : "rgba(255, 255, 255, 0.9)";
 
   return (
@@ -113,9 +119,19 @@ export function CodeNextInvoiceLogo({ headerHex, className }: CodeNextInvoiceLog
       aria-label="CodeNext IT"
     >
       <defs>
-        <linearGradient id={accentGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#B80009" />
-          <stop offset="100%" stopColor="#FF001F" />
+        <linearGradient id={accentGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          {isBlue ? (
+            <>
+              <stop offset="0%" stopColor="#1D4ED8" />
+              <stop offset="55%" stopColor="#2563EB" />
+              <stop offset="100%" stopColor="#4F46E5" />
+            </>
+          ) : (
+            <>
+              <stop offset="0%" stopColor="#B80009" />
+              <stop offset="100%" stopColor="#FF001F" />
+            </>
+          )}
         </linearGradient>
       </defs>
 

@@ -376,7 +376,17 @@ export function InvoiceDetailSheet({
                   )}
                   {(detail.serviceName || detail.installment) && (
                     <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {detail.serviceName && (
+                      {detail.serviceName && detail.serviceId && (
+                        <Link href={`/billing/services?serviceId=${detail.serviceId}`}>
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] rounded-full bg-primary/[0.07] text-primary border-primary/25 hover:bg-primary/15 transition-colors cursor-pointer"
+                          >
+                            Service: {detail.serviceName}
+                          </Badge>
+                        </Link>
+                      )}
+                      {detail.serviceName && !detail.serviceId && (
                         <Badge variant="outline" className="text-[10px] rounded-full bg-background/70">
                           Service: {detail.serviceName}
                         </Badge>

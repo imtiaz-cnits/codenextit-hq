@@ -10,8 +10,9 @@ import {
   type DbClient,
 } from "./helpers";
 import {
+  didTransitionToUnlocked,
   evaluateServiceLicenseState,
-  triggerLicenseUnlockWebhook,
+  maybeTriggerStatusSyncWebhookForEval,
   type LicenseEvaluationResult,
   type UnlockWebhookResult,
 } from "./license-engine";
@@ -103,23 +104,18 @@ async function finalizePostCommitUnlock(
 ): Promise<PaymentSettlementResult> {
   let unlockWebhookResult: UnlockWebhookResult | null = null;
   const licenseEval = txOutcome.licenseEval;
-  const transitionedToUnlocked = Boolean(
+  const transitionedToUnlocked =
+    !txOutcome.alreadySettled && didTransitionToUnlocked(licenseEval);
+  const statusChanged = Boolean(
     !txOutcome.alreadySettled &&
       licenseEval &&
       licenseEval.instanceId &&
-      (licenseEval.previousStatus === "SUSPENDED" || licenseEval.previousStatus === "GRACE") &&
-      (licenseEval.status === "ACTIVE" || licenseEval.status === "WARNING")
+      licenseEval.previousStatus !== null &&
+      licenseEval.previousStatus !== licenseEval.status
   );
 
-  if (transitionedToUnlocked && licenseEval && licenseEval.instanceId) {
-    unlockWebhookResult = await triggerLicenseUnlockWebhook({
-      id: licenseEval.instanceId,
-      serviceId: licenseEval.serviceId,
-      appName: licenseEval.appName ?? licenseEval.serviceName,
-      status: licenseEval.status,
-      webhookUnlockUrl: licenseEval.webhookUnlockUrl,
-      webhookSecretHash: licenseEval.webhookSecretHash,
-    });
+  if (statusChanged && licenseEval) {
+    unlockWebhookResult = await maybeTriggerStatusSyncWebhookForEval(licenseEval);
   }
 
   return {

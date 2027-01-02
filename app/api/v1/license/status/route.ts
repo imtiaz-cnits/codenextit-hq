@@ -3,6 +3,8 @@ import type { LicenseStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hashSha256 } from "@/lib/billing/helpers";
 import { evaluateServiceLicenseState } from "@/lib/billing/license-engine";
+import { buildPublicInvoicePayUrl } from "@/lib/billing/public-pay-token";
+import { formatDate } from "@/lib/format";
 
 function extractLicenseKey(req: NextRequest): string | null {
   const authHeader = req.headers.get("authorization");
@@ -54,22 +56,35 @@ function resolveStatusMessage(params: {
   status: LicenseStatus;
   customLockMessage: string | null;
   earliestDueDate: string | null;
+  lockDate: string | null;
   dueAmount: number;
   currency: string;
 }): string | null {
+  const formattedDue = params.earliestDueDate ? formatDate(params.earliestDueDate) : "the due date";
+  const formattedLock = params.lockDate ? formatDate(params.lockDate) : "after the due date";
+  const amountLabel = `${params.currency} ${params.dueAmount.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
+
   if (params.status === "SUSPENDED") {
     return (
       params.customLockMessage ||
-      "Service temporarily suspended due to an overdue invoice. Please clear your pending balance to restore immediate access."
+      `Login disabled: Monthly subscription payment (${amountLabel}) was not cleared by ${formattedDue}. Access paused on ${formattedLock}. Please settle your invoice to restore immediate access.`
     );
   }
   if (params.status === "GRACE") {
-    return `Payment overdue (${params.currency} ${params.dueAmount.toFixed(2)}). Service is currently in grace period and will lock soon unless settled.`;
+    return `Payment reminder: ${amountLabel} is due by ${formattedDue}. Access will automatically pause on ${formattedLock} if unpaid.`;
   }
   if (params.status === "WARNING" && params.earliestDueDate) {
-    return `Invoice due on ${params.earliestDueDate} (${params.currency} ${params.dueAmount.toFixed(2)}).`;
+    return `Monthly payment of ${amountLabel} is due by ${formattedDue}. Please clear it before ${formattedLock} to avoid interruption.`;
   }
   return null;
+}
+
+function resolvePortalUrl(): string | null {
+  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
+  return baseUrl ? `${baseUrl}/portal/invoices` : null;
 }
 
 export async function GET(req: NextRequest) {
@@ -117,7 +132,12 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const evaluation = await evaluateServiceLicenseState(instance.serviceId);
+    const [evaluation, workspaceSetting] = await Promise.all([
+      evaluateServiceLicenseState(instance.serviceId),
+      prisma.workspaceSetting.findFirst({
+        select: { phone: true, email: true },
+      }),
+    ]);
     if (!evaluation) {
       return NextResponse.json(
         { valid: false, error: "Associated service not found" },
@@ -144,22 +164,37 @@ export async function GET(req: NextRequest) {
       status: evaluation.status,
       customLockMessage: evaluation.customLockMessage,
       earliestDueDate: evaluation.earliestDueDate,
+      lockDate: evaluation.lockDate,
       dueAmount: evaluation.dueAmount,
       currency: evaluation.currency,
     });
+    const payUrl =
+      evaluation.dueAmount > 0 && evaluation.earliestInvoiceId
+        ? buildPublicInvoicePayUrl(evaluation.earliestInvoiceId)
+        : null;
 
     return NextResponse.json(
       {
         valid: true,
         status: evaluation.status,
+        reminderMode: evaluation.reminderMode,
         locked: evaluation.locked,
         appName: evaluation.appName ?? instance.appName,
         serviceName: evaluation.serviceName,
+        invoiceNumber: evaluation.earliestInvoiceNumber,
         dueAmount: evaluation.dueAmount,
         currency: evaluation.currency,
         overdueCount: evaluation.overdueCount,
+        daysOverdue: evaluation.daysOverdue,
+        daysUntilDue: evaluation.daysUntilDue,
+        graceDays: evaluation.graceDays,
         earliestDueDate: evaluation.earliestDueDate,
+        lockDate: evaluation.lockDate,
         overrideUntil: evaluation.overrideUntil,
+        payUrl,
+        portalUrl: resolvePortalUrl(),
+        supportPhone: workspaceSetting?.phone ?? null,
+        supportEmail: workspaceSetting?.email ?? null,
         message,
         ...(domainMismatch ? { domainMismatch: true } : {}),
         cacheTtlSeconds,
